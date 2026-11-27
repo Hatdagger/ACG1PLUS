@@ -109,6 +109,7 @@ seen running on PP yet. Lane write-ups: project docs `claude/mapping-<lane>.md`;
 | 69 | Heavy cannons | Fuse (§6.4): lock a still target at 6,000; the burst happens just short of it | PP disc, frame advance |
 | 70 | Heavy cannons | Hold and cooldown (§6.5): AC +0x6D and +0x3F after a shot, in steps | PP disc, memory view |
 | 71 | AC1 import pilot | "Stop Terrorist Threat" on Phantasma: make the pack with `--test-slot 1` (`../../ac1-import.md`), start any Phantasma mission from the menu; the log shows `AC1 mission 1 from the pack`, the mission plays to its end with AC1's radio texts (voices are still Phantasma's), "Combat system engaged" shows at the start, results screen comes up. Note: wrong sounds on enemies or objects, missing textures, anything that freezes | **first PP build** + AC1 disc |
+| 72 | AC1 import pilot | **"FRIENDLY UNIT" on AC1 enemies**: in AC1 itself (real PS1 or emulator), play "Stop Terrorist Threat": do the MTs inside have a label next to them? On Phantasma with the pack (test 71) they show Phantasma's "FRIENDLY UNIT" although they attack. If AC1 shows no label, the label is a conversion fault to find (`../../ac1-import.md`, "Sandbox run") | AC1 disc (no build needed) |
 
 ## Open questions left by the lanes
 - **Build chat (0.0.x), for the stages topic:** the arena stage code pieces FDAT 107, 112, 132, 137, 157 and 187 don't fit the
