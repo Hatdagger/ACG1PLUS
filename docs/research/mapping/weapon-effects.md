@@ -114,6 +114,51 @@ sprite (+0x2C: 36 orange, 37 blue). With the damage flag it **does splash damage
 
 (Records 1–3, 6–9, 11–16 and 18 are size and colour variants of these; none is used by a PP weapon.)
 
+### 2c. Splash damage: the blast radius (read 2026-11-28, for Armored-CoreR)
+
+Static read of PP FDAT 204 plus the EXE (`SLUS_006.70`), from the owner's disc files. `code` unless marked `?`.
+
+**Where.** Explosion-model update `0x80081E60` → splash `0x8007FEC8` (its only caller) → object query
+`0x8006A620` / walker `0x8006A3A0` → per-object test EXE `0x80013130`; distance by EXE `0x80029760`
+(GTE square root, `SquareRoot0`).
+
+**The ring, every step.** Each step the update grows the model (`+0xC4` scale += growth `+0x24`; growth +=
+record `+0x06`) and, while the damage flag (`+0x18`, set by the spawner's last argument) is on, calls the splash
+with **inner radius = last step's scale ÷ 4** and **outer radius = this step's scale ÷ 4** (`sra 2` on both; the
+first step's inner radius is 0, `+0x2A` starts at 0). So the blast is a **growing shell**: an object is caught on
+the step the shell passes over it. Each object is hit **at most once per blast** (bit mask kept at `+0x20`), and
+the **owner is never hit** (`0x8006A620` stores it, the walker skips it).
+
+**What is measured.** The test (`0x80013130`) is a **sphere around the blast point** against **one point of the
+target: its middle** (`x`, `y − height ÷ 2` with height at object `+0x6C`, `z`): a cube reject by the outer
+radius, then (dx/2)² + (dy/2)² + (dz/2)² against (outer/2)² and (inner/2)². No cylinder and no target radius: an
+AC counts as inside once its middle is.
+
+**Damage falls off linearly** (`0x80080010`…`0x80080060`): with `d` = the distance (in halves, from the
+square root of the test's value) and `R` = record `+0x08` ÷ 4,
+factor = 4,096 − d × 4,096 ÷ R; attack and impact are each × factor ÷ 4,096. In world units the factor reaches
+0 at **record +0x08 ÷ 2**, far beyond the shell, so the falloff is mild. Each object caught also gets the
+record's flash (`+0x0C`) and debris (`+0x10`) at its middle, then the normal hit dispatcher `0x8007FD44`.
+
+**Attack fed in.** Model shots (`0x80085614`), the `0x800818E8` / `0x8008125C` / `0x800849E0` spawners: the
+shot's hit record with **attack ÷ 8 and impact ÷ 4** (`srl 3`, `srl 2`). Timed shells (`0x80080130` →
+`0x800800C0`): the shell's own record copied unchanged (no shift seen in the spawner `0x80082CBC`): **full
+attack** `?` (worth a live check), and only the burst's first fireball has the damage flag.
+
+| Explosion | Life | Scale: start, growth, change | Outer radius by step (world units) | Final radius | +0x08 | Damage at the final edge |
+|---|---|---|---|---|---|---|
+| **#0** (WG-PB26, AW-DC/2, timed shells) | 15 | 100, +512, −26 | 153, … 867 (step 7) … **1,262** | **1,262** | 9,000 | **≈ 72 %** |
+| **#5** (WG-B2180, WR-L24, AW-XC5500, WC-01QL) | 10 | 100, +400, −40 | 125, … 475 (step 5) … **575** | **575** | 4,600 | **≈ 75 %** |
+
+(Radius after step n = (100 + Σₖ₌₀ⁿ (growth + k × change)) ÷ 4. Edge damage = 1 − (r ÷ 2) ÷ (+0x08 ÷ 4).)
+
+**In plain words.** A big blast (#0) reaches about 1,260 units over 15 steps (≈ 0.7 s), a medium one (#5) about
+575 over 10 steps (≈ 0.45 s); an AC whose middle is inside takes one hit of ⅛ of the shot's attack (¼ of its
+impact), from 100 % at the centre down to about three quarters at the edge; the shooter is never hurt by its
+own blast. A shot that hits an AC directly also catches it in its blast (the mask starts empty).
+
+Open: the timed-shell full-attack reading (`?`); the arena engine (FDAT 205) copy (same code expected).
+
 ## 3. Timed shells (cannon cases 3 and 7: WC-GN230, WC-IR24) — on PP too
 
 Spawner **`0x80082CBC`** (the tool listed MoA's `0x8008B1C0` as "MoA only"; PP's copy is here), update
@@ -327,6 +372,6 @@ differ (`014000d1` / `00083c0c` PP, `01400071` / `0008140c` MoA: same look, shor
 - `battle-system.md` (Lane 4): PP gun fire has **5** families (A–E), MoA **6** (A–F); the missing one is the mine.
 - `xdisc` match table: MoA `0x8008B1C0` (timed shell) has a PP twin, `0x80082CBC` (it was listed "MoA only").
 - Open (live, tests 38–41): which polygons set flag bit 0 (water?) and sound 65 per stage; the exhaust-puff fields
-  (C +0x13, +0x19–0x1B); explosion-model blast fields +0x08–+0x10; whether hit-sound record 7 is really silent;
+  (C +0x13, +0x19–0x1B); explosion-model blast fields +0x08–+0x10 (now §2c: +0x08 falloff, +0x0C flash, +0x10 debris); whether hit-sound record 7 is really silent;
   the timed shell's +0 / +2 (gravity, hit size); PP's sound bank names for ids 0, 4, 6, 7, 48, 50–53; the arena
   engine (FDAT 205) copies of these tables (same code, other addresses, not located).
