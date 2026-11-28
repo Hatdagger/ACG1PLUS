@@ -272,4 +272,32 @@ What a faithful quad / cat needs, in build order:
 - The arena engine (FDAT 205) and missions (202) copies: expected identical (feel-diff §10–11 found all
   movement copies the same), not re-checked for this code.
 - How the AI drives quads / cats (it presses the same pad bits `?`).
-- MoA comparison of this code (only the leg numbers were checked: MoA adds legs 24 and 32).
+
+## 14. Compared with Master of Arena (MoA-US disc 1, 2026-11-28)
+
+Method: each routine above diffed against its MoA twin from `pp-disc/maps/moa-to-pp-functions.tsv` with
+`tools/feeldiff/ld.py` (logic) plus a check of every constant (anim ids, speeds, thresholds); tables and
+animation files compared byte for byte.
+
+| What | MoA routine / table | Result |
+|---|---|---|
+| Quad / cat init, enter-state, per-step, drive handler, drive stepper, tilt probe | `0x800875C8`, `0x80085D40`, `0x80087108`, `0x80085704`, `0x800859F4`, `0x80087064` | **same** logic and numbers (only field offsets and addresses move) `code` |
+| Pad decider | `0x80086D48` | **same** decisions in the same order; the 0.89 match score is compiler noise (extra `andi` masks) `code` |
+| Air / rise / gravity, landing decision (4,480 hard-landing line), turn on the spot, quad crouch, root-motion handler | `0x8007FBAC`, `0x8007B8B0`, `0x8007E2DC`, `0x8007AD7C`, `0x8007DE50` | **same** `code`. Only difference: the player 2 rumble channel number in the landing rumble call (1 vs 0x10), a pad-port detail |
+| Body-frame checks in the shared code (cannon fire, gun pose, energy refill, HUD) | 15 reads of MoA player block +0x278 | same sites, same rules `code` |
+| Body records (sounds) `0x80091340` vs `0x80088B24` | 72 × 20 bytes | **identical** `data` |
+| Tilt probe points `0x80091924` vs `0x80089108` | ±80 sideways, ±120 front / back | **identical** `data` |
+| Root motion + hit size, every quad and cat body set (1–3, 6, 40–47, 57–65, 69–71) | PA files entry 1 | **identical** `data` (so the quad jump throw is the same) |
+| Fixed drive numbers (MoA menu `0x800AA974`) | | same for all 8 shared legs; MoA adds **LF-TR-0 (24) = 26** and **LC-HTP-H5 (32) = 13** `code` |
+| Leg part stats | `parts.py` | quad legs unchanged; the four caterpillars only lose shell / energy defence (e.g. LC-MOS18 858 / 572 → 773 / 535) `data` |
+
+**So quads and caterpillars move, jump, land, tilt and sound exactly the same in both games.** What feels
+different comes from the game-wide changes already in `feel-diff.md`, which hit these legs too:
+- **Hit stun**: MoA's 3–5-step flinch, and 0 for very sturdy ACs — quads and caterpillars are the sturdy ones,
+  so in MoA they often don't flinch at all; in PP almost every hit is a 1-step flinch for everyone.
+- **Generators**: MoA's stronger cheap generators refill faster while driving.
+- **Surface flag 2** (seven MoA mission maps): MoA ACs, quads and cats included, stop on it.
+- Caterpillars are a little less armoured in MoA.
+
+Import rule: nothing quad / cat specific to carry over except the two new legs' drive numbers (and their body
+lists, `parts-pp.md`).
