@@ -78,6 +78,14 @@ seen running on PP yet. Lane write-ups: project docs `claude/mapping-<lane>.md`;
 | 35 | R3 parts | Shop stock on PP: start a NEW GAME, then `0x800343F0` + 157 (WM-S40/1) = 1 and + 158 (WM-S40/2) = 2, `0x800342F0` + 157 = 1; buy one WM-S40/2 and its stock drops to 1 while owned + 158 becomes 1; set a stock byte to 127 (e.g. + 161) and buy: it stays 127 (`parts-pp.md` §2) | PP disc in DuckStation, memory view |
 | 36 | R3 parts | Paint pattern textures: in the garage pick CHANGE PATTERN → WOODLAND (pattern 1); the head's texture at VRAM (768, 352) should match HEAD_T entry 18 + head id (`parts-pp.md` §1) | PP disc in DuckStation, VRAM viewer |
 | 37 | R3 opponents | Arena line-up on PP (`ai.md` §3a): (a) with a cheat 8-bit write `30042AEC 0000` (opponent uses record 0, the rank 1 AI) fight the rank 49 opponent and strafe fast in front of it: it should keep turning onto you at once, unlike without the cheat; (b) on a fresh save set the rank to 30 once (`80043A78 001E`, then remove the code), challenge the opponent just *below* you and win: the rank should become 29; (c) try to challenge two places above: refused (tone only) | PP disc in DuckStation |
+| 46 | Quad / cat | Drive speed (`quad-caterpillar.md` §3–4): LF-205-SF, hold forward from standing; P1 AC velocity +0xCC / +0xD0 grows 364 a step to length 3,640, eases to 0 in ~10 steps on release; LC-MOS18 84 / 840; a heavy back weapon changes nothing | PP disc in DuckStation, memory view |
+| 47 | Quad / cat | Bunny hop: quad, then cat, hold ✕ on the ground for 5 s: a new jump on every landing? | PP disc |
+| 48 | Quad / cat | Quad take-off: AC +0xCE on the first air step after the 7-step crouch = minus the rise top (not −16,000) | PP disc, memory view |
+| 49 | Quad / cat | Energy: land a quad still holding ✕ and drive on: energy drops half the rise drain a step, no refill | PP disc, memory view |
+| 50 | Quad / cat | Landings: drop a cat from high: keeps moving, no hard landing; a quad from the same height stops (anim 36) | PP disc |
+| 51 | Quad / cat | Soft landing: quad air-steers forward and lands: drives straight on at speed, no landing animation | PP disc |
+| 52 | Quad / cat | Back weapons: a quad can't fire a back cannon mid-air, a cat can; both fire on the ground without crouching | PP disc |
+| 53 | Quad / cat | Sounds: quad leg loop (18) / cat tread loop (16) rise with speed; turn-on-the-spot loop; ids 14 / 5 on soft / hard landings | PP disc, ears |
 
 ## Open questions left by the lanes
 - **Build chat (0.0.x), for the stages topic:** the arena stage code pieces FDAT 107, 112, 132, 137, 157 and 187 don't fit the
