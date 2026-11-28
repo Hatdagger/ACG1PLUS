@@ -127,6 +127,9 @@ size `?`), +4 light strength 1600, +6 / +7 / +8 burst count 3, explosion model 0
   and takes **one** round of ammo (slot +0x10) in both PP (`0x80079D60`) and MoA (`0x800821A4`), and cases 3 and 7
   differ only in model (49 / 56), fire sound and the detail stats. Leads: model 56 may itself be three shells in one
   mesh `?`, or the three come from code outside the cannon routine not found yet. Test 39 checks it.
+  **Owner follow-up (same day): damage and explosion feel like one unit with no spread, so the "3 shots" is most
+  likely the weapon's three-barrel look (and/or a three-shell model 56), not three projectiles.** Working rule: IR24 =
+  one shell, like GN230; the balance comes from the stats (speed, attack, reload, ammo) and look.
 - **Fuse** = the flight time to the lock target's lead point (`0x80015C18`) when locked, else range ÷ speed.
 - Each step it moves (`0x80081454`), lights the area warm-white and trails a flare (sprite 35, size 500).
 - When it touches something **or the fuse runs out**: sound **7** (the big explosion) at volume 127 and it turns
@@ -312,7 +315,7 @@ differ (`014000d1` / `00083c0c` PP, `01400071` / `0008140c` MoA: same look, shor
   units are tested. Optional moving light under rockets / bazookas. On impact: flash + light + hit sound, N chips
   cut from the target's mesh (target colours), and for big shells a growing, fading fireball mesh (15 or 10
   steps) whose radius ÷ 4 does splash damage once per unit.
-- Timed shells: fuse = time to the target's lead point; WC-IR24 shows 3 projectiles per shot in play (source not found in code yet, §3); burst of 3 fireballs 3 steps apart, first one damages;
+- Timed shells: fuse = time to the target's lead point; WC-IR24 is one shell like GN230 (its three barrels are looks; §3); burst of 3 fireballs 3 steps apart, first one damages;
   sound = big explosion.
 - Bombs: inherit ¼ of the shooter's velocity, gravity +8 a step (cap 500), burst on first contact.
 - Mines: slide 200 → 0 at −20 a step, bob ±5, arm after 10 steps, trigger at ~400 units (owner too), fuse 200.
