@@ -48,6 +48,12 @@ AC surface mask: flag-2 surfaces exist only on seven MoA mission maps, so it mat
 | 7 | Missions batch: PP message codes, per-mission u16 table | `missions-import-pp.md` | open |
 | 8 | The 57 animation names (if room) | `pa-archives.md` | open |
 
+## Blade round (2026-11-28, one unattended chat, for ACR's blade feel)
+
+| # | Topic | Doc | Status |
+|---|---|---|---|
+| 1 | Ground slash, air slash, lunge and tracking, beam, sounds, Human PLUS waves and their explosion, hit test, movement while swinging | `blade.md` (+ `tools/mapping/blade/blade_map.py`) | done 2026-11-28 (static; tests 38–45 in `ROUND1.md`) |
+
 ## AC1 mapping (2026-11-26, one chat, topics in order; `PLAN-AC1.md`)
 
 | # | Topic | Doc | Status |
