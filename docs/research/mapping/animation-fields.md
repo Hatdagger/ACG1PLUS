@@ -1,7 +1,7 @@
 # AC animation fields on Project Phantasma (for the replay viewer), 2026-11-28
 
 Static read of PP USA (SLUS-00670), `GG/COM/FDAT.T` 202 (missions engine) and 204 (VS), both loading at
-`0x800490D0` (file offset = address − `0x800490D0`). Nothing run yet. Plan: `docs/research-tools-plan.md`.
+`0x800490D0` (file offset = address − `0x800490D0`). Live checks run 2026-11-28 (see "Live checks" below). Plan: `docs/research-tools-plan.md`.
 MoA layout: `renderer.md` "ACs (VS)" (pose record, joint record).
 
 ## AC object fields the pose routine is called with
@@ -49,3 +49,30 @@ Two levels, both cheap:
 - A3: confirm AC TEST runs on the missions engine (FDAT 202) and that `0x801E2DE0` is the player there.
 - Where the main animation is chosen each frame (few direct stores to +0x64; the state handlers likely go
   through a helper).
+
+## Live checks (2026-11-28, sandbox, test disc from the packs, headless)
+Route: title → Scenario Mode → New Game → name → garage → A.C. TEST.
+- **A3 confirmed:** AC TEST runs on the missions engine: RAM at `0x800490D0` matches FDAT 202 byte for byte.
+  Player AC object is **`0x801E2DE0`**; its pose record pointer (+0x60) = `0x801A1CE8`.
+- **Animation fields confirmed by watching them** (standing → walking forward):
+  +0x64 goes 0 (stand) → 1 → 37 / 41 / 23 (start of the step; state +0x3C = 128 / 129 / 96) → **2 = walk**
+  (state 1). +0x6E counts **whole frames** (0…15 and wraps for the walk loop), not 4.12 as the table above
+  guessed; the fraction lives in the pose record. +0x65 stays 0xFF, +0x72 = 512 or 1024 (cross-fade step).
+  Aim +0x76 / +0x7A move while turning.
+- **A1 (write test), partly:** writing +0x64 by hand is overwritten by the game the same frame (the state
+  handler sets it every step), so it can't force an animation from outside. The link itself is shown
+  instead: pose record +0x04 always equals AC +0x64 and pose record +0x06 equals AC +0x6E. Forcing an
+  animation would need a hook after the state handler. Not needed for recording.
+- **A2 pose record = MoA layout:** +0x04 animation, +0x06 frame, +0x1C model (`0x800DCDA0`, header +5 =
+  45 joints), +0x20 joint array (`0x800AA020`), +0x24 owner = AC + 0x60 (= `0x801E2E40`). Same 40 bytes.
+- **Joint records: stride 0x7C (124) and the +0x28 matrix hold.** Joints 23…44 have parent pointers
+  (+0x48) exactly on the 0x7C grid and their model-space translations (+0x3C…) change every frame of the
+  walk. `?` Records 0…22 show parent values 0x10 off the grid; not explained yet (the recorder can log the
+  whole array as it is either way).
+- Upshot for the recorder: logging 45 × 32 bytes (matrix + translation) per AC per frame from the joint
+  array gives the game's exact pose. Address chain to follow each frame: AC +0x60 → record +0x20.
+
+## Still open
+- AC TEST enemy spawn (data or code) for "no enemies".
+- Why records 0…22 differ (cockpit/hidden joints? a second hierarchy?).
+- VS mode (Link) can't be tested alone: it waits for a second console.
