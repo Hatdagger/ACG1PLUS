@@ -37,12 +37,24 @@ speed and input). It needs no game addresses and does not change the game's timi
 - HUD sight and camera record are known on MoA only (`0x800576E0`, camera record VS `0x801D6EF8`); they have to
   be found on PP through `pp-disc/maps/moa-to-pp-functions.tsv`.
 
+## Update 2026-11-28 (owner): replay viewer instead of in-game camera hooks
+Record an A-to-B section in the game: each frame logs buttons plus the AC's position, facing, animation id and
+frame, and equipped parts. Our own viewer then redraws that recording with the decoded AC models and animations,
+with a free / orbit camera, pause and frame step. It replays the recorded AC state, not the inputs (replaying
+inputs would need our own copy of the movement physics).
+- Replaces #6 HUD toggle, #7 camera hooks and #9 green screen (the viewer draws no HUD and no stage).
+- Background: a colour picker, default **magenta** (the starter AC is green, so green would key it out), plus
+  blue, black, white. Also export PNG frames with a **transparent background**, so no keying is needed at all.
+- Needs: PP animation player fields (AC +0x6C `?`) mapped and checked; a fresh viewer (the old MoA decoders are
+  reference only); a check that PP parts match the decoded models; one recording compared with game footage.
+- First version shows the AC only (no stage, shots or effects).
+
 ## Order
 1. Host tools #1, #2, #4, #5, #3 (buttons only). One toggle in the launcher / pause menu; hotkeys for pause,
    frame advance, speed, record, replay. Can be tested headless in the sandbox.
 2. Mapping (small lane): in the AC TEST engine find its AC object, enemy spawn, HUD draw calls, camera
    record, stage draw call, animation player fields. Translate the MoA addresses through the map, check live.
-3. Game hooks #10, #6, #8 (then the log gets its game columns), #7, #9.
+3. Game hooks #10 and #8 (the log gets its game columns), then the replay viewer.
 
 Version ladder: these are developer tools, so they sit beside the ladder (like mapping) and stay off unless the
 toggle is on. They need a stock build that runs first (0.0.x).
