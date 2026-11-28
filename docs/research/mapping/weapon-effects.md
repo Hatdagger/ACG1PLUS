@@ -126,8 +126,11 @@ Static read of PP FDAT 204 plus the EXE (`SLUS_006.70`), from the owner's disc f
 record `+0x06`) and, while the damage flag (`+0x18`, set by the spawner's last argument) is on, calls the splash
 with **inner radius = last step's scale ÷ 4** and **outer radius = this step's scale ÷ 4** (`sra 2` on both; the
 first step's inner radius is 0, `+0x2A` starts at 0). So the blast is a **growing shell**: an object is caught on
-the step the shell passes over it. Each object is hit **at most once per blast** (bit mask kept at `+0x20`), and
-the **owner is never hit** (`0x8006A620` stores it, the walker skips it).
+the step the shell passes over it. Each object is hit **at most once per blast** (bit mask kept at `+0x20`). The
+walker skips one object, the blast's `+0x08` (`0x8006A620` stores it); the model-shot, dispenser and other callers
+pass **0** there, so **no one is exempt: the shooter can be caught in its own blast** (owner, from play,
+2026-11-28; an earlier version of this section said the reverse). **Exception: blade waves** never hurt their own
+AC (owner, from play); where the code spares it is not traced yet.
 
 **What is measured.** The test (`0x80013130`) is a **sphere around the blast point** against **one point of the
 target: its middle** (`x`, `y − height ÷ 2` with height at object `+0x6C`, `z`): a cube reject by the outer
@@ -154,8 +157,8 @@ attack** `?` (worth a live check), and only the burst's first fireball has the d
 
 **In plain words.** A big blast (#0) reaches about 1,260 units over 15 steps (≈ 0.7 s), a medium one (#5) about
 575 over 10 steps (≈ 0.45 s); an AC whose middle is inside takes one hit of ⅛ of the shot's attack (¼ of its
-impact), from 100 % at the centre down to about three quarters at the edge; the shooter is never hurt by its
-own blast. A shot that hits an AC directly also catches it in its blast (the mask starts empty).
+impact), from 100 % at the centre down to about three quarters at the edge; the shooter can be caught in its
+own blast (blade waves excepted). A shot that hits an AC directly also catches it in its blast (the mask starts empty).
 
 Open: the timed-shell full-attack reading (`?`); the arena engine (FDAT 205) copy (same code expected).
 
