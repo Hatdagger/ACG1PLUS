@@ -48,6 +48,10 @@ AC surface mask: flag-2 surfaces exist only on seven MoA mission maps, so it mat
 | 7 | Missions batch: PP message codes, per-mission u16 table | `missions-import-pp.md` | open |
 | 8 | The 57 animation names (if room) | `pa-archives.md` | open |
 
+Extra topic (owner request 2026-11-28, outside the round 3 order): **weapon effects** — 3D-model shots, dispensers,
+mines, timed shells, WG-HG770 split shot, debris chips, hit lighting and hit sounds → `weapon-effects.md` (static;
+tests 38–41 in `ROUND1.md`; tool `tools/mapping/weapon_fx.py`).
+
 ## AC1 mapping (2026-11-26, one chat, topics in order; `PLAN-AC1.md`)
 
 | # | Topic | Doc | Status |

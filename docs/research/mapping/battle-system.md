@@ -497,7 +497,7 @@ src = "mapping/battle-system.md"
 - **Lane 2:** (a) PP has no per-hit stagger timer or hit flash (MoA AC +0x3A … +0x3E); (b) PP staggers on every
   hit with impact > 0, strength impact × 50 ÷ stability clamped 1–30, where MoA skips the stagger when
   impact × 256 ÷ stability < 1; (c) PP's clock keeps running while P1 is being wrecked, MoA's stops; (d) PP gun
-  fire has 4 model families, MoA 5; (e) missile flight table +0x16 differs (PP 1–3, MoA 0x3002–0x3004).
+  fire has 5 model families (A–E), MoA 6 (adds the F mine; corrected 2026-11-28, `weapon-effects.md`); (e) missile flight table +0x16 differs (PP 1–3, MoA 0x3002–0x3004).
 - **Lane 3:** fight stage code loads from FDAT 100+ to `0x8008F5D0` through `0x800171B4(2, stage × 5 + 1, dest)`
   — which archive "2" is, and the stage-number → entry rule, are yours.
 - **Lane 5:** PP's stat block has no stealth byte (MoA +0x2D6); weapon count is +0x2DE, slots from +0x2E0
