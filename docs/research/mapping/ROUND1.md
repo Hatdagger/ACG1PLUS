@@ -86,6 +86,18 @@ seen running on PP yet. Lane write-ups: project docs `claude/mapping-<lane>.md`;
 | 43 | Blade | Wave pass-through (`blade.md` §7): an LS-3303 wave into P2 with P1 lined up behind: does a wave that hits P2 carry on? | PP disc + a Human PLUS save |
 | 44 | Blade | Locks around a swing (`blade.md` §9): missile-lock P2, ground-swing and miss: are the locks gone at the press, and do they come back during the swing? Then the same with an air slash (expected: gone at the end too) | PP disc in DuckStation |
 | 45 | Blade | Turning through the swing (`blade.md` §4a): P2 strafes sideways during P1's ground swing; P1 should keep turning after step 7 | PP disc in DuckStation |
+| 46 | Quad / cat | Drive speed (`quad-caterpillar.md` §3–4): LF-205-SF, hold forward from standing; P1 AC velocity +0xCC / +0xD0 grows 364 a step to length 3,640, eases to 0 in ~10 steps on release; LC-MOS18 84 / 840; a heavy back weapon changes nothing | PP disc in DuckStation, memory view |
+| 47 | Quad / cat | Bunny hop: quad, then cat, hold ✕ on the ground for 5 s: a new jump on every landing? | PP disc |
+| 48 | Quad / cat | Quad take-off: AC +0xCE on the first air step after the 7-step crouch = minus the rise top (not −16,000) | PP disc, memory view |
+| 49 | Quad / cat | Energy: land a quad still holding ✕ and drive on: energy drops half the rise drain a step, no refill | PP disc, memory view |
+| 50 | Quad / cat | Landings: drop a cat from high: keeps moving, no hard landing; a quad from the same height stops (anim 36) | PP disc |
+| 51 | Quad / cat | Soft landing: quad air-steers forward and lands: drives straight on at speed, no landing animation | PP disc |
+| 52 | Quad / cat | Back weapons: a quad can't fire a back cannon mid-air, a cat can; both fire on the ground without crouching | PP disc |
+| 53 | Quad / cat | Sounds: quad leg loop (18) / cat tread loop (16) rise with speed; turn-on-the-spot loop; ids 14 / 5 on soft / hard landings | PP disc, ears |
+| 38 | Weapon effects | 3D-model shot end effects on PP (`weapon-effects.md` §2): in VS fire WG-B2180 at a wall: a growing white fireball model (explosion #5, ~10 steps) appears; WG-B2120 shows only a flash + white flare, no fireball model; a WG-B2180 shot hitting the floor right next to the other AC still damages it (splash grows with the fireball) | first PP build |
+| 39 | Weapon effects | Timed shell on PP (§3): WC-GN230 locked on a target bursts in the air near it with the big explosion sound (id 7) and three quick fireballs; unlocked it bursts at range ÷ speed steps. Then fire WC-IR24 once (owner: three barrels, 3 projectiles): count the shells in flight and pool records with update `0x8008169C`, and watch the ammo (slot +0x10): does one shot take 1 round or 3? | first PP build |
+| 40 | Weapon effects | Dispensers (§4): WM-X5-AA bombs are white glows that fall faster each step and burst on the first thing touched; in a stage with water or a special floor (the flag-bit-0 polygons) a ring + stage sound 65 shows instead of the flash | first PP build |
+| 41 | Weapon effects | Hit lighting (§8): a WG-RF35 hit lights the ground orange for a moment, WG-XC4 blue, WG-1-KARASAWA green, WG-HG235 not at all; a WG-B2120 rocket lights the ground under it while it flies | first PP build |
 
 ## Open questions left by the lanes
 - **Build chat (0.0.x), for the stages topic:** the arena stage code pieces FDAT 107, 112, 132, 137, 157 and 187 don't fit the
