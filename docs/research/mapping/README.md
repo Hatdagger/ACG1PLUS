@@ -53,6 +53,14 @@ AC surface mask: flag-2 surfaces exist only on seven MoA mission maps, so it mat
 | # | Topic | Doc | Status |
 |---|---|---|---|
 | 1 | Stage and mission enemies: kinds, behaviour, aim and fire, damage, mission ACs | `stage-enemies.md` | done 2026-11-28, PR #39 (static; tests 38–42 in `ROUND1.md`) |
+## Blade round (2026-11-28, one unattended chat, for ACR's blade feel)
+
+| # | Topic | Doc | Status |
+|---|---|---|---|
+| 1 | Ground slash, air slash, lunge and tracking, beam, sounds, Human PLUS waves and their explosion, hit test, movement while swinging | `blade.md` (+ `tools/mapping/blade/blade_map.py`) | done 2026-11-28 (static; tests 38–45 in `ROUND1.md`) |
+Extra topic (owner request 2026-11-28, outside the round 3 order): **weapon effects** — 3D-model shots, dispensers,
+mines, timed shells, WG-HG770 split shot, debris chips, hit lighting and hit sounds → `weapon-effects.md` (static;
+tests 38–41 in `ROUND1.md`; tool `tools/mapping/weapon_fx.py`).
 
 ## AC1 mapping (2026-11-26, one chat, topics in order; `PLAN-AC1.md`)
 
