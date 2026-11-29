@@ -145,7 +145,7 @@ Engine-neutral rules to copy:
 6. GN230 fresh-press only, IR24 hold-to-fire `?`.
 7. Pick a weight for IR24: PP 528 or MoA 1,006. That's the one number the two games disagree on.
 
-## 6. Live checks still open
+## 6. Live checks still open (tests 66–70 in `ROUND1.md`)
 
 1. Is the blast really full attack? Hit a default AC once with each at the centre and read AP
    (expected ≈ attack × F ÷ 64 × ⅔, not ⅛ of it).

@@ -3,7 +3,7 @@
 Mapping topic asked for on 2026-11-28 (for ACG1PLUS and for Armored-CoreR). **Static read only**: Project
 Phantasma USA (SLUS-00670) VS engine **FDAT 204** (loads at `0x800490D0`, so disc offset = address −
 `0x800490D0`) and menu module FDAT 201; Master of Arena USA (SLUS-01030) VS engine FDAT 209 (`0x80050DD8`) for the
-MoA-only weapons. Nothing run yet; live checks are tests 38–41 in `ROUND1.md`. `?` = a guess.
+MoA-only weapons. Nothing run yet; live checks are tests 62–65 in `ROUND1.md`. `?` = a guess.
 The older MoA write-up is `../weapon-map.md`; everything here was re-read on PP, and where PP and MoA
 agree byte for byte it says so. The table in §10 is made by `tools/mapping/weapon_fx.py` from the player's own
 disc files.
@@ -174,7 +174,7 @@ size `?`), +4 light strength 1600, +6 / +7 / +8 burst count 3, explosion model 0
   where IR24's three come from: the weapon routine runs once per step (`0x8007AD6C`), each pull spawns **one** shell
   and takes **one** round of ammo (slot +0x10) in both PP (`0x80079D60`) and MoA (`0x800821A4`), and cases 3 and 7
   differ only in model (49 / 56), fire sound and the detail stats. Leads: model 56 may itself be three shells in one
-  mesh `?`, or the three come from code outside the cannon routine not found yet. Test 39 checks it.
+  mesh `?`, or the three come from code outside the cannon routine not found yet. Test 63 checks it.
   **Owner follow-up (same day): damage and explosion feel like one unit with no spread, so the "3 shots" is most
   likely the weapon's three-barrel look (and/or a three-shell model 56), not three projectiles.** Working rule: IR24 =
   one shell, like GN230; the balance comes from the stats (speed, attack, reload, ammo) and look.
@@ -374,7 +374,7 @@ differ (`014000d1` / `00083c0c` PP, `01400071` / `0008140c` MoA: same look, shor
 
 - `battle-system.md` (Lane 4): PP gun fire has **5** families (A–E), MoA **6** (A–F); the missing one is the mine.
 - `xdisc` match table: MoA `0x8008B1C0` (timed shell) has a PP twin, `0x80082CBC` (it was listed "MoA only").
-- Open (live, tests 38–41): which polygons set flag bit 0 (water?) and sound 65 per stage; the exhaust-puff fields
+- Open (live, tests 62–65): which polygons set flag bit 0 (water?) and sound 65 per stage; the exhaust-puff fields
   (C +0x13, +0x19–0x1B); explosion-model blast fields +0x08–+0x10 (now §2c: +0x08 falloff, +0x0C flash, +0x10 debris); whether hit-sound record 7 is really silent;
   the timed shell's +0 / +2 (gravity, hit size); PP's sound bank names for ids 0, 4, 6, 7, 48, 50–53; the arena
   engine (FDAT 205) copies of these tables (same code, other addresses, not located).

@@ -244,7 +244,7 @@ slash also handles its wave type 4 (LS-1000W, `feel-diff.md` §4.4).
 - **The blade line** (code): two vertices (0 and 1) of the arms model's mesh slot pb +0x2B1 (17 on two-legged
   bodies), posed by joint pb +0x2B0 (5) (`0x80052DF4`). **That mesh is the beam**, the one toggled in 4a. So the
   reach comes from the **arms part's model**, not from the blade (no length in the blade record). Actual length:
-  not measured (test 41).
+  not measured (test 57).
 - **Ground sweep** (each of steps 7–11): line A = halfway between last step's line and this step's, line B = this
   step's; each goes to `0x80076738`; then this step's line is kept (pb +0x38). **Air sweep** the same on steps 6–7.
 - **One line test** (`0x80076738`):
@@ -259,12 +259,12 @@ slash also handles its wave type 4 (LS-1000W, `feel-diff.md` §4.4).
   1 at 700, none at 800.
 - **Damage**: the blade's hit record (flags 39 = 0x27, energy bit 0x20 set) → energy defence, same formula as
   guns (`weapon-map.md` §5). `measured`: LS-2001 on the default AC = 246 a hit. Air slash × 4 → 984 a hit on the
-  same AC (`guess` until test 39, assuming the formula is linear in attack, which it is in code).
+  same AC (`guess` until test 55, assuming the formula is linear in attack, which it is in code).
 - **Impact** (blade +0x32: 11, 14, 18, 42) → knock-back / stun on the victim as any hit (`feel-diff.md` §3: PP
   impact × 50 ÷ stability, 1–30 steps). A stun ends the victim's own swing (MoA reading in ACR's
   `docs/feel/blade-hit.md`, same hit callback shape on PP `0x80079FE8`, `guess` for PP).
 - **Hit sound**: the melee flash word carries no sound. Whatever plays on a blade hit comes from the hit dispatcher
-  path, not read here (`conflict` with ACR's "#05 on each hit", test 42).
+  path, not read here (`conflict` with ACR's "#05 on each hit", test 58).
 
 ## 7. Human PLUS waves
 
@@ -275,7 +275,7 @@ disarmed for this swing.
 **Arming on PP** (code): armed on step 0, **disarmed at the end of every step on which boost is held**. So holding
 boost from before the swing (or pressing it on steps 0–6) cancels the wave; **the wave needs boost pressed during
 steps 7–11 after being released**. **MoA** disarms only after firing (holding boost through the swing works)
-(`feel-diff.md` §4.4). Feel of the PP rule: `guess` (test 40).
+(`feel-diff.md` §4.4). Feel of the PP rule: `guess` (test 56).
 
 Waves start at point A of the stored blade line (pb +0x38, the beam's base `guess`), fly **flat along the facing**
 (direction from yaw only, y 0, `0x80015124`) and **never steer** (the update `0x80085460` only adds velocity).
@@ -296,7 +296,7 @@ Waves start at point A of the stored blade line (pb +0x38, the beam's base `gues
   **cyan (64, 224, 240)** value 800. Trail: smoke-puff sprite 293 (row 7) / 295 (row 6) via `0x80084250`; row 7's
   trail sizes are 0 (`guess`: no visible trail), row 6 (160, 32, 4). Fire sound **id 51** at volume 100.
 - **On a direct hit** (code): 20 chips (debris word `0x00505014`) + full hit (dispatcher). Whether the wave stops
-  or passes through: not settled (test 43).
+  or passes through: not settled (test 59).
 - **On a surface hit** (the stage test sets shot +0x2E): two hot-glow flashes (kind 1; row 7 size 320 orange
   light, row 6 size 240 **blue light**; flash sound record 0 = id 6 at 90), MOONLIGHT adds **15 random sparks**
   (`0x80086A18`), chips, and for +0x2E = 1 a **blast object** (`0x80083F88`) from the blast table `0x8008AA50`
@@ -309,8 +309,8 @@ Waves start at point A of the stored blade line (pb +0x38, the beam's base `gues
 
 | Thing | Original (PP) | Tag |
 |---|---|---|
-| Beam | arms-model mesh (slot 17 two-legged), same for every blade; **toggled every step** while the swing runs (ground steps 0–20, air 0–10), so it strobes at half the step rate | code; strobe look `guess` (test 41) |
-| Beam colour | from the arms model's own mesh (texture / vertex colour), not from the blade. **No per-blade colour exists** | code; actual colour not read (test 41) |
+| Beam | arms-model mesh (slot 17 two-legged), same for every blade; **toggled every step** while the swing runs (ground steps 0–20, air 0–10), so it strobes at half the step rate | code; strobe look `guess` (test 57) |
+| Beam colour | from the arms model's own mesh (texture / vertex colour), not from the blade. **No per-blade colour exists** | code; actual colour not read (test 57) |
 | Booster during the lunge | flame meshes toggled every step on ground steps 3–11 (air slash: whenever rising/level), glow ramp colour (60, 40, 20) / (180, 160, 140) alternating (`0x8005A370` builds the AC's glow ramp from it) | code; glow meaning `guess` |
 | Sounds, ground | step 3 **id 1** (sample v9, booster ignite, vol 80, pitch −80); steps 4–11 **id 11** (v31, booster loop, held voice, vol 80, pitch −48); step 8 **id 15** (v23, the swing, vol 120) | code + data; sample names `guess` |
 | Sounds, air | **id 15** on step 5; booster ignite/loop whenever the booster is on | code |
@@ -328,7 +328,7 @@ note 60) (data). Volume/pitch units as the play routine takes them; pitch units 
 | Wave arming | disarmed by any step with boost held | disarmed only by firing | code (`feel-diff.md` §4.4) |
 | Wave types | 0–3 | 0–4 (LS-1000W: wave only, also in the air slash) | code |
 | Locks at swing start | all cleared | all cleared | code (both) |
-| Locks at swing end | air slash: cleared (air-handler case). Ground: the swing routine clears busy at step 12+ without a lock clear; the ground-handler case clears locks only if it still sees animation 56 finished | MoA's swing routine adds a lock clear where it clears busy (`0x8007EFDC`) | `conflict` (`feel-diff.md` said "PP keeps locks"; the air slash clearly doesn't; test 44) |
+| Locks at swing end | air slash: cleared (air-handler case). Ground: the swing routine clears busy at step 12+ without a lock clear; the ground-handler case clears locks only if it still sees animation 56 finished | MoA's swing routine adds a lock clear where it clears busy (`0x8007EFDC`) | `conflict` (`feel-diff.md` said "PP keeps locks"; the air slash clearly doesn't; test 60) |
 | Everything else (start rules, cone, lunge, hit window, sweep, sounds) | same | same | code (pair table similarity + read) |
 
 ## 10. Tests (added to `ROUND1.md` as 38–45)
