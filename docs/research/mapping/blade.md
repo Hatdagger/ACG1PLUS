@@ -266,6 +266,30 @@ slash also handles its wave type 4 (LS-1000W, `feel-diff.md` §4.4).
 - **Hit sound**: the melee flash word carries no sound. Whatever plays on a blade hit comes from the hit dispatcher
   path, not read here (`conflict` with ACR's "#05 on each hit", test 42).
 
+## 6b. Step pictures and reach (2026-11-30, `tools/mapping/blade/blade_frames.py`)
+
+The tool poses the body set's skeleton (PA entry 0) step by step for animations 56 and 47, draws the AC from its
+part models, and puts the blade line and the target cylinder over it (one PNG per step plus a sheet; game-derived,
+don't commit them). What it settled:
+
+- **Where the blade line comes from** (code + data): `0x80052DF4` reads the slot-17 record's **+0x18 list**, which
+  is the part object's point list (TMD object +0x18), not its vertices. After the 8-byte centre point come 16-byte
+  pairs; ids 0 and 1 pick pairs 0 and 1, and the posed case (`0x80053034`, v1 = 1) takes the **second point of
+  each pair**. On the starting arms (PA00 entry 128): (236, -362, 0) → (281, 145, 0) model units. The first points
+  (210, -360) → (210, 150) are the unposed case.
+- **Beam length: 509 model units = 127 world units** (model units are 4 to a world unit, as the hit cylinder's
+  400 × 850 in `pa-archives.md` §4). It runs from the left wrist down past the fist in the bind pose.
+- **Ground slash reach** (starting AC, set 0, target standing still straight ahead, centre-to-centre at the press):
+  Forward not held **680** (2 line hits at 600, 1 at 650, none at 700); Forward held **800**. Only steps 10–11
+  actually touch at those ranges; steps 7–9 swing across the AC's left side. `measured` MoA (not held): 2 hits
+  to 650, 1 at 700, none at 800, so the tool agrees within about 50 (the same timing smear as §4b).
+- **Air slash reach: 260** from the AC's centre at steps 6–7 (the homing dash is not modelled; this is how close the
+  dash must have brought it). The swing passes in front of the AC on steps 2–5 too, but those steps don't test.
+  So **an air slash whiffs unless the dash has the AC within about 260 (≈ 2.6 cylinder radii) of the target's
+  centre on steps 6–7**, and only the end of the cut on step 7 reaches that far.
+- `guess`: the model's y = 0 is the AC's feet, and the cylinder runs from the feet up (centre = y − height/2,
+  `battle-system.md`). The air numbers assume the target is level with the AC (the dash matches height).
+
 ## 7. Human PLUS waves
 
 Fired from the ground swing only (code, `0x80076B8C`…`0x80076DA0`), on a hit-window step (7–11) when **all** of:
@@ -355,7 +379,7 @@ player block `0x800424E8` / AC object `0x801D80E0`:
 
 ## 11. Open
 
-- The beam mesh's real length and colour per arms part (read the arms models' slot-17 mesh: vertices 0/1 and its
+- Beam length: done for the starting arms (§6b); other arms parts not read yet. The beam's colour per arms part (read the arms models' slot-17 mesh: vertices 0/1 and its
   primitive colours; ACR's model loader can do it).
 - What `0x80015DE8` / `0x80070944` prefer when two ACs are in the cone (nearest is the guess).
 - The swing-start wall test `0x80087098` (sizes 200 / 575).
