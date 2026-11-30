@@ -15,7 +15,8 @@ What is drawn (all from the disc or from docs/research/mapping/blade.md):
 - The AC: every piece of the body set's skeleton (PA entry 0) posed at that step, drawn as the outline of the
   piece's vertices (core 2, legs 18, head 62, arms ARMS of set SET = the starting AC on set 0).
 - The beam: the blade line the hit test uses (`0x80052DF4`): two points from the arms part's slot-17 piece
-  (the piece's point list, second point of each pair), posed by node 5. Red on hit steps, blue otherwise.
+  (the piece's point list, second point of each pair), posed by node 5. Red on hit steps, blue otherwise;
+  solid on steps the beam is shown, dotted on steps it is hidden (the line is still tested).
 - The hit test on hit steps: the line halfway between last step's line and this one, plus this step's line,
   against the target's upright cylinder (radius 100, height 225, set 0: 212; world units).
 - Units: the model is in model units, 4 to a world unit (pa-archives.md §4); the report and --dist are world units.
@@ -40,8 +41,8 @@ W = os.environ.get('FEELDIFF_WORK', '.').rstrip('/') + '/'
 BLADE_NODE, BLADE_SLOT = 5, 17
 CYL_R = 400     # model units (4 = 1 world unit); 100 world
 U = 4
-GROUND = dict(name='ground', anim=56, hits=range(7, 12))
-AIR = dict(name='air', anim=47, hits=range(6, 8))
+GROUND = dict(name='ground', anim=56, hits=range(7, 12), beam_last=20)
+AIR = dict(name='air', anim=47, hits=range(6, 8), beam_last=10)
 
 
 def u16(d, o): return struct.unpack_from('<H', d, o)[0]
@@ -301,8 +302,10 @@ def draw(axs, body, parts, slot_node, M, fwd, lines, s, mv, dist, cyl_h, small):
         top.fill([a[0, 0], a[1, 0], b[1, 0], b[0, 0]], [-a[0, 2], -a[1, 2], -b[1, 2], -b[0, 2]],
                  color='red', alpha=0.2, lw=0)
     bl = lines[s]
-    top.plot(bl[:, 0], -bl[:, 2], color=col, lw=2.5 if not small else 1.5)
-    if side: side.plot(-bl[:, 2], -bl[:, 1], color=col, lw=2.5 if not small else 1.5)
+    shown = s % 2 == 0 and s <= mv['beam_last']    # toggled every step from off; even steps show (blade.md §6b)
+    ls = '-' if shown else ':'
+    top.plot(bl[:, 0], -bl[:, 2], color=col, lw=2.5 if not small else 1.5, ls=ls)
+    if side: side.plot(-bl[:, 2], -bl[:, 1], color=col, lw=2.5 if not small else 1.5, ls=ls)
     top.add_patch(plt.Circle((0, dist), CYL_R, fill=False, ec='red' if on else '0.4', ls='--'))
     if side: side.add_patch(plt.Rectangle((dist - CYL_R, 0), 2 * CYL_R, cyl_h, fill=False, ec='red' if on else '0.4', ls='--'))
     for ax, lims in ((top, ((-900, 900), (-300, max(dist + 600, 900)))),

@@ -287,6 +287,16 @@ don't commit them). What it settled:
   dash must have brought it). The swing passes in front of the AC on steps 2–5 too, but those steps don't test.
   So **an air slash whiffs unless the dash has the AC within about 260 (≈ 2.6 cylinder radii) of the target's
   centre on steps 6–7**, and only the end of the cut on step 7 reaches that far.
+- **Which steps the beam is visible** (code: `0x800764C0` flips the slot's bit in the show mask AC +0x15C every
+  step; `0x800764E4` clears it). The bit is cleared at the end of every swing, so it starts off and the first flip
+  turns it on: **shown on even steps, hidden on odd steps**. `guess` only that it is off before the very first swing.
+  | Swing | Beam shown | Hidden | Hit steps (shown / hidden) |
+  |---|---|---|---|
+  | Ground (anim 56) | 0, 2, 4 … 20 | 1, 3 … 19, and 21–25 | 7–11: shown on 8, 10; hidden on 7, 9, 11 |
+  | Air (anim 47) | 0, 2, 4, 6, 8, 10 | 1, 3 … 9, and 11–15 | 6–7: shown on 6, **hidden on 7** |
+  So the hit test ignores visibility: the line is tested on hidden steps too, and the air slash's farthest touch
+  (end of step 7) happens on a step where no beam is drawn. On screen at 22 steps a second this reads as an 11 Hz
+  strobe (test 41). The step pictures draw hidden steps dotted.
 - `guess`: the model's y = 0 is the AC's feet, and the cylinder runs from the feet up (centre = y − height/2,
   `battle-system.md`). The air numbers assume the target is level with the AC (the dash matches height).
 
