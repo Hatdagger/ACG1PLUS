@@ -22,8 +22,8 @@ Tags: `code` (read from the routine), `data` (bytes on the disc), `guess`.
   "out of area". The yellow box sits inside the red one on every stage, so it is a warning line only.
 - The lines show only **while you are inside the big outer box**. Stages **21 and 25 have no area boxes**, so
   they show no lines and have no out-of-area loss.
-- **No radar** (head without one, no back radar): a different picture, no blips at all, but the boundary lines
-  are still drawn, at a fixed scale of 5,000 units to the edge.
+- **No radar** (head without one, no back radar): an empty square frame with a centre dot, no blips at all, but
+  the boundary lines are still drawn, at a fixed scale of 5,000 units to the edge (§5b).
 - A **grey square** fixed to the screen (it doesn't turn) is drawn whenever you have a radar: about 7,000 units
   across whatever the range, so a long-range radar shows it smaller. What it stands for: `guess` (test R6).
 
@@ -88,7 +88,7 @@ All read the **current player block** (`0x8003BD00` points to it; P1 `0x800424E8
   Colours (data): **level (255, 0, 0) red**, **above (0, 255, 255) cyan**, **below (255, 255, 0) yellow**.
   Worked examples (the >> 12 truncates): 1,024 higher → (191, 63, 63); 2,048 higher → (127, 127, 127) grey;
   2,048 lower → (255, 127, 0) orange; 4,096 or more lower → yellow. The blend writes into the sprite record's own colour, then draws it.
-  The two blip pictures are different texture cells (above / below shapes `guess`: likely ▲ / ▼, test R2).
+  The two blip pictures are different texture cells (decoded: ▲ above-or-level, ▼ below, §5b).
 - **Missiles** (`0x8004EC30`): every live object in the pool (256 × 0xE0 at `0x801DA47C`) with object +0x06 = 0, handler
   (+0x14) = the missile one (`0x80080BAC`), +0x12 > 0, and owner (+0x08, top bit masked) not your AC; drawn with the same routine but all three
   colours magenta (255, 0, 255) and sprite `0x800874F8` (3 × 3), so no height colour.
@@ -145,12 +145,48 @@ flat (all three boxes share y −7,708…−28): flying 7,700 above the floor th
 | Record | Texture cell | Use |
 |---|---|---|
 | `0x80087504` + 12 × type | (160, 16), (208, 16), (160, 64), (208, 64), 48 × 48 (47 wide for 1 and 3) | radar screens, display type 0–3 (every head is 0; Human PLUS without radar 3; back radars their own `stat-block.md`) |
-| `0x80087534` | (1, 73) 47 × 48, other texture page | no-radar screen |
+| `0x80087534` | (1, 73) 47 × 48, same page, palette row 501 | no-radar screen (§5b) |
 | `0x800874D0` / `0x800874DC` | (168, 224) / (176, 224) 5 × 3 | enemy above-or-level / below |
 | `0x800874F8` | (192, 224) 3 × 3 | missile |
 | `0x800874E8` | (184, 224) 4 × 4 | unused blip (`0x8004EBF4` has no caller) |
 
 Line and blip colours are in §2–§3. Screen tint (20, 90, 20).
+
+## 5b. No radar equipped (code + data)
+
+When the radar range (block +0x276) is 0, the radar part of the HUD (`0x8004F6EC` … `0x8004F774`) does only this:
+
+1. Draws the **no-radar picture** (`0x80087534`) at the same place (20, 163) with the same green tint (20, 90, 20)
+   and draw mode. Looks (decoded from RTIM 60): **a plain square frame, 47 × 48, with one dot in the middle**.
+   No rings, no tick marks, no sweep. The same texture page as the radar screens, its own palette row (clut 501
+   against 500).
+2. **No enemy blip, no missile dots, no grey scale square**: those calls sit in the range-not-0 branch.
+3. **Boundary lines are still drawn**, if **P1's** block +0x10 bit 0 is set (P1 inside the stage's outer box): the
+   two boxes in yellow and red as usual, placed and clipped the normal way, at a **fixed scale of 5,000 units to the
+   radar edge** (the routine writes 5,000 into the current block's range for the two calls and 0 after). So the
+   lines still turn and slide with you; the frame works as a small boundary map with you as the centre dot.
+4. Quirk (code): the bit-0 test and the box copies both come from **P1's block** (`0x800424E8` +0x10, +0x226,
+   +0x236) even on P2's view. The box shapes are the same for both players, so on P2's screen the only difference
+   is that P2's lines depend on P1 being inside the outer box. In practice the same thing, since leaving it ends
+   the round `guess`.
+
+When it happens: a head with no radar function (head +0x36 = 0) and no back radar. Human PLUS without a radar
+part gives range 5,120 and display type 3 instead (`stat-block.md`), so that is the normal radar path with the
+grid picture, not this one.
+
+**Pictures** (decoded from RTIM 60, palette rows 500 / 501 at VRAM (256, 500), page at (896, 256), 4-bit):
+
+| Record | Picture |
+|---|---|
+| type 0 (every head) | a filled disc with a wedge cut out at the top (a 90° notch ahead), corner brackets, centre dot |
+| type 1 | tick marks round a circle (long at N / E / S / W), centre dot |
+| type 2 | an octagon ring with small marks at the compass points, centre dot |
+| type 3 (Human PLUS, no radar part) | a square split into four dotted-grid panes |
+| no radar | an empty square frame, centre dot |
+| blips | above-or-level **▲**, below **▼** (5 × 3 each), missile **+** (3 × 3) |
+
+All are drawn tinted (20, 90, 20), so white parts show as green. Tool: `radar_map.py --pictures OUT_DIR` writes them
+as PNGs (game-derived; don't commit).
 
 ## 6. For ACG1PLUS / Armored-CoreR
 
@@ -184,5 +220,5 @@ Line and blip colours are in §2–§3. Screen tint (20, 90, 20).
 
 - What `0x8008F5C2` is (box handler off while 0xFFFF).
 - The grey square's meaning (R6).
-- Draw mode of the radar screen (semi-transparency argument 2) and the blip shapes (R2).
+- Draw mode of the radar screen (semi-transparency argument 2).
 - Arena (FDAT 205) and link (FDAT 203) copies of these routines: not read; MoA addresses not paired yet.

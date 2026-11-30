@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Print the radar numbers behind docs/research/mapping/radar.md from the owner's Project Phantasma disc.
 
-Usage: FEELDIFF_WORK=<folder holding pp-disc/> python3 -I tools/mapping/radar/radar_map.py
+Usage: FEELDIFF_WORK=<folder holding pp-disc/> python3 -I tools/mapping/radar/radar_map.py [--pictures OUT_DIR]
 Needs the pp-work pack extracted and its tools/setup.py run, plus `pip install capstone` (for tools/feeldiff).
 Prints numbers only: the radar's sprite and colour records in the VS module (FDAT 204) and the three area boxes
-(class-249 stage objects) of every fight stage 20-39. Don't commit the output.
+(class-249 stage objects) of every fight stage 20-39. With --pictures, also writes the radar screens, the no-radar
+screen and the blips as PNGs (decoded from RTIM 60; needs Pillow). Don't commit the output: it is game-derived.
 """
 import os
 import struct
@@ -84,6 +85,50 @@ def boxes():
         print(' stage', st, ' | '.join('bit %d %s %s' % o for o in sorted(out)) if out else 'no area boxes')
 
 
+def pictures(out):
+    """Decode RTIM 60 into a VRAM copy and cut out the radar sprites (page (896, 256), 4-bit, palettes at (256, 500+))."""
+    from PIL import Image
+    vram = [[0] * 1024 for _ in range(512)]
+    d = open(os.path.join(mdis.W, 'pp-disc/unpacked/GG/COM/RTIM/060.bin'), 'rb').read()
+    o = 0
+    while o + 8 <= len(d) and struct.unpack_from('<I', d, o)[0] == 0x10:
+        fl = struct.unpack_from('<I', d, o + 4)[0]
+        p = o + 8
+        for _ in range(2 if fl & 8 else 1):
+            n, x, y, w, h = struct.unpack_from('<I4H', d, p)
+            for j in range(h):
+                for i in range(w):
+                    vram[y + j][x + i] = struct.unpack_from('<H', d, p + 12 + 2 * (j * w + i))[0]
+            p += n
+        o = p
+
+    def cut(u, v, w, h, pal, tint):
+        im = Image.new('RGBA', (w, h))
+        for j in range(h):
+            for i in range(w):
+                tx = u + i
+                idx = (vram[256 + v + j][896 + tx // 4] >> (4 * (tx % 4))) & 15
+                c = vram[pal][256 + idx]
+                rgb = [((c >> s_) & 31) * 255 // 31 * t // 128 for s_, t in zip((0, 5, 10), tint)]
+                im.putpixel((i, j), tuple(min(255, x) for x in rgb) + ((0 if c == 0 else 255),))
+        return im.resize((w * 8, h * 8), Image.NEAREST)
+
+    os.makedirs(out, exist_ok=True)
+    tint = (20 * 128 // 90, 128, 20 * 128 // 90)   # (20, 90, 20) scaled so the green is visible
+    for name, a, pal in (('radar-type0', 0x80087504, 500), ('radar-type1', 0x80087510, 500),
+                         ('radar-type2', 0x8008751C, 500), ('radar-type3', 0x80087528, 500),
+                         ('no-radar', 0x80087534, 501)):
+        r = rd(a, 12)
+        cut(r[4], r[5], r[6], r[7], pal, tint).save(os.path.join(out, name + '.png'))
+    for name, a, col in (('blip-level-red', 0x800874D0, (255, 0, 0)), ('blip-above-cyan', 0x800874D0, (0, 255, 255)),
+                         ('blip-below-yellow', 0x800874DC, (255, 255, 0)), ('blip-missile', 0x800874F8, (255, 0, 255))):
+        r = rd(a, 12)
+        cut(r[4], r[5], r[6], r[7], 500, tuple(c * 128 // 255 for c in col)).save(os.path.join(out, name + '.png'))
+    print('# pictures written to', out)
+
+
 if __name__ == '__main__':
     tables()
     boxes()
+    if '--pictures' in sys.argv:
+        pictures(sys.argv[sys.argv.index('--pictures') + 1])
