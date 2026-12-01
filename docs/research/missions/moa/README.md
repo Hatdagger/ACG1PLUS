@@ -64,6 +64,15 @@ How to use (sandbox or player's PC): unpack the MoA work pack, run `ma-disc/tool
 - Not done: the final boss's own routines, the enemy-AC shot tables, four shot kinds (`enemy-units.md` §10).
 - Live tests 95–104 in `../../mapping/ROUND1.md`; 5 RAM rows at the end of `../../ram-map.toml`.
 
+## Chat 4c results (2026-12-01)
+- **Mission 12 is full.** The allied MT (12:2) read in full: the light MT's code with team 4 and its own target
+  picker that skips "team 5" (nobody) instead of its own team, so on the disc it goes for the nearest machine of
+  any side (`enemy-units.md` §8c-ally). The every-step routine `0x800A4640` re-read: line 101 at control + 20,
+  lines 102-104 once per ally, the lost sequence (20 steps, line 59, radio idle, 158, failed).
+- **Engine facts** (§2): the target picker's sharing between team-mates; **shots have no sides** (the sweep
+  `0x800730A4` / `0x8007A310` skips only the shooter).
+- Owner decision 2026-12-01: ACR keeps sides for allies and shots. Live test 112 checks the disc.
+
 ## Chat 4b results (2026-11-30, branch `missions/moa-chat4b`)
 
 Audit of chat 4 against the disc, then pickups, the hook, respawning placements, watcher points, the drones' gaps.
