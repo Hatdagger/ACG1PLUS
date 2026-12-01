@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Check the MoA mission specs (docs/research/missions/moa/specs/*.json) against the data half made on the
+player's PC by moa_mission_data.py: every placement, point, section, cutscene and radio line a spec names must
+exist in that mission's data, every object type placed must have a unit entry, and only known condition /
+action keys may be used (mission-spec.md §2.3 / §2.4).
+
+  python3 -I tools/mapping/missions/moa_spec_check.py --data OUT [--specs docs/research/missions/moa/specs]
+
+Prints problems only (no game data); exit code 1 if any.
+"""
+import argparse, glob, json, os, sys
+
+CONDS = {'ticks_after_load', 'after_event', 'ticks_after_control', 'ticks_after', 'destroyed', 'all_destroyed',
+         'left_below', 'ap_zero', 'section_state', 'section_gone', 'point_gone', 'player_in_box', 'player_in_section',
+         'player_below_y', 'hook_event', 'timer_left_le', 'radio_idle', 'radio_showing', 'flag', 'all', 'any', 'not',
+         'note'}
+ACTS = {'message', 'box', 'spawn', 'cutscene', 'flags', 'hook', 'code', 'end', 'set_flag', 'clear_flag', 'start_timer',
+        'stop_timer', 'music', 'sound', 'unlock', 'section_command', 'respawn_off', 'remove_point', 'give_part',
+        'raven_beaten', 'hold_controls', 'fade', 'keep_alive', 'note'}
+
+def walk_cond(c, out):
+    if isinstance(c, list):
+        for x in c: walk_cond(x, out)
+        return
+    if not isinstance(c, dict): return
+    for k, v in c.items():
+        out.append((k, v))
+        if k in ('all', 'any', 'not'): walk_cond(v, out)
+
+def main():
+    ap = argparse.ArgumentParser()
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    ap.add_argument('--data', required=True)
+    ap.add_argument('--specs', default=os.path.join(root, 'docs/research/missions/moa/specs'))
+    a = ap.parse_args()
+    msgs = json.load(open(os.path.join(a.data, 'moa-messages.json')))['com0']
+    bad = 0
+    for p in sorted(glob.glob(os.path.join(a.specs, 'moa-m*.json'))):
+        s = json.load(open(p)); m = s['slot']
+        d = json.load(open(os.path.join(a.data, s['data'])))['map']
+        plc = {x['n']: x for x in d['placements']}
+        pts = {x['n'] for x in d['points']}
+        sec = {x['n']: x for x in d['sections_with_handlers']}
+        ncs = len(d['cutscenes'])
+        probs = []
+        def P(n, where):
+            if n not in plc: probs.append('%s: placement %d not in the map' % (where, n))
+        types = {x['type'] for x in plc.values() if x['n'] >= 4}
+        have = {u['type'] for u in s.get('units', [])}
+        for t in sorted(types - have): probs.append('units: placed type %d has no entry' % t)
+        for t in sorted(have - types): probs.append('units: type %d is not placed (4-63)' % t)
+        for g in s.get('gimmicks', []):
+            for n in ([g['section']] if 'section' in g else g.get('sections', [])):
+                if n not in sec: probs.append('gimmicks: section %d has no handler' % n)
+        for q in s.get('points', []):
+            for n in ([q['point']] if 'point' in q else q.get('points', [])):
+                if n not in pts: probs.append('points: point %d unused in the map' % n)
+        for r in s.get('raven', []): P(r['placement'], 'raven')
+        conds = []
+        for o in s.get('objectives', []): walk_cond(o.get('done_when'), conds)
+        for o in s.get('fail', []): walk_cond(o.get('fail_when'), conds)
+        ids = {e['id'] for e in s.get('events', [])}
+        for e in s.get('events', []):
+            walk_cond(e.get('when'), conds)
+            for act in e.get('do', []):
+                for k, v in act.items():
+                    if k not in ACTS: probs.append('event %s: unknown action %s' % (e['id'], k))
+                    if k == 'message' and not (0 <= v < len(msgs) and msgs[v]): probs.append('event %s: radio line %d empty' % (e['id'], v))
+                    if k == 'spawn':
+                        for n in v: P(n, 'event %s spawn' % e['id'])
+                    if k == 'cutscene' and v >= ncs: probs.append('event %s: cutscene %d missing' % (e['id'], v))
+                    if k in ('respawn_off', 'keep_alive'):
+                        for n in (v if isinstance(v, list) else [v]): P(n, 'event %s' % e['id'])
+        for k, v in conds:
+            if k not in CONDS: probs.append('unknown condition %s' % k)
+            elif k in ('destroyed',):
+                for n in v: P(n, 'condition destroyed')
+            elif k == 'ap_zero': P(v, 'condition ap_zero')
+            elif k in ('section_gone',) and v not in sec and v not in range(512): probs.append('section %d' % v)
+            elif k == 'section_state' and v['section'] not in sec: probs.append('section_state: %d has no handler' % v['section'])
+            elif k == 'point_gone' and v not in pts: probs.append('point_gone: %d unused' % v)
+            elif k == 'player_in_box' and v['point'] not in pts: probs.append('player_in_box: point %d unused' % v['point'])
+            elif k == 'after_event' and v not in ids: probs.append('after_event: no event %s' % v)
+            elif k == 'radio_showing' and not msgs[v]: probs.append('radio_showing: line %d empty' % v)
+        print('m%02d %-22s %-7s %s' % (m, s['name'], s.get('detail'), 'ok' if not probs else '%d problems' % len(probs)))
+        for x in probs: print('    ' + x)
+        bad += len(probs)
+    sys.exit(1 if bad else 0)
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,74 @@
+# Master of Arena missions as data (for Armored-CoreR)
+
+Chat 1 of 4 of the plan in Project doc `claude/moa-missions-acr-plan.md` (2026-11-30). Goal: turn each MoA mission
+(compiled MIPS, one module per mission) into data an engine can play back.
+
+## What is here
+
+| File | What |
+|---|---|
+| `mission-spec.md` | the spec format (`acg1-mission-spec/1`), the rules every mission shares, the unit-kind catalogue, section gimmicks, map-chunk leftovers |
+| `specs/moa-m00.json` … `moa-m19.json` | the logic half of all 20 missions: **m00 Eliminate Fugitive and m15 Destroy Giant Tank are full** (every hook read, checked twice); the other 18 are **outlines** (objectives, failures, spawns and steps from `../../mapping/missions.md`, units from the survey) |
+| `engine-routines.md` | the 127 engine / exe routines MoA missions call, with plain names (121 named, 6 `?`) |
+| `../../../tools/mapping/missions/moa_mission_data.py` | makes the data half on the player's PC (positions, AP, texts, cutscene headers); never commit its output |
+| `../../../tools/mapping/missions/moa_spec_check.py` | checks every spec against the data half (all 20 pass) |
+
+How to use (sandbox or player's PC): unpack the MoA work pack, run `ma-disc/tools/setup.py`, then
+`python3 -I tools/mapping/missions/moa_mission_data.py --disc WORK/ma-disc --out OUT` (OUT outside the repo) and
+`python3 -I tools/mapping/missions/moa_spec_check.py --data OUT`.
+
+## Pilot findings worth knowing (plain words)
+
+- **Eliminate Fugitive is won by reaching the garage door**, not by killing anything: when the automatic door
+  of map section 290 starts opening, two cutscenes play (the fugitive's armored car appears), then "Battle
+  over" and mission complete. ACR's stand-in ("the Armored Car down wins") is wrong. The locked gates open when
+  the control device (section 285, 3,000 HP) is shot; trying a locked gate first makes Lana give a hint, once.
+- **Destroy Giant Tank's tank doesn't move**: it is map geometry with 7 gun placements on it (4 cannons, 2 guns,
+  1 missile launcher). An intro cutscene shows it first, music 39 starts once the opening radio clears, and the
+  mission is won when all 7 are destroyed. Each destroyed gun keeps smoking: its smoke emitter (an event point
+  parked under the map) is moved onto the wreck. That is one of MoA's smoke effects the owner wants kept.
+- **Every mission starts the same way**: frozen for 36 ticks with "Combat system engaged", a sound at tick 22.
+- **Cutscene flags decoded** (keep camera, wait for radio, camera behind the player, hook per tick); the
+  cutscene scripts themselves are map block 4 (header decoded, commands partly, see ACR's notes).
+- **Map leftovers settled**: MoA's extra chunk = extra models 72+ (used by Destroy Cannon's cannon effects and
+  Recover Meteorite); block 4 = cutscenes; block 10 = 365 sprite-like records only in Eliminate Fugitive;
+  block 12 = the placements. Details in `mission-spec.md` §6.
+
+## For chat 2 (enemies F–I, tick rate, enemy-AC bytecode)
+
+- **Enemy ACs**: 21 types in 14 missions, table in `mission-spec.md` §4.1 with each type's **brain data address**
+  (object +0x110, set by the type handler). The brain is ~24–40 routines per module; m3 type 4 (Toll-Keeper) is a
+  compact one to start with. Their parts / looks are not found yet.
+- **Non-AC kinds still unread**: `walker-2gun`, `turret-10000`, `gun-fixed`, `walker-10000`, `big-mt`, m1 type 3,
+  m7 type 2 (catalogue §4; numbers from the survey). `mt-short`, `cannon-20000` and `launcher` are read.
+- **Tick rate**: the HUD counts 22 ticks a second; test 79 times it. The missions engine's main loop is
+  `0x80052608`.
+- MoA's kinds don't map 1:1 onto PP's families A–J (which were read on PP). `mt-7000` = ACR's ported MoA m6 MT.
+
+## For chat 3 (ACR mission runner + damage fix + the two pilots)
+
+- Build the runner on `mission-spec.md` §2: load spec + data half, run events each tick (conditions §2.3,
+  actions §2.4), engine rules §3 (start sequence, spawn by section, "everything destroyed", 100-tick end).
+- Damage: mission hits cost **half** of VS (§3.4).
+- Cutscenes may be skipped, but do their side effects: m15's intro takes placements 4–10 (spawn them),
+  m0's ending spawns placement 5 (the action list already does).
+- ACR already has hard-coded rules for maps 1, 3, 4, 6, 7, 8, 10, 11, 14, 16, 17, 18 (`acr_gen1_mission.c`);
+  the specs supersede them where they differ (m0 and m15 above).
+- Player start: placement 0 (guess, test 80).
+- Flag-2 surfaces (104 polygons on m15): walls for the player on MoA maps.
+
+## Open questions (all missions)
+
+- The 18 outlines: delays between steps, radio timing, which cutscene plays where, the spawn calls of flag-0x40
+  placements in m1, m3, m17, m18 (placement 7 in m18 is in no check).
+- Cutscene commands beyond the header (`1003`, `8001`, waits); who reads block 10; what flag-1 surfaces are.
+- The menu byte T+1160 (38 / 35 / 52 on missions 2, 5, 8).
+- Placement flag 0x80 (trucks, armored car, Fritz's unit) and 0x20 / 0x8000 meanings.
+- The six unnamed engine routines (`engine-routines.md`).
+- Which engine line puts the player at placement 0.
+
+## Live tests
+
+Tests **73–81** in `../../mapping/ROUND1.md` (pilot wins, radio timing, the gate hint, half damage, the tank's
+smoke and missiles, the start sequence, the tick rate, the player drop, block 10). New RAM rows (MoA-US missions
+engine) are at the end of `../../ram-map.toml`.

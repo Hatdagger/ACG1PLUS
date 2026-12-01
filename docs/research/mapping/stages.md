@@ -164,10 +164,12 @@ map (data only; no other reader of bit 2 found so far `?`), instead of patching 
 
 ## 6. Open
 
-- What chunk 4, 10 and 12 hold; what classes 250, 241, 247 … are.
+- ~~What chunk 4, 10 and 12 hold~~ (2026-11-30, `../missions/moa/mission-spec.md` §6: 4 = mission cutscenes, 10 = a
+  1,024-record table only Eliminate Fugitive fills, 12 = the mission placements; MoA's extra chunk = extra models
+  72+). What classes 250, 241, 247 … are.
 - The extra data after the 512 area records (neighbour lists) and the area finder's bit format (the collision
   blocks behind it are read, §5a); what MoA's flag-2 surfaces are in the level; what flag 1 is.
-- The 80-byte chunk MoA added.
+- ~~The 80-byte chunk MoA added~~ (see above).
 - Whether the engines accept stage numbers ≥ 40 (table sizes, RTIM index = stage).
 - Mission maps (0–19) follow the same chunk scheme with more chunks (16 on PP) — topic 4.
 

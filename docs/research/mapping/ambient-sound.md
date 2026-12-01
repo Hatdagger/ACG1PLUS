@@ -121,9 +121,9 @@ tones (slot 1); every stage that has a wind box carries the same 16,784-byte sam
 - Kind-22 wake `0x80074A2C` and the boost-over-water branch.
 - Arena addresses for the splash / water routines (only the box routine was paired).
 
-## Tests (added to `ROUND1.md` as 73–76)
+## Tests (added to `ROUND1.md` as 82–85; first numbered 73–76, renumbered because the MoA missions chat had used 73–81)
 
-- 73: stage 20 (or any with a wind box), hold boost straight up: wind fades in a few thousand units up, gusty.
-- 74: stage 21 the same: no wind.
-- 75: walk through water on a water stage (26, 28, 30, 33): splash on each step; on 35 / 24: silent?
-- 76: stage 25 / 28 at ground level: low hum near the marked boxes (id 122).
+- 82: stage 20 (or any with a wind box), hold boost straight up: wind fades in a few thousand units up, gusty.
+- 83: stage 21 the same: no wind.
+- 84: walk through water on a water stage (26, 28, 30, 33): splash on each step; on 35 / 24: silent?
+- 85: stage 25 / 28 at ground level: low hum near the marked boxes (id 122).

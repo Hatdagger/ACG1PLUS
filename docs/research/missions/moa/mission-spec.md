@@ -1,0 +1,298 @@
+# MoA mission spec format (acg1-mission-spec/1)
+
+How a Master of Arena (MoA-US, SLUS-01030) mission is written down as data, so an engine that can't run the
+mission's MIPS module (Armored-CoreR "ACR", or a future rebuild in our recomp) can play it. Chat 1 of the
+"MoA missions → ACR" plan (Project doc `claude/moa-missions-acr-plan.md`), 2026-11-30.
+
+Tags on every fact: **`code`** = read from the mission module or the missions engine (MoA FDAT 207),
+**`data`** = read from the map file or mission tables, **`tested`** = seen in a running game, **`guess`**.
+Nothing here is tested yet. Addresses are MoA-US. Background: `../../mapping/missions.md` (the long reading),
+`../../mapping/stage-enemies.md`, `../../mapping/stages.md`.
+
+## 1. In plain words
+
+- A mission comes in **two halves**:
+  - **Data half**: where things are, how strong they are, the texts. Made on the player's PC from their own disc
+    by `tools/mapping/missions/moa_mission_data.py` (one JSON per mission + one with the 250 radio lines).
+    It is game data, so it never goes in the repo.
+  - **Logic half** (this format, `specs/moa-mNN.json`): what has to happen to win or lose, and the scripted moments.
+    It holds only numbers that point into the data half (placement 5, map section 290, radio line 153,
+    cutscene 1) and the rules read from the mission code. That is research, not game data, so it lives here.
+- An engine loads both and runs the logic with a small **trigger list**: every tick, check each event's
+  condition; when it holds, run its actions in order.
+- Things every mission shares (how enemies appear, the start sequence, "AC destroyed", "out of area", doors,
+  timers) are **engine rules** (§3), not repeated in each spec.
+
+## 2. File layout (logic half)
+
+One JSON object per mission. Field order as below; every field may be missing unless marked required.
+
+```json
+{
+  "format": "acg1-mission-spec/1",            // required
+  "game": "moa", "slot": 15,                  // required; slot = MoA mission number 0-19 (= map / module number)
+  "name": "Destroy Giant Tank",               // required (the menu name; the data half has it too)
+  "detail": "full",                           // "full" = every hook read; "outline" = objectives + spawns only
+  "data": "moa-m15.json",                     // the data half this spec reads
+  "player": { "start": { "placement": 0 } },  // where the player drops (see §3.2)
+  "units": [ { "type": 1, "kind": "cannon-20000", "role": "target" } ],
+  "gimmicks": [ { "section": 290, "kind": "door" } ],
+  "points": [ { "point": 4, "role": "exit_box" } ],
+  "objectives": [ { "id": "all_down", "text": "Destroy every tank part", "done_when": { "all_destroyed": true } } ],
+  "events": [ { "id": "win", "when": { "all_destroyed": true }, "do": [ { "message": 153 }, { "end": "complete" } ] } ],
+  "cutscenes": [ { "n": 0, "flags": ["camera_behind_player_after"] } ],
+  "effects": [ ... ],
+  "raven": [ { "placement": 4, "arena_rank": 22 } ],
+  "results": { "extra_lines": null },
+  "after": { "next_mission": null },
+  "unsure": [ "..." ],
+  "src": { "objectives": "code", "...": "..." }
+}
+```
+
+### 2.1 `units`: object types → behaviour
+
+Placements (map block 12) name an **object type** (1–15). The mission module has one handler per type, so the
+type decides what the thing *is* in this mission. `units` maps each used type to a **kind** from the catalogue
+(§4) and a **role**:
+
+| Field | Meaning |
+|---|---|
+| `type` | object type number (placement +0x06 on disc) |
+| `kind` | behaviour id from §4 (`enemy-ac`, `mt-short`, `prop` …) |
+| `role` | `enemy` (fights, counts for "everything destroyed"), `target` (the objective), `ally`, `prop` (no weapons), `vehicle` (drives a route), `cutscene` (only made by a cutscene / the ending) |
+| `brain` | enemy ACs only: module address of the brain data (object +0x110) for chat 2's decoder |
+| `name` | who it is when the briefings / radio say (Raven names) |
+
+Per-placement numbers (position, facing, AP, attack, impact, energy class, map section, trigger zone, flags)
+come from the data half, never from the spec. Placement **flag 0x40** = not spawned by the engine (the mission
+spawns it); **0x10** = respawns after destruction (production lines); bit 0 = spawn by trigger zone (§3.3).
+
+### 2.2 `gimmicks`, `points`
+
+`gimmicks` = map sections with a section handler (doors, breakable structures, lifts …), by section number,
+with the kind from §5 and anything the mission does with them. Section parameters (locked message, sounds, HP,
+what breaking it unlocks) come from the data half (`sections_with_handlers`), decoded per kind in §5.
+
+`points` = event points (map block 9) the mission uses by number, with a role: `exit_box`, `route`,
+`pickup`, `bomb`, `smoke`, `marker`, `area` … Their boxes / events come from the data half.
+
+### 2.3 Conditions (`when`, `done_when`, `fail_when`)
+
+A condition is one object; several keys in one object must **all** hold. Combine with `all`, `any`, `not`.
+
+| Condition | Holds when | Engine reading |
+|---|---|---|
+| `{"ticks_after_load": n}` | n ticks after the mission's first tick (before the start sequence) | |
+| `{"after_event": "id"}` | event `id` has fired (its actions have run) | |
+| `{"ticks_after_control": n}` | n ticks after the start sequence released the player (§3.1) | mission counters |
+| `{"ticks_after": {"event": "id", "ticks": n}}` | n ticks after event `id` fired | |
+| `{"destroyed": [4, 5]}` | every listed placement is destroyed (record byte +0 = 3) | `0x801E6748 + 44n` |
+| `{"all_destroyed": true}` | every used placement 4–63 is destroyed, **spawned or not** | §3.5 |
+| `{"left_below": n}` | fewer than n placements 4–63 are not destroyed | m5 |
+| `{"ap_zero": n}` | placement n's object has AP 0 (it may be kept alive) | m17, m19 |
+| `{"section_state": {"section": s, "state": k}}` | the section's controller state (doors: 1 = opening) | section +0x2C → +0x10 |
+| `{"section_gone": s}` | map section s was removed (broken) | section +0x06 = −1 |
+| `{"point_gone": p}` | event point p removed itself (watchers, pickups) | point +0x06 = −1 |
+| `{"player_in_box": {"point": p}}` | the player is inside point p's box (centre ± signed bytes × 256) | missions 8, 10 |
+| `{"player_in_section": [s…]}` | the player AC stands in one of these map sections | player obj +0x30 |
+| `{"player_below_y": y}` | player y (down is +) is greater than y (fell into the sea) | m1 |
+| `{"hook_event": n}` | the mission's event hook (+0x08) was called with n (event points of kind 9, route ends) | §3.7 |
+| `{"timer_left_le": n}` | the mission clock has n ticks or fewer left | m3, m14 |
+| `{"radio_idle": true}` | no radio / COM line is on screen | `0x80058480` |
+| `{"radio_showing": n}` | line n is on screen now | m0 |
+| `{"flag": "name"}` | a mission flag set by an action | |
+
+### 2.4 Actions (`do`, run in order)
+
+| Action | Does | Engine reading |
+|---|---|---|
+| `{"message": n}` | show radio / COM line n (`"box": 200` = the second box style the game passes for COM lines) | `0x80058B1C(0, box, n)` |
+| `{"spawn": [n…]}` | make placement n's object now (ignores flag 0x40) | `0x8007ECEC` |
+| `{"cutscene": n, "flags": [...], "hook": "..."}` | play map cutscene n while the fight waits (§3.8) | `0x80093844` |
+| `{"end": "complete" \| "failed", "code": c}` | request the mission end; the engine waits 100 ticks, then leaves (§3.6) | `0x80052490` |
+| `{"set_flag": "name"}` / `{"clear_flag": "name"}` | mission's own flag | |
+| `{"start_timer": {"ticks": t, "message": m, "code": c}}` | start the mission clock; at 1 tick left show m and end with c | `0x80090FD8` |
+| `{"stop_timer": true}` | stop the clock | M+0x14 = 0 |
+| `{"music": id}` | play XA music track id | `0x80053CA0` |
+| `{"sound": id}` | play a sound effect | `0x80053320` |
+| `{"unlock": {"sections": [s…], "message": m}}` | clear the doors' locked message, show m | event kind 1 |
+| `{"section_command": {"sections": [s…], "cmd": k}}` | send command 0x8200 + k (doors: 0 open, 1 open + unlock, 2 close) | event kind 10 |
+| `{"respawn_off": [n…]}` | clear placement flag 0x10 (stop respawning) | m2 |
+| `{"remove_point": p}` | remove event point p | |
+| `{"give_part": i}` | add one of inventory part i | `0x8009090C` |
+| `{"raven_beaten": rank}` | mark arena-0 rank `rank` as beaten in a mission (owner rule: removed from the arena list until the game's end, not an arena win) | `0x800907D0` |
+| `{"hold_controls": t}` | ignore the pad for t ticks | m10 |
+| `{"fade": {"ticks": t, "to": "black" \| "white"}}` | screen fade | m18, m19 |
+| `{"keep_alive": n}` | placement n's object stays at AP 0 without dying (+0x49 = 255) | m17 |
+| `{"note": "..."}` | something the code does that no action covers yet (left for chat 3 to decide) | |
+
+### 2.5 Other fields
+
+- `cutscenes`: every cutscene the mission plays, with the flags in words (§3.8) and which event plays it.
+- `effects`: ambient / scripted effects the mission adds (smoke from wrecks, burning, sparks). Owner decision:
+  MoA's smoke and burn effects are kept.
+- `raven`: named Ravens and their arena-0 rank.
+- `results.extra_lines`: module hook +0x0C (results screen lines). It is a stub (`jr ra`) in all 20 MoA
+  modules `code`, so always `null` for MoA.
+- `after.next_mission`: Enter Factory (18) chains straight into the Final Mission (19) on a win `code`.
+- `unsure`: what is still open for this mission, so nothing guessed passes as read.
+- `src`: tag per top-level field (`code` / `data` / `tested` / `guess`), or per event as `"src"` inside it.
+
+## 3. Engine rules every mission shares
+
+### 3.1 Start sequence (`0x8009105C`, called by each mission's every-tick hook) `code`
+Tick 0: the fight is frozen (M+0x12 = 0xFFFF, M+0x0C |= 0x2400) and COM line **151** ("combat system engaged";
+152 on the test fight, mission number 40). Tick 22: sound **35**. Tick 36: unfrozen (M+0x12 = 0, bits cleared).
+"Control" in conditions = the first tick after this. A mission that opens with a cutscene plays it first, then
+this sequence (m15).
+
+### 3.2 Player start `guess`
+Placement **0** (type 0, with a facing) is the player's drop: ACR found it sits on the floor facing along the
+map on 15 of 20 maps, and every cutscene that films the player "takes" placement 0. The engine line that reads
+it was not found. Placements 1–3 (type 0) are camera / cutscene positions (cutscene command `0x8001 n` reads a
+placement's position) `code`. The engine never spawns placements 0–3 (`0x8007ECEC` refuses records below 4) `code`.
+
+### 3.3 Who exists (spawn rule `0x8007EEE0`, 4 placements a tick) `code`
+A placement 4–63 that is used, not spawned, not destroyed and not flagged 0x40 is made when **its map section is
+active** (the player's section or one linked to it) or, with flag bit 0, when the player enters its **trigger
+zone** (event point = placement +0x12 on disc, box = centre ± signed bytes × 256). So far-away enemies don't
+exist and don't shoot. Destroyed placements never come back unless flag 0x10.
+
+### 3.4 Damage `code`
+Mission hits on the player cost **half** a VS hit (AP kept in quarters, ×2 instead of ×4). Enemy AP is raw:
+solid hits take the attack, energy hits attack × (8 − n) ÷ 8 + 1. ACR's VS rule makes mission enemies hit twice
+too hard (chat 3 fixes this). See `stage-enemies.md` §5.
+
+### 3.5 "Everything destroyed" `code`
+Placements 4–63 with a type ≠ −1 and record byte ≠ 3. Unspawned and flag-0x40 placements count, so every placed
+thing must die; a flag-0x10 placement blocks it until the mission clears the flag. Objects that remove
+themselves (m13's flyover) set byte 3 and don't block.
+
+### 3.6 Endings `code`
+- `end` stores the code at M+0x0C (first call only) and starts a **100-tick** countdown, then the engine leaves.
+  Complete = 0x80, failed = 0x100. Every-tick hooks stop once M+0x0C has 0x381 or player AP is 0.
+- Engine endings every mission has: **AC destroyed** (player AP 0: COM 155, code 0x200), **out of area**
+  (player outside every area box, player block +0x08 & 7 = 1: COM 157, code 0x101), **quit** from the pause
+  dialog (COM 149 yes → 0x100).
+- Area boxes = event points of class 249 (0xF9; points 0–2 where present): each sets its bit in player block
+  +0x08 while the player is inside. Maps without them can't end "out of area".
+- After a successful Enter Factory (18) the engine sets the next mission to 19 and starts the Final Mission.
+
+### 3.7 Event points `code`
+Each point has a **type** (index into its own map's class table, block 8) and a **class** (stable across maps).
+Behaviour per class: `../../mapping/missions.md` "Point classes". Events stored in a point (two of them) run
+through the dispatcher `0x80090934(kind, a, b, c, d)`: 1 unlock sections + message, 2 cutscene, 3 message,
+4 message + clock, 5 message + part + **complete**, 6 message + part + **failed**, 7 message + part (hidden part),
+8 abort dialog, 9 call the mission's hook +0x08 with b, 10 section command. A hidden part's point is removed at
+load if the part is owned or in the shop.
+
+### 3.8 Cutscenes (map block 4; played by `0x80093844(code, hook)`) `code`
+Map block 4 = u16 offsets to each cutscene; a cutscene = u16 mode (1 = instant: only its first step runs),
+u8 track count, u8, u16 length in ticks, u16 offsets to its tracks; a track = u16 kind (0 general, 1 camera,
+2 objects) then u16 commands (`FFF0 n` wait n ticks, `FFFF` end; `1003 n` take placement n, making its object if
+needed; `8001 n` = placement n's position as an operand; more in ACR `docs/research/gen1-stages.md` "Mission
+script", which this reading confirms for the header and `1003`). The fight waits while a cutscene plays.
+
+Code bits: **0–7** cutscene number; **0x100** call `hook` every cutscene tick; **0x200** keep the cutscene's
+last camera (else the old camera comes back); **0x400** after the last tick, wait until the radio is idle;
+**0x800** afterwards put the camera behind the player; **0x1000** leave the objects' cutscene marks (+0x32
+bit 14) set at the start (else cleared). At the end bits 14–15 of every object's +0x32 are cleared.
+The extractor lists each cutscene's length, track kinds and the placements it takes (`cutscenes` in the data
+half; the "takes" list is a plain word scan, so treat it as a hint).
+
+An engine may **skip** cutscenes, but it must still do what they change: objects they take (made / moved),
+sections they command (`1008` / `1009`), radio they show (`1004 n`). The spec lists those per cutscene where read.
+
+### 3.9 Clock `code`
+`0x80090FD8(ticks, code, message)`: counts down one per engine pass while the fight runs and the player is
+alive; at 1 it shows the message and ends with the code. The HUD shows ticks × 100 ÷ 22 hundredths, so **22
+ticks = one HUD second**. Whether the engine pass is one frame or two (the real tick rate) is chat 2's to settle.
+
+## 4. Unit kinds (catalogue)
+
+From the enemy survey (`tools/mapping/enemies/enemy_survey.py --disc ma`) plus the reads named. Numbers `code`;
+names `guess`. Angles in 4,096ths of a turn, ranges in world units. "Read" = the fire rule was read by hand.
+
+| Kind | Sight (range, pitch, yaw) | Turn | Fire rule | Where (mission:type) |
+|---|---|---|---|---|
+| `mt-short` | 4,000; −512…+128; ±2,047 (m2: ±1,024) | 32 | **read (m0)**: on aim (both axes within 32), 5 shots one every 2 ticks, then wait 11 + rand(0…7) ticks; no line-of-sight test, no dice; walks to random spots ±2,000 around it, steps toward the player when farther than 4,000 | 0:2, 2:1, 9:1 |
+| `walker-2gun` | two sights, 10,000 (one with pitch −128…+512, one up to +320); ±512 | 32 | 2–3 fire sites, not read | 3:3, 13:1; 1:1 (4,000 + 10,000) and 4:1 (10,000 ±256 + 4,000 ±1,024) are close cousins |
+| `mt-7000` | 7,000; ±256; ±1,024 | 16 | line of sight; the MT ACR already ports from m6 (`stage-enemies.md` §7) | 6:2, 12:1, 12:2, 13:3, 16:2 |
+| `big-mt` | 10,000 ±512 and 7,000 ±2,047 | 16 | 3 fire sites, LOS; ACR ports it (m6 big MT) | 6:1 |
+| `cannon-20000` | 20,000; ±512 (m15:3 −512…+384; m1:2 −512…+256, ±2,047); ±1,024 | 32 / 16 | **read (m15:1)**: LOS re-checked every 10 ticks; on aim 1 shot, then 30 ticks (m15:3: 120); picks a target within 15,000 (m15:3: 20,000) | 1:2, 15:1, 15:3 |
+| `launcher` | none (picks a target within 25,000) | — | **read (m15:2)**: once a target is picked, 4 shots 8 ticks apart from alternating muzzle pairs, then 200 ticks | 15:2 |
+| `turret-10000` | 10,000; −768…+256 or −512…+256; ±2,047 | 16 | 1 fire site (5:2 with LOS) | 5:1, 5:2 |
+| `gun-fixed` | 10,000; −512…+128; ±512 | — | 2 fire sites, no turning | 5:3 |
+| `turret-b` | −708…+1,024; ±2,048 (= PP family B) | 32 / 16 | 1 shot then 30 ticks (family B) | 8:2, 10:2 |
+| `walker-10000` | two sights 10,000 ±512 / ±512 | 32 | 2 fire sites | 9:2, 10:1 |
+| `enemy-ac` | from its weapon table | — | own scripted brain (~24–40 routines in the module, bytecode at object +0x110). **Chat 2** | see §4.1 |
+| `vehicle` | — | 96 a tick | drives a route of event points (m7, m13), see `missions.md` "Routes" | 7:3, 13:2 |
+| `prop` | — | — | no weapons; may be a one-hit target (AP 1) or scenery | 0:1, 0:3, 1:4–6, 3:1, 3:2, 5:4, 6:4, 7:1, 8:4, 10:3, 13:4, 16:4, 17:3 |
+| `other` | — | — | has code the survey shows but nobody read: 1:3 (fires with no sight test), 7:2 (line of sight, no shot) | |
+
+### 4.1 Enemy ACs (for chat 2)
+
+Each is an object type whose handler sets team 0x102, stores a pointer to **brain data inside the module** at
+object +0x110 and +0x104 = a number (3,000 in m3). The brain (~24–40 routines) and its bytecode are per module.
+
+| Mission | Type | Brain data (+0x110) | Who (from `missions.md` and briefings) |
+|---|---|---|---|
+| 3 Destroy Cannon | 4 | `0x800AB2E4` | Toll-Keeper (placement 5, rank 29) |
+| 4 Recover Meteorite | 2 | `0x800A9744` | Regulon (placement 4, rank 22) |
+| 5 Enemy Fortress | 5 | `0x800A9D64` | Stalker (placement 5, rank 16) |
+| 6 Assist Marine Lab | 3 | `0x800AD1E0` | Barrel, the tank-legged AC (placement 4, rank 18) |
+| 7 Retrieve Secret Files | 4, 5 | `0x800AB6C4`, `0x800ABC08` | Lucky Hopper (placement 4, rank 27) and one more AC type |
+| 8 Cavern Invasion | 1, 3 | `0x800A7C4C`, `0x800A81D4` | Evil Kiss (placement 4, rank 17) and one more |
+| 9 Enter Abandoned Mine | 3 | `0x800AB594` | The Wolf (placement 4, rank 14) |
+| 10 Board Spaceship | 4 | `0x800A96A4` | William (placement 5, rank 15) |
+| 11 Attack Terrorists | 1, 2 | `0x800A87D8`, `0x800A8D1C` | Goldy (4, rank 24), Super Bow (5, rank 28) |
+| 14 Attack Chrome HQ | 1 | `0x800A8018` | Hercules (placement 4, rank 21) |
+| 16 Eliminate Intruders | 1, 3 | `0x800A9408`, `0x800A99F8` | Nine-Ball (placement 30) and the intruders |
+| 17 Defend Laboratory | 1, 2 | `0x800A7CC0`, `0x800A8204` | Hustler One (placement 10) and the waves |
+| 18 Enter Factory | 1 | `0x800A80F4` | placements 4 and 5 (radio 107–110 "???") |
+| 19 Final Mission | 1 | `0x800AC5E8` | the final opponent (placement 4) |
+
+Which type each named placement uses is in the data half (placement type). Parts / looks of these ACs: not read
+(likely in the brain data or the type's model block) — chat 2. The menu byte T+1160 (38 / 35 / 52 on missions 2,
+5, 8, 255 elsewhere) is still unexplained `?`.
+
+## 5. Section gimmicks (map-section handlers)
+
+Grouped by identical code across the 20 modules (signature of the handler and the routines it installs).
+
+| Kind | Where (mission:handler) | What it does (`code` where read) |
+|---|---|---|
+| `door` | 0:0, 1:0, 2:0, 5:0, 6:0, 7:0, 9:0, 14:0, 16:0, 18:0, 19:0 | sliding door. Params (bytes): +6 locked COM line (0 = unlocked), +8 / +9 open / close sound, +0x0A stays open, **+0x0B = 1 automatic** (opens when the player's box overlaps the door's, exe `0x80012BAC`), else opens on "use" (message 0x8100). Opening clears section flag 0x100 (solid). Controller state 1 = opening. Commands 0x8200 + 0 open / 1 open and unlock / 2 close state |
+| `breakable` | 0:1; 2:1, 12:0 (same code as each other, close to 0:1) | breakable structure: param u16 +0 = HP; shots (message 0x8000) take the hit's damage; at 0 it explodes and is either swapped for a wreck (param +0x10) or removed; then runs the stored event (m0: kind 1 = unlock sections + COM line) `code` (m0) |
+| `lift` | 1:1, 5:1, 7:1, 9:1, 16:1, 18:1, 19:1 | elevator: a section that moves between two heights in steps when used (0x8100) or commanded (0x8200), carrying what stands on it; plays its sound at the ends `code` (m1, shape) |
+| `lift-call` | 7:2, 16:2, 18:2 | switch: when the player uses it, calls the lift in its first linked section `code` (m7) |
+| `sub-hull` | 1:3 (section 56) | the submarine's hull, HP 30,000; its loss fails m1 `code` (missions.md) |
+| one-off | 1:2, 3:0, 4:0, 6:1, 6:2 (the deck nodes 132 / 133), 7:3, 10:0, 11:0, 16:3 | not read |
+
+## 6. Map file chunks (MoA mission maps, FDAT 5n + 4) — leftovers settled
+
+Block numbers count from the first block after MoA's extra chunk (as `missions.md` does). Stage-doc numbers
+(`stages.md` §2, 13 chunks) in brackets.
+
+- **MoA's extra chunk** (in front, 80 bytes on 18 maps): a **model list for model-table slots 72 + n**: u32
+  count (19), then per entry u32 size (counting its own 4 bytes, so 4 = empty) + model. Only Destroy Cannon
+  (slots 72, 73, 74) and Recover Meteorite (72, 73, 75) fill it. In Destroy Cannon the module's own effect
+  routines draw slots 72–74 (`0x800A44D8`, `0x800A4694`, from the cannon sequence) `code`; what they look like
+  (blast, beam `guess`) not checked. The engine loads it with `0x8005999C(72, data)` `code`.
+- **Block 4 (stage chunk 4) = the cutscenes** (§3.8) `code`. Empty on fight stages because only the missions
+  engine plays cutscenes. 2 to 592 bytes; maps 2, 8, 9, 12, 13 have none.
+- **Block 10 (stage chunk 10)** = 1,024 records of 14 bytes, copied by `0x8005CB58` to 16-byte records at
+  `0x801BB750` (s16 x, y, z, u16 kind at +6, three bytes) `code`. **Only Eliminate Fugitive uses it** (365
+  records, kind 2, positions inside the map) `data`; every other mission map and fight stage has all kinds
+  0xFFFF. Likely the botanical zone's plant sprites `guess`; no reader found besides the copy (the drawing side
+  is open).
+- **Block 12 (stage chunk 12) = the placement records** (`missions.md`): 10,240 bytes = 256 × 40, MoA reads
+  the first 64. On fight stages it is the same table, mostly zero (no placements) `data`.
+- **Surface flags 1 / 2** (collision polygon +0x0E): flag 2 is only on seven MoA mission maps and stops MoA ACs
+  (`stages.md` §5a). For ACR: treat flag-2 polygons as walls for the player on MoA missions (what MoA does);
+  for an import onto PP's engine they would be cleared instead. Flag 1 is "special ground" picked by the ground
+  query `0x8007E238` (mask 1); which surfaces carry it on mission maps and what changes on them is not read.
+- Event point fields: disc +0x0E is the point's **map section** (the class 60/61 smoke points in m15 test it).
+  For points with no events (classes 253, 254) the event bytes can hold an editor label in ASCII (m0 point 4)
+  `data`.
