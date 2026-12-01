@@ -92,7 +92,10 @@ game from the player's disc.
 | 0.2.6 | MODS page |
 | 0.2.7 | The game's in-game launcher menu removed; first stable Release (0.2.x) |
 
-Start GAME's LOAD GAME / NEW GAME (quick starts) stay ladder 0.3.
+**Direct starts (ladder 0.3) brought forward, launcher 0.2.5.3 (2026-12-01, owner's call):** NEW GAME → name
+entry, LOAD GAME → a list of memory card 1's saves → the hub, VERSUS → VERSUS MENU → the game's VS menu, and
+FULL BOOT now also decides the game's own logos and intro movie. Game side `game/acg_quick_start.c`; mapping
+`docs/research/mapping/direct-starts.md`. MODS (0.2.6) and removing the in-game menu (0.2.7) are still to do.
 
 ## Open, to settle while building
 - ~~Exact settings list and how the launcher reads the game's setting definitions~~ Settled in 0.2.5:

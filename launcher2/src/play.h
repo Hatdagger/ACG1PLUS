@@ -18,18 +18,28 @@ namespace play {
 
 namespace fs = std::filesystem;
 
-/* FULL BOOT: show the PlayStation start-up screen before the game (off: it is
- * skipped). Saved in launcher.ini (full_boot=0/1). Skipping the game's own logos
- * and intro movie needs game-side hooks (ladder 0.3). */
+/* FULL BOOT: the PlayStation start-up screen, then the game's own logos and
+ * intro movie, as on the console (off: all skipped, straight to the title).
+ * Saved in launcher.ini (full_boot=0/1). Only LAUNCH GAME uses it. */
 bool full_boot();
 void set_full_boot(bool on);
 
 /* Tests: extra words for the game's command line (--test-game-args a,b,c). */
 void set_test_args(const std::vector<std::string>& args);
 
+/* Where the game starts (ladder 0.3, game/acg_quick_start.c): its title
+ * screen, its name entry (NEW GAME), the hub with a save from memory card 1
+ * loaded (LOAD GAME), or its VS menu. Passed to the game as ACG1PLUS_START
+ * (+ _FULL_BOOT, _CARD, _SAVE) in its environment. */
+struct How {
+    enum Kind { Title = 0, NewGame, LoadGame, Versus } kind = Title;
+    fs::path    card;   /* LoadGame: the memory card file */
+    std::string save;   /* LoadGame: the save's file name on it */
+};
+
 /* Start the game with this disc. False (and *error in plain words) when it
  * could not be started. */
-bool start(const fs::path& disc_cue, std::string* error);
+bool start(const fs::path& disc_cue, const How& how, std::string* error);
 bool running();
 /* Stop the game (and everything it started). */
 void stop();

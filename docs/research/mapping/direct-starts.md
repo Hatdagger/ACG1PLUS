@@ -9,6 +9,7 @@ What the game side has to do so the launcher can start straight into:
 | **VERSUS** | the game's own VS menu (split-screen) |
 | START GAME → LAUNCH GAME | the title, logos and intro skipped unless FULL BOOT is on |
 
+- **Status: built and run in the sandbox 2026-12-01 (§9).** Windows, a controller and the real disc still to do.
 - **Disc: PP** = Project Phantasma USA, SLUS-00670. Every address is PP. Menu module = FDAT 201 at 0x800490D0
   (file offset = RAM − 0x800490D0); exe file offset = RAM − 0x8000F800.
 - **How we know:** static read, 2026-12-01, of FDAT 201 and the exe from the pp-work pack, starting from
@@ -44,7 +45,7 @@ environment variables, the way `play.cpp` already passes `PSX_BIOS_HLE_KEEP_INTR
 | `ACG1PLUS_START` | `title` / `new` / `load` / `vs` (missing = boot as normal) |
 | `ACG1PLUS_START_FULL_BOOT` | `1` = keep the logos and intro (only with `title`) |
 | `ACG1PLUS_START_CARD` | `load` only: full path of the memory card file |
-| `ACG1PLUS_START_BLOCK` | `load` only: the save's file name on the card (e.g. `BASLUS-00670A`) |
+| `ACG1PLUS_START_SAVE` | `load` only: the save's file name on the card (e.g. `BASLUS-00670A`) |
 
 The game reads the card file itself and checks the save (§6) before it changes anything; a bad save → the
 normal title. No temp files, nothing written outside the game folder (portable rule).
@@ -110,7 +111,9 @@ directly would mean replaying the card scan too. **Replaying LOAD's copy is simp
 **Direct LOAD, step by step** (all addresses in `boot-loads.md` PP-5d / PP-5e):
 1. §4a steps 2–8.
 2. Copy the save (3,968 bytes read; table in PP-5d): +560 garage → 0x800342B4 … +3795 beaten flags →
-   0x80042E60 (16 rows).
+   0x80042E60. Re-read for the build (2026-12-01), three rows are longer than PP-5d first said: **names +580 are
+   36 bytes** (two of 18), **extras are 7 bytes from +3592 → 0x8003BD24** (not 3 from +3596), **the mail table
+   copy is 196 bytes** from +3599. With those the copy has no gaps from +560 to +3847 except +612 … +615.
 3. Emblem: through a menu-heap buffer (`0x8004F0C4(0xF80)`; DMA only reaches main RAM), LoadImage
    `0x8002D528` rects 0x800B48A4 (544,384) from +1272 and 0x800B48AC (256,510) from +3320, DrawSync
    `0x8002D27C`, free `0x8004F114`.
@@ -118,8 +121,8 @@ directly would mean replaying the card scan too. **Replaying LOAD's copy is simp
    `0x80093830`; **0x8003BCDE = 1**.
 5. Card finish, the "opened from the title" branch: owned parts 0x800342F0 → 0x8003BDF8 (256), `0x800829A4`,
    `0x80073F08`, `0x8005C828(1)`, **`0x800730A4`** (queue the AC's textures).
-6. **Wait for the disc queue** (`0x8004F860` low 16 bits = 0). On MoA this was a loop that calls the check;
-   each call lets the recomp run disc time.
+6. **Wait for the disc queue** (`0x8004F860` low 16 bits = 0). The game's own card finish waits the same way:
+   a tight loop on that check (0x800533D8 … 0x800533E4), so a loop of calls from the hook is the game's method.
 7. Back weapon L or R (garage +6 / +7) ≥ 51 and ≠ 255: MoveImage (384,256,64,64) → (768,448) and
    (320,482,256,1) → rows 493 / 494 (rects 0x800B4080 / 0x800B4088), DrawSync.
 8. **Fill the two hub-picture buffers** (§5), then **hub open `0x8004BFA0`**. Return its task.
@@ -167,10 +170,10 @@ NEW and VS don't need either (NEW opens the hub much later; VS never opens it).
 | Header | "SC", 0x11, 1 (save builder `0x80065ECC`) | code |
 | Checksum | u32 at +512 = **plain byte sum** of 3,288 bytes (0xCD8) from +560 (`0x80065E7C`) | code |
 | Read size | 3,968 bytes (0xF80) | code |
-| For the list | AC name +580 (16), pilot name +596 (16), credits +576 (u32) | PP-5d |
+| For the list | AC name +580 (18), pilot name +598 (18), two bytes a character; credits +576 (u32) | code (36 bytes copied); the 18 / 18 split is from MoA's layout, `guess` until seen on a real save |
 
-The MoA check (`acg_start_none.c`: inverted-byte sum at +384 over +432…, version byte at +3672) is **wrong for PP**
-and has to be replaced.
+The MoA check (the old stand-in `acg_start_none.c`, replaced 2026-12-01: inverted-byte sum at +384 over +432…, version byte at +3672) is **wrong for PP**
+and was replaced by `acg_quick_start.c`.
 
 ## 7. What was reconsidered (vs the MoA version)
 - Hand-over by environment variables instead of an in-process call (launcher2 is a separate program).
@@ -219,12 +222,29 @@ with the same `addiu sp` word, so also check one more word for those that do (ch
 | `0x8002D588` (exe) | 0x27BDFFE0 | StoreImage |
 | `0x8002D5E8` (exe) | 0x27BDFFE0 | MoveImage |
 
-## 9. Open / first live checks
-1. LAUNCH: logos and intro gone, title shows, music right.
-2. NEW: name entry appears with its two windows; after it, the hub has the AC (textures) and the right hub tile.
-3. LOAD: hub with the saved AC, paint, emblem, credits; arena rank and mail as in the save; back weapons ≥ 51
-   look right; hub tile not black. Then go to the garage and a mission to see nothing is missing.
-4. VS: VS menu opens with the default AC on both sides; "back" goes to the title (no logos); a VS fight works.
-5. The save letter A … O on a real PP card (§6).
-6. Whether the disc-queue wait in §4c step 6 finishes inside one call in the recomp (MoA's did).
-7. Esc → launcher from each road.
+## 9. Built and run (2026-12-01)
+
+Built as `game/acg_quick_start.c` + launcher 0.2.5.3 (`launcher2/src/saves.cpp`, START GAME / VERSUS pages).
+Run in the sandbox: Linux build from the test disc image (packs; no movies or fight music), headless, driven
+through the debug server with screenshots.
+
+| Road | Seen |
+|---|---|
+| NEW | name entry on screen (same picture as the game's own road from the title), then the hub with its tile; all six hub entries; SYSTEM → SAVE DATA wrote a save |
+| LOAD | that save (credits changed to 123,456, AC name TEST) → hub, tile not black, credits 123,456 in RAM, GARAGE shows the AC with its textures, ASSEMBLY opens |
+| VS | VS menu with the stage preview; mode byte 2, 0x8003BCD9 = 1; VS START → the fight runs for both players |
+| LAUNCH | title picture without logos |
+| bad save name | the normal title |
+| launcher → game | LOAD GAME list shows the save (name, credits, file); choosing it starts the game and the game logs `load_hub` |
+
+Confirmed on the way: the save's file name is **`BASLUS-00670A`** (first save; letter as on MoA), the checksum
+rule, names 18 + 18 bytes. The disc-queue wait finishes inside the hook.
+
+## 10. Still to check on a real PC
+1. FULL BOOT on: logos and intro movie play (the test disc has no movies). FULL BOOT off: none.
+2. LOAD with a real, played save: paint, emblem, owned parts, arena rank, mail; back weapons with ids ≥ 51;
+   then a mission and an arena fight from that start.
+3. VS: "back" from the VS menu → the title (no logos); two controllers.
+4. NEW: play on from the name entry (first mail, first mission).
+5. Esc → launcher from each road. A folder path with non-English letters (Windows) for LOAD.
+6. Sorties for the LOAD GAME list (the game's own list shows them; where the save keeps the count isn't mapped).
