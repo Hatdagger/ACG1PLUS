@@ -66,7 +66,7 @@ check (`disc_identity.h`). In the portable layout the player's folder is two lev
 START GAME opens a page with three ways in. On Project Phantasma only **LAUNCH GAME** works for now
 (the normal boot: logos, intro, title); LOAD GAME and NEW GAME are dimmed with "LATER" until
 Phantasma's quick-start hooks exist (ladder 0.3). `ACG_QUICK_START` in `moa_menu.inc` switches them
-back on; `game/acg_start_none.c` is the stand-in that boots every start normally.
+back on; the direct starts are in launcher2 + `game/acg_quick_start.c` now; this old menu still offers only LAUNCH GAME.
 
 The Master of Arena version (save list `BASLUS-01030A` … `O`, a function override on `0x800AAE94`,
 FULL BOOT saved as `full-boot.txt`) is kept for reference in `reference/moa-build/`.

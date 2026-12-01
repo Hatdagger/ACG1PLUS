@@ -67,8 +67,12 @@ START GAME opens the first run until the game is built; after that, its page:
 | Row | |
 |---|---|
 | LAUNCH GAME | starts the game at its title screen |
-| FULL BOOT | ON: the PlayStation start-up screen plays first; OFF (default): skipped. Saved in `launcher.ini` (`full_boot=`) |
-| LOAD GAME, NEW GAME | shown as COMING IN 0.3 (they need game-side hooks at Phantasma's addresses) |
+| FULL BOOT | For LAUNCH GAME. ON: the PlayStation start-up screen, the game's logos and its intro movie play first; OFF (default): straight to the title. Saved in `launcher.ini` (`full_boot=`) |
+| LOAD GAME | a list of the Phantasma saves on memory card 1 (`src/saves.cpp` reads `Memory Card/card1.mcd`; nothing is written); choosing one starts the game in the hub with it loaded |
+| NEW GAME | starts the game at its name entry |
+
+VERSUS → VERSUS MENU starts the game in its own VS menu (two controllers, one screen). The game side of these
+direct starts is `game/acg_quick_start.c` (`docs/research/mapping/direct-starts.md`).
 
 START on the controller starts the game straight from the main menu. The game (`src/play.cpp`) is
 `RecompData/<os>/ACG1PLUS_Game` started with:
@@ -80,7 +84,10 @@ START on the controller starts the game straight from the main menu. The game (`
 - `ACG1PLUS_LAUNCHER=1`: the game's Esc handler (`game/acg_escape.c`) then **closes the game** on Esc,
   or when SELECT and START are held together for two seconds (for the Deck, which has no Esc key),
   instead of opening the old in-game launcher;
-- `PSX_BIOS_HLE_KEEP_INTRO=1` / `0` for FULL BOOT on / off.
+- `PSX_BIOS_HLE_KEEP_INTRO=1` / `0` for FULL BOOT on / off;
+- `ACG1PLUS_START=title` / `new` / `load` / `vs`: where the game starts; `ACG1PLUS_START_FULL_BOOT=1` keeps
+  the game's logos and intro (title only); for `load`, `ACG1PLUS_START_CARD` (the card file) and
+  `ACG1PLUS_START_SAVE` (the save's file name on it).
 
 Before the first start (or the first visit to SETTINGS), when the game has no `settings.toml` yet, the
 launcher writes one with borderless full screen and full volume (what the game's own launcher used to do on its first run;

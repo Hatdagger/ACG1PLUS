@@ -1,3 +1,14 @@
+New in 0.2.5.3 — **direct starts** (ladder 0.3, brought forward):
+- **START GAME → NEW GAME** goes straight to the game's name entry (no logos, title or NEW / LOAD box).
+- **START GAME → LOAD GAME** lists your Project Phantasma data on memory card 1 (AC name, credits, pilot). Pick one and the game starts in the Raven's Nest with it loaded.
+- **VERSUS → VERSUS MENU** goes straight to the game's own versus menu (two controllers, one screen). Leaving it goes to the game's title.
+- **FULL BOOT** now also decides the game's own logos and intro movie: OFF = straight to the title screen, ON = everything plays as on the console. It only applies to LAUNCH GAME.
+- Game side: `game/acg_quick_start.c`. If the game's code doesn't match what it expects, it does nothing and the normal title opens.
+
+To test: UPDATES → TEST channel → install test-launcher-0.2.5.3, then UPDATE THE GAME (a rebuild, a few minutes). Then try each of the four: LAUNCH GAME (FULL BOOT off, then on), NEW GAME, LOAD GAME (needs a save: make one first with SYSTEM → DATA SAVE in the game), VERSUS MENU. For LOAD GAME, check the AC, its paint and emblem, credits, and that the garage, shop and a mission still work. Esc should come back to the launcher from each.
+
+Everything else is as in 0.2.5.2 below.
+
 New in 0.2.5.2:
 - **VS split-screen works again on the title menu.** The game kept thinking a link cable was plugged in and offered VERSUS (LINK). The serial port now reports an idle status (`patches/psxrecomp/0002-sio1-idle-status.patch`). Value 0x85, checked against Phantasma's own code: the title's VS entry (menu module `0x8009E9D0`) opens split-screen when status bit 0x80 is set (or a second controller is plugged in), otherwise the link menu.
 
