@@ -21,7 +21,8 @@
    "role": "target",
    "note": "placement 4",
    "name": "Hercules",
-   "brain": "0x800A8018"
+   "brain": "0x800A8018",
+   "ac": {"record_offset": "0x7248", "model": 212, "team": 2, "team_word": "0x2", "state": "biped", "waypoint_group": 1, "fly_height_range": 5000, "fly_height_from": "own floor", "src": "enemy-ac.md"}
   }
  ],
  "gimmicks": [],

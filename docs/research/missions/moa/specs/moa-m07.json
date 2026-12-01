@@ -27,14 +27,16 @@
    "role": "enemy",
    "note": "placement 4, optional",
    "name": "Lucky Hopper",
-   "brain": "0x800ABC08"
+   "brain": "0x800ABC08",
+   "ac": {"record_offset": "0xAE38", "model": 205, "team": 2, "team_word": "0x102", "state": "glider", "waypoint_group": 0, "fly_height_range": 0, "fly_height_from": "target height", "src": "enemy-ac.md"}
   },
   {
    "type": 4,
    "kind": "enemy-ac",
    "role": "enemy",
    "note": "placements 6-8, 11, 13 (AP 3,500-4,000)",
-   "brain": "0x800AB6C4"
+   "brain": "0x800AB6C4",
+   "ac": {"record_offset": "0xA8F4", "model": 165, "team": 2, "team_word": "0x2", "state": "biped", "waypoint_group": 0, "fly_height_range": 0, "fly_height_from": "target height", "src": "enemy-ac.md", "layer": "five guard units with MT bodies. The mission's own think 0x800A2B20 and per-tick 0x800A2FC4 swap between two records every 10 ticks (20% to the move record 0x800AB6C4, 70% back to the hold record 0x800AB180); while holding it stands, turns to the player 64 a tick and uses weapon 1"}
   },
   {
    "type": 2,

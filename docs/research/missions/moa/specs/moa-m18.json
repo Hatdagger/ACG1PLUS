@@ -20,7 +20,8 @@
    "kind": "enemy-ac",
    "role": "enemy",
    "note": "placements 4, 5 (AP 17,000, flag 0x40) and 7 (AP 15,000)",
-   "brain": "0x800A80F4"
+   "brain": "0x800A80F4",
+   "ac": {"record_offset": "0x7324", "model": 206, "team": 2, "team_word": "0x102", "state": "biped", "waypoint_group": 0, "fly_height_range": 0, "fly_height_from": "target height", "src": "enemy-ac.md"}
   }
  ],
  "gimmicks": [

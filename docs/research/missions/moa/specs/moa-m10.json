@@ -21,7 +21,8 @@
    "role": "enemy",
    "note": "placement 5, optional",
    "name": "William",
-   "brain": "0x800A96A4"
+   "brain": "0x800A96A4",
+   "ac": {"record_offset": "0x88D4", "model": 202, "team": 2, "team_word": "0x102", "state": "biped", "waypoint_group": 0, "fly_height_range": 0, "fly_height_from": "target height", "src": "enemy-ac.md"}
   },
   {
    "type": 1,

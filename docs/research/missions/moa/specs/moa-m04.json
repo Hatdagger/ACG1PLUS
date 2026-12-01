@@ -27,7 +27,8 @@
    "role": "enemy",
    "note": "placement 4 (flag 0x40)",
    "name": "Regulon",
-   "brain": "0x800A9744"
+   "brain": "0x800A9744",
+   "ac": {"record_offset": "0x8974", "model": 201, "team": 2, "team_word": "0x102", "state": "biped", "waypoint_group": 0, "fly_height_range": 0, "fly_height_from": "target height", "src": "enemy-ac.md"}
   }
  ],
  "gimmicks": [],

@@ -20,7 +20,8 @@
    "kind": "enemy-ac",
    "role": "target",
    "note": "placement 4 (AP 16,800, flag 0x40)",
-   "brain": "0x800AC5E8"
+   "brain": "0x800AC5E8",
+   "ac": {"record_offset": "0xB818", "model": 179, "team": 2, "team_word": "0x2", "state": "biped", "waypoint_group": 0, "fly_height_range": 4000, "fly_height_from": "own floor", "src": "enemy-ac.md", "layer": "final opponent. Own state 0x800A4310, think 0x800A2684 and hit 0x800A599C routines on top of the library (not read). If all 19 other missions are complete (0x8003EACB != 0) the handler rewrites the record's movement numbers first: lift 80, max climb 10240, air 2048 / 57344, boost 1536 / 32768"}
   }
  ],
  "gimmicks": [],

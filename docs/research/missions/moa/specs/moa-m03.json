@@ -39,7 +39,8 @@
    "role": "enemy",
    "note": "placement 5",
    "name": "Toll-Keeper",
-   "brain": "0x800AB2E4"
+   "brain": "0x800AB2E4",
+   "ac": {"record_offset": "0xA514", "model": 209, "team": 2, "team_word": "0x102", "state": "biped", "waypoint_group": 0, "fly_height_range": 3000, "fly_height_from": "own floor", "src": "enemy-ac.md"}
   }
  ],
  "gimmicks": [],
