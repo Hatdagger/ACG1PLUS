@@ -6084,7 +6084,7 @@ src = "missions/moa/enemy-ac.md §3"
 addr = 0x80096858
 size = 8
 type = "struct[]"
-name = "mission_missile_types"
+name = "mission_ac_launcher_types"
 disc = "MoA-US"
 what = "[missions] Missile type table, 8-byte rows (+0, +1 shot parameters, +4 / +6 random start spread); row = low nibble (0–10) of an enemy-AC launcher's shot code (size = one row)"
 status = "code"
