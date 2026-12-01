@@ -119,6 +119,10 @@ seen running on PP yet. Lane write-ups: project docs `claude/mapping-<lane>.md`;
 | 79 | MoA missions (ACR) | **Mission tick rate**: Destroy Cannon's clock starts at 6,600 ticks and the HUD shows 5:00; time it against a stopwatch (5:00 real = one tick a frame at 22 fps? or 2 frames?). Also watch M+0x14 (`0x800A0DC4`) for 60 frames | MoA disc 1, memory view |
 | 80 | MoA missions (ACR) | Player drop = placement 0: at the start of Eliminate Fugitive the player AC (`0x801E7250`) sits at (−22,500, 0, 22,500) facing 2,048; Destroy Giant Tank (0, 0, −11,000) | MoA disc 1, memory view |
 | 81 | MoA missions (ACR) | Eliminate Fugitive map block 10 (`mission_block10` `0x801BB750`, 365 records): what are they in the level (plants, lamps)? Poke one record's kind to 0xFFFF and see what disappears | MoA disc 1, memory edit |
+| 82 | Ambient sound | Wind: stage 20 (or 26, 29, 30, 33, 35, 36), boost straight up: a gusty wind fades in a few thousand units up (`ambient-sound.md` §2) | PP disc |
+| 83 | Ambient sound | Stage 21 the same: no wind at any height | PP disc |
+| 84 | Ambient sound | Walk through water on 26, 28, 30 or 33: a splash on every step; on 24 and 35 the steps in water should be silent `?`. Owner: which stage number is the "Ocean Platform"? | PP disc |
+| 85 | Ambient sound | Stages 25 / 28, stand on the ground near the low boxes: a low hum (id 122); stage 33 near z −8,640: id 110 | PP disc |
 
 ## Open questions left by the lanes
 - **Build chat (0.0.x), for the stages topic:** the arena stage code pieces FDAT 107, 112, 132, 137, 157 and 187 don't fit the
