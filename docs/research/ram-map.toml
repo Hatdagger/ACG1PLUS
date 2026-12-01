@@ -5965,3 +5965,85 @@ disc = "PP"
 what = "[missions] Bit set, one bit per id (word = id >> 5, bit = id & 31; ids from a record's +0xE). PP engine 0x8005C5C4 reads it as 0x801A15B8 + 0x6A48; AC1 twin 0x8005E434 reads AC1 0x801AC860 directly (same -0x4860 shift as its neighbours), and AC1 slot 1 indexes it the same way. Size not read"
 status = "code"
 src = "../ac1-import.md (converter INDEXED table)"
+
+# ───────────── MoA-US missions engine (MoA missions → ACR chat 1, 2026-11-30, missions/moa/mission-spec.md) ─────────────
+
+[[var]]
+addr = 0x800A0DB0
+size = 32
+type = "struct"
+name = "mission_state"
+disc = "MoA-US"
+what = "[missions] Mission state record M: +0 mission number, +4 module base 0x800A0DD0, +8 load pointer, +0xC end result (0x80 complete, 0x100 failed, 0x101 out of area, 0x200 AC destroyed; bits 0x2400 = frozen by the start sequence, 0x8000 set by m0 during its ending cutscene), +0x10 end countdown (100), +0x12 freeze (0xFFFF during the start sequence), +0x14 mission clock (22 ticks = one HUD second)"
+status = "code"
+src = "mapping/missions.md, missions/moa/mission-spec.md §3"
+
+[[var]]
+addr = 0x801F8E70
+size = 44
+type = "struct"
+name = "mission_timer_end"
+disc = "MoA-US"
+what = "[missions] Mission work: +0 clock-end message (byte), +2 clock-end code (u16); cutscene player 0x80093844: +0xC cutscene number, +0xD track count, +0xE ticks left, +0x10 per-tick hook, +0x14 / +0x18 / +0x1C track work pointers, +0x20 pointer to map block 4 (the cutscenes, = 0x801F8E90); +0x24 / +0x28 tallies"
+status = "code"
+src = "missions/moa/mission-spec.md §3.8"
+
+[[var]]
+addr = 0x80098CF4
+size = 4
+type = "u32"
+name = "mission_start_seq_tick"
+disc = "MoA-US"
+what = "[missions] Start-sequence tick counter used by 0x8009105C: 0 = COM 151 and freeze, 22 = sound 35, 36 = release (then stops counting at 37)"
+status = "code"
+src = "missions/moa/mission-spec.md §3.1"
+
+[[var]]
+addr = 0x801BB750
+size = 16384
+type = "struct[1024]"
+name = "mission_block10"
+disc = "MoA-US"
+what = "[missions] Map block 10 copied by 0x8005CB58: 1,024 records of 16 bytes (s16 x, y, z, u16 kind +6 (0xFFFF = none), bytes +0xA…+0xC). Only Eliminate Fugitive fills it (365 records, plants? guess)"
+status = "code"
+src = "missions/moa/mission-spec.md §6"
+
+[[var]]
+addr = 0x801EAA28
+size = 48
+type = "struct"
+name = "mission_camera_mode"
+disc = "MoA-US"
+what = "[missions] Camera work: +0 byte set to 255 by cutscene flag 0x800 (camera back behind the player), 0 by m15 after its intro; +0x1C…+0x28 a copy of the camera position / angles (from 0x801B7858…) guess"
+status = "guess"
+src = "missions/moa/mission-spec.md §3.8"
+
+[[var]]
+addr = 0x801E63D8
+size = 512
+type = "u16[256]"
+name = "mission_touch_points"
+disc = "MoA-US"
+what = "[missions] Touchable event points (no flag 0x4000), rebuilt by 0x80078D70; count u16 at 0x801E65D8. Box tests 0x80078FE4 / 0x800791A8"
+status = "code"
+src = "mapping/missions.md (Point classes)"
+
+[[var]]
+addr = 0x800A87F8
+size = 4
+type = "s32"
+name = "m00_radio_counter"
+disc = "MoA-US"
+what = "[missions, module 0 only] Eliminate Fugitive: 0 until the start sequence ends, then counts ticks; COM 10 at 10, COM 11 at 200, then −1 (stopped). 0x800A87F4 = win sequence ran (−1); 0x800A87FC = gate hint (COM 119) done"
+status = "code"
+src = "missions/moa/specs/moa-m00.json"
+
+[[var]]
+addr = 0x800A82CC
+size = 4
+type = "s32"
+name = "m15_intro_state"
+disc = "MoA-US"
+what = "[missions, module 15 only] Destroy Giant Tank: 1 at load = play cutscene 0 (code 0x800), 2 = wait for the radio to clear then XA music 39, 0 = done. 0x800A82C8 = win sent (1)"
+status = "code"
+src = "missions/moa/specs/moa-m15.json"
