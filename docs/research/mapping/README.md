@@ -58,6 +58,10 @@ AC surface mask: flag-2 surfaces exist only on seven MoA mission maps, so it mat
 | # | Topic | Doc | Status |
 |---|---|---|---|
 | 1 | Ground slash, air slash, lunge and tracking, beam, sounds, Human PLUS waves and their explosion, hit test, movement while swinging | `blade.md` (+ `tools/mapping/blade/blade_map.py`) | done 2026-11-28 (static; tests 54–61 in `ROUND1.md`) |
+
+Extra topic (owner request 2026-11-30): **radar** — blips and their height colours, range, rotation, missile dots,
+stage boundary lines (area boxes) and the out-of-area link → `radar.md` (+ `tools/mapping/radar/radar_map.py`;
+static; tests R1–R8 in the doc, lunar map in VS).
 Extra topic (owner request 2026-11-28, outside the round 3 order): **weapon effects** — 3D-model shots, dispensers,
 mines, timed shells, WG-HG770 split shot, debris chips, hit lighting and hit sounds → `weapon-effects.md` (static;
 tests 62–65 in `ROUND1.md`; tool `tools/mapping/weapon_fx.py`).
