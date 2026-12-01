@@ -18,12 +18,14 @@
   {
    "type": 1,
    "kind": "big-mt",
+   "rules": "enemy-units.md §8c",
    "role": "target",
    "note": "placement 6 (AP 18,000, flag 0x40): rises from the sea"
   },
   {
    "type": 2,
    "kind": "mt-7000",
+   "rules": "enemy-units.md §8c",
    "role": "enemy",
    "note": "placements 7-11"
   },
@@ -33,7 +35,8 @@
    "role": "enemy",
    "note": "placement 4 (flag 0x40), tank legs",
    "name": "Barrel",
-   "brain": "0x800AD1E0"
+   "brain": "0x800AD1E0",
+   "ac": {"record_offset": "0xC410", "model": 204, "team": 1, "team_word": "0x101", "state": "glider", "waypoint_group": 1, "fly_height_range": 0, "fly_height_from": "target height", "src": "enemy-ac.md", "layer": "Barrel fights on the player's side (team 1). His only weapon has range 0 in the file, so as stored he never fires (not checked whether mission code changes it)"}
   },
   {
    "type": 4,

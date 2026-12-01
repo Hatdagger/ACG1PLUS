@@ -17,7 +17,9 @@
  "units": [
   {
    "type": 1,
-   "kind": "mt-short",
+   "kind": "mt-short-b",
+   "was": "mt-short",
+   "rules": "enemy-units.md §8b",
    "role": "enemy",
    "note": "placements 4-52 (31 MTs); 9-12 respawn (flag 0x10) until the production line is stopped"
   }
