@@ -11,7 +11,7 @@ Prints problems only (no game data); exit code 1 if any.
 import argparse, glob, json, os, sys
 
 CONDS = {'ticks_after_load', 'after_event', 'ticks_after_control', 'ticks_after', 'destroyed', 'all_destroyed',
-         'left_below', 'ap_zero', 'section_state', 'section_gone', 'point_gone', 'player_in_box', 'player_in_section',
+         'left_below', 'ap_zero', 'section_state', 'section_gone', 'point_gone', 'point_used', 'player_in_box', 'player_in_section',
          'player_below_y', 'hook_event', 'timer_left_le', 'radio_idle', 'radio_showing', 'flag', 'all', 'any', 'not',
          'note'}
 ACTS = {'message', 'box', 'spawn', 'cutscene', 'flags', 'hook', 'code', 'end', 'set_flag', 'clear_flag', 'start_timer',
@@ -40,6 +40,7 @@ def main():
         d = json.load(open(os.path.join(a.data, s['data'])))['map']
         plc = {x['n']: x for x in d['placements']}
         pts = {x['n'] for x in d['points']}
+        ptd = {x['n']: x for x in d['points']}
         sec = {x['n']: x for x in d['sections_with_handlers']}
         ncs = len(d['cutscenes'])
         probs = []
@@ -52,25 +53,38 @@ def main():
         for g in s.get('gimmicks', []):
             for n in ([g['section']] if 'section' in g else g.get('sections', [])):
                 if n not in sec: probs.append('gimmicks: section %d has no handler' % n)
+        point_dos = []
         for q in s.get('points', []):
             for n in ([q['point']] if 'point' in q else q.get('points', [])):
                 if n not in pts: probs.append('points: point %d unused in the map' % n)
+            if q.get('role') == 'pickup' and q.get('point') in ptd:
+                # A pickup's "do" must say what the point's stored event does (mission-spec.md 2.2, 3.7).
+                x = ptd[q['point']]; e = x['event1']; want = None
+                if e['kind'] == 7: want = [{'message': e['a']}, {'give_part': e['b']}]
+                elif e['kind'] in (5, 6):
+                    want = [{'message': e['a']}] + ([{'give_part': e['b']}] if e['b'] else [])
+                    want.append({'end': 'complete', 'code': '0x80'} if e['kind'] == 5 else {'end': 'failed', 'code': '0x100'})
+                if 'do' not in q: probs.append('points: pickup %d has no "do"' % q['point'])
+                elif want is not None and q['do'] != want: probs.append('points: pickup %d "do" differs from the point event (kind %d)' % (q['point'], e['kind']))
+                if bool(q.get('once', True)) != bool(x['next_or_once']): probs.append('points: pickup %d "once" differs from the point byte' % q['point'])
+                if x['class'] not in (0x33, 0x35, 0x36, 0x37): probs.append('points: pickup %d is class 0x%X, not a pickup class' % (q['point'], x['class']))
+                point_dos.append(('point %d' % q['point'], q.get('do', [])))
         for r in s.get('raven', []): P(r['placement'], 'raven')
         conds = []
         for o in s.get('objectives', []): walk_cond(o.get('done_when'), conds)
         for o in s.get('fail', []): walk_cond(o.get('fail_when'), conds)
         ids = {e['id'] for e in s.get('events', [])}
-        for e in s.get('events', []):
-            walk_cond(e.get('when'), conds)
-            for act in e.get('do', []):
+        for e in s.get('events', []): walk_cond(e.get('when'), conds)
+        for eid, acts in [(e['id'], e.get('do', [])) for e in s.get('events', [])] + point_dos:
+            for act in acts:
                 for k, v in act.items():
-                    if k not in ACTS: probs.append('event %s: unknown action %s' % (e['id'], k))
-                    if k == 'message' and not (0 <= v < len(msgs) and msgs[v]): probs.append('event %s: radio line %d empty' % (e['id'], v))
+                    if k not in ACTS: probs.append('event %s: unknown action %s' % (eid, k))
+                    if k == 'message' and not (0 <= v < len(msgs) and msgs[v]): probs.append('event %s: radio line %d empty' % (eid, v))
                     if k == 'spawn':
-                        for n in v: P(n, 'event %s spawn' % e['id'])
-                    if k == 'cutscene' and v >= ncs: probs.append('event %s: cutscene %d missing' % (e['id'], v))
+                        for n in v: P(n, 'event %s spawn' % eid)
+                    if k == 'cutscene' and v >= ncs: probs.append('event %s: cutscene %d missing' % (eid, v))
                     if k in ('respawn_off', 'keep_alive'):
-                        for n in (v if isinstance(v, list) else [v]): P(n, 'event %s' % e['id'])
+                        for n in (v if isinstance(v, list) else [v]): P(n, 'event %s' % eid)
         for k, v in conds:
             if k not in CONDS: probs.append('unknown condition %s' % k)
             elif k in ('destroyed',):
@@ -78,7 +92,7 @@ def main():
             elif k == 'ap_zero': P(v, 'condition ap_zero')
             elif k in ('section_gone',) and v not in sec and v not in range(512): probs.append('section %d' % v)
             elif k == 'section_state' and v['section'] not in sec: probs.append('section_state: %d has no handler' % v['section'])
-            elif k == 'point_gone' and v not in pts: probs.append('point_gone: %d unused' % v)
+            elif k in ('point_gone', 'point_used') and v not in pts: probs.append('%s: %d unused' % (k, v))
             elif k == 'player_in_box' and v['point'] not in pts: probs.append('player_in_box: point %d unused' % v['point'])
             elif k == 'after_event' and v not in ids: probs.append('after_event: no event %s' % v)
             elif k == 'radio_showing' and not msgs[v]: probs.append('radio_showing: line %d empty' % v)

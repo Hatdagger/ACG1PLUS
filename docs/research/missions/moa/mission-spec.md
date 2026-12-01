@@ -75,7 +75,13 @@ with the kind from §5 and anything the mission does with them. Section paramete
 what breaking it unlocks) come from the data half (`sections_with_handlers`), decoded per kind in §5.
 
 `points` = event points (map block 9) the mission uses by number, with a role: `exit_box`, `route`,
-`pickup`, `bomb`, `smoke`, `marker`, `area` … Their boxes / events come from the data half.
+`pickup`, `bomb`, `smoke`, `marker`, `area` … Their boxes come from the data half.
+
+**Pickups** (role `pickup`: the hidden parts in missions 2, 8, 12 and mission 9's container) are played from the
+spec: `{"point": 4, "role": "pickup", "once": true, "do": [{"message": 165}, {"give_part": 12}]}`. `do` = what
+the point's stored event does (the same actions as events, §2.4), written out so the spec reads on its own;
+`moa_spec_check.py` checks it against the point's bytes in the data half. `once` = the point is removed after
+its first use (point byte +0x28 ≠ 0). How the player uses a point and when a hidden part is not there: §3.7.
 
 ### 2.3 Conditions (`when`, `done_when`, `fail_when`)
 
@@ -94,6 +100,7 @@ A condition is one object; several keys in one object must **all** hold. Combine
 | `{"section_state": {"section": s, "state": k}}` | the section's controller state (doors: 1 = opening) | section +0x2C → +0x10 |
 | `{"section_gone": s}` | map section s was removed (broken) | section +0x06 = −1 |
 | `{"point_gone": p}` | event point p removed itself (watchers, pickups) | point +0x06 = −1 |
+| `{"point_used": p}` | the player used event point p this tick (the blade button with the point in reach, §3.7) | `0x80090E30` |
 | `{"player_in_box": {"point": p}}` | the player is inside point p's box (centre ± signed bytes × 256) | missions 8, 10 |
 | `{"player_in_section": [s…]}` | the player AC stands in one of these map sections | player obj +0x30 |
 | `{"player_below_y": y}` | player y (down is +) is greater than y (fell into the sea) | m1 |
@@ -186,6 +193,26 @@ through the dispatcher `0x80090934(kind, a, b, c, d)`: 1 unlock sections + messa
 4 message + clock, 5 message + part + **complete**, 6 message + part + **failed**, 7 message + part (hidden part),
 8 abort dialog, 9 call the mission's hook +0x08 with b, 10 section command. A hidden part's point is removed at
 load if the part is owned or in the shop.
+
+**Using a point** (read in chat 4b; engine FDAT 207, mission 2's pickup code, the same in 8, 9, 12, 18) `code`:
+- The **blade button** uses things. On a fresh press (pad mask at player block +0x29C, `0x800849A4`) the engine
+  calls `0x80090E30` first, and only if nothing was used does the blade swing (`0x800849D8`). So a pickup needs no
+  blade fitted, and using something costs no swing.
+- What is in reach: a spot **250 ahead** of the AC (forward × 125 >> 11, `0x80090E54`), **radius 200, height 575**
+  up from the AC's feet, tested against the point's own radius and height from its class record (`0x80078FE4` →
+  cylinder overlap `0x80012BAC`). Only touchable points are listed (class flag 0x4000 clear). An object in front
+  is tried before points (it gets message 0x8100), a map section (doors) after them.
+- A used pickup (`0x800A30E8`, message 0) runs its event 1 through the dispatcher. Kind 7: the COM line
+  (`0x800908D4`: not shown once the mission is ending), then **one of the part is added to the inventory at
+  once** (`0x8009090C`: byte `0x80036FEC`[part] + 1). Kind 5 (mission 9's container): COM 153 and the mission
+  ends complete (nothing if it is already ending). Then, if the point's byte +0x28 is not 0, the point is removed.
+- **The part is kept if the mission then fails**: the give routine is the only code in the missions engine that
+  touches the inventory table, so nothing takes it back `code`; that the hub doesn't undo it is a `guess` (no
+  snapshot of the table was found; live test 106).
+- A hidden part is **not there** when the mission loads if the player owns the part or the shop stocks it
+  (`0x800A3228`: `0x80036FEC`[part] ≠ 0 or `0x800370EC`[part] ≠ 0).
+- **Not read:** what a pickup looks like. The pickup code sets no per-frame routine, so the mission module draws
+  nothing for it; whether the engine draws touchable points by class is open (live test 107).
 
 ### 3.8 Cutscenes (map block 4; played by `0x80093844(code, hook)`) `code`
 Map block 4 = u16 offsets to each cutscene; a cutscene = u16 mode (1 = instant: only its first step runs),
