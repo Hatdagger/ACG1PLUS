@@ -1,3 +1,10 @@
+New in 0.2.5.2:
+- **VS split-screen works again on the title menu.** The game kept thinking a link cable was plugged in and offered VERSUS (LINK). The serial port now reports an idle status (`patches/psxrecomp/0002-sio1-idle-status.patch`). Value 0x85, checked against Phantasma's own code: the title's VS entry (menu module `0x8009E9D0`) opens split-screen when status bit 0x80 is set (or a second controller is plugged in), otherwise the link menu.
+
+To test: UPDATES → TEST channel → install test-launcher-0.2.5.2, then UPDATE THE GAME (a rebuild, a few minutes). On the title screen VS should say plain VERSUS and open split-screen. If it still says LINK, tell me.
+
+Everything else is as in 0.2.5.1 below.
+
 **Test build, not a release.** Launcher 0.2.5.1: a small addition on top of 0.2.5 (SETTINGS) and 0.2.4 (UPDATES), built on GitHub by the "Launcher test release" workflow.
 
 New in 0.2.5.1:
