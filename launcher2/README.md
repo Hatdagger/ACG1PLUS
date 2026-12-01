@@ -18,8 +18,8 @@ for test builds), the launcher replacing itself, and building the game again wit
 the new one is ready.
 
 Step **0.2.5** (this folder today; first built before 0.2.4, then moved onto it) adds **SETTINGS**: the
-game's settings pages and its button layout, in the launcher. MODS says which step brings it; VERSUS and
-ROGUE ARENA are marked COMING.
+game's settings pages and its button layout, in the launcher. MODS says which step brings it; VERSUS is
+marked COMING. (ROGUE ARENA was on the main menu too until it was dropped from the plan on 2026-12-01.)
 
 ## The first run
 
