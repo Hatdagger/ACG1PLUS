@@ -1,0 +1,38 @@
+diff --git a/runtime/src/sio.c b/runtime/src/sio.c
+index 9f82726..60eff62 100644
+--- a/runtime/src/sio.c
++++ b/runtime/src/sio.c
+@@ -42,6 +42,23 @@ static uint16_t sio_baud;
+ static uint16_t sio1_mode;
+ static uint16_t sio1_ctrl;
+ static uint16_t sio1_baud;
++
++/* SIO1_STAT (0x1F801054): no device is attached, so report a fixed "idle, ready"
++ * status instead of 0. A title that polls the serial port to decide whether a
++ * link cable is plugged in (Armored Core) otherwise takes the empty register
++ * as "link cable attached" and offers VERSUS (LINK) instead of split-screen VS.
++ * Default 0x85 = TX ready (bit 0) + TX empty (bit 2) + DSR line (bit 7).
++ * PSX_SIO1_IDLE_STAT overrides it (decimal or 0x-hex) for testing. */
++static uint32_t sio1_idle_stat(void) {
++    static int init;
++    static uint32_t v = 0x85u;
++    if (!init) {
++        const char *e = getenv("PSX_SIO1_IDLE_STAT");
++        if (e && e[0]) v = (uint32_t)strtoul(e, NULL, 0);
++        init = 1;
++    }
++    return v;
++}
+ static uint32_t sio_debug_poll_counter;
+ 
+ static void sio_debug_poll_maybe(void) {
+@@ -2502,6 +2519,9 @@ uint32_t sio_read(uint32_t addr) {
+     case 0x1F801058: /* SIO1_MODE */
+         return sio1_mode;
+ 
++    case 0x1F801054: /* SIO1_STAT */
++        return sio1_idle_stat();
++
+     case 0x1F80105A: /* SIO1_CTRL */
+         return sio1_ctrl;
+ 
