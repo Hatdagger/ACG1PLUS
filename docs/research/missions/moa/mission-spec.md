@@ -176,6 +176,16 @@ Placements 4–63 with a type ≠ −1 and record byte ≠ 3. Unspawned and flag
 thing must die; a flag-0x10 placement blocks it until the mission clears the flag. Objects that remove
 themselves (m13's flyover) set byte 3 and don't block.
 
+**Respawning placements (flag 0x10), read in chat 4b:** destroying an object (`0x8007EE04`, called when its
+explosion has finished) frees it through `0x8007ED68`, which sets the record's byte 0 back to 0 = "not made". For
+an ordinary placement that routine first writes the object's AP, position and angles back into the record and the
+caller then sets byte 0 to 3. For a flag-0x10 placement neither happens: the record keeps the placement's own AP
+and place and stays "not made", so the spawn rule (§3.3) **makes it again while its map section is active**, at
+its placement, with full AP. Clearing the flag (`respawn_off`; m2's hook) makes the next death final; one that is
+"not made" at that moment is still made once more and has to be destroyed.
+(The write-back for ordinary placements suggests the engine also frees far-away objects and brings them back as
+they were; where that happens was not read.)
+
 ### 3.6 Endings `code`
 - `end` stores the code at M+0x0C (first call only) and starts a **100-tick** countdown, then the engine leaves.
   Complete = 0x80, failed = 0x100. Every-tick hooks stop once M+0x0C has 0x381 or player AP is 0.
@@ -193,6 +203,18 @@ through the dispatcher `0x80090934(kind, a, b, c, d)`: 1 unlock sections + messa
 4 message + clock, 5 message + part + **complete**, 6 message + part + **failed**, 7 message + part (hidden part),
 8 abort dialog, 9 call the mission's hook +0x08 with b, 10 section command. A hidden part's point is removed at
 load if the part is owned or in the shop.
+
+**Watcher points** (class 0xF4; m2 `0x800A32DC` / `0x800A3338`, same shape in m3) `code`: every tick; mode byte
++0x22 = 0 watches n (+0x23) map sections from the u16 at +0x24 and counts one as gone when its controller pointer
+(section +0x2C) is 0; mode 1 watches n points and counts one as gone when its type is −1. With all gone the
+watcher removes itself (type −1, flag 0x8000); n = 0 never does. Mission 2's three (the production line, the two
+gate locks) are tested by nothing in its module; what else reads a watcher (a map or radar mark `guess`) is open.
+
+**Solid props** (classes 0x2C–0x2E, flag 0x2000; m2 handler `0x800A2FE0`, bumped `0x800A2E20`; called "mines ?"
+in `missions.md`): byte +0x23 picks a per-tick routine (0 none, 1 spin, 2 move toward the point in +0x28, 3
+wander). Bumped by any object, once: untouchable, an explosion effect, a blast (`0x8008D914`) only if byte +0x24
+is not 0, then either turned into another point type (+0x22) or removed. Mission 2's eight all have zeros: they
+just pop. `code`; what they look like was not read.
 
 **Using a point** (read in chat 4b; engine FDAT 207, mission 2's pickup code, the same in 8, 9, 12, 18) `code`:
 - The **blade button** uses things. On a fresh press (pad mask at player block +0x29C, `0x800849A4`) the engine
@@ -303,7 +325,7 @@ Grouped by identical code across the 20 modules (signature of the handler and th
 | Kind | Where (mission:handler) | What it does (`code` where read) |
 |---|---|---|
 | `door` | 0:0, 1:0, 2:0, 5:0, 6:0, 7:0, 9:0, 14:0, 16:0, 18:0, 19:0 | sliding door. Params (bytes): +6 locked COM line (0 = unlocked), +8 / +9 open / close sound, +0x0A stays open, **+0x0B = 1 automatic** (opens when the player's box overlaps the door's, exe `0x80012BAC`), else opens on "use" (message 0x8100). Opening clears section flag 0x100 (solid). Controller state 1 = opening. Commands 0x8200 + 0 open / 1 open and unlock / 2 close state |
-| `breakable` | 0:1; 2:1, 12:0 (same code as each other, close to 0:1) | breakable structure: param u16 +0 = HP; shots (message 0x8000) take the hit's damage; at 0 it explodes and is either swapped for a wreck (param +0x10) or removed; then runs the stored event (m0: kind 1 = unlock sections + COM line) `code` (m0) |
+| `breakable` | 0:1; 2:1, 12:0 (same code as each other, close to 0:1) | breakable structure: param u16 +0 = HP; shots (message 0x8000) take the hit's damage; at 0 it explodes and is either swapped for a wreck (param +0x10) or removed; then runs the stored event at param +6 (kind, a, u16 b, c, d) through the dispatcher (§3.7). **Kind 1 only unlocks** (`0x80090990`: shows line c, clears the locked line of a doors from b; it sends no door command, so the doors stay shut until used): m0's device (a 2, b 153, c 160), m2's gate locks 69 → 141 and 70 → 72. **Kind 9 calls the mission's hook with b**: m2's production line 143 (b 0). `code` (m0, m2; chat 4b) |
 | `lift` | 1:1, 5:1, 7:1, 9:1, 16:1, 18:1, 19:1 | elevator: a section that moves between two heights in steps when used (0x8100) or commanded (0x8200), carrying what stands on it; plays its sound at the ends `code` (m1, shape) |
 | `lift-call` | 7:2, 16:2, 18:2 | switch: when the player uses it, calls the lift in its first linked section `code` (m7) |
 | `sub-hull` | 1:3 (section 56) | the submarine's hull, HP 30,000; its loss fails m1 `code` (missions.md) |
