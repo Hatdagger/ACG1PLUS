@@ -5,7 +5,7 @@ the title / main menu offers **VERSUS (LINK)** instead of plain split-screen VS,
 believes a link cable is plugged in. The owner adds: this is common on emulators and FPGA cores, because the
 emulated serial port often looks "connected" by default.
 
-Status: **cause confirmed from PP code (static); fix in launcher 0.2.5.2 (PR #51); **live test passed** (owner, Windows, launcher 0.2.5.2, 2026-11-30: VS opens split-screen).** No game code in this note.
+Status: **cause confirmed from PP code (static); fix in launcher 0.2.5.2 (PR #51); live test passed (owner, Windows, launcher 0.2.5.2, 2026-11-30: VS opens split-screen).** No game code in this note.
 
 ## PP decision (read 2026-11-30)
 Title VS entry, menu module FDAT 201 `0x8009E9D0` (twin of MoA `0x800AB500`): calls `0x800305F8(0,0,0)`, which reads
