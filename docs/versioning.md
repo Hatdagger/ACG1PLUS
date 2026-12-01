@@ -5,11 +5,12 @@ Goal: **0.8.8 is the first public release, and it must be further along than the
 
 Rules
 1. Start at 0.0.1.
-2. Each step below is reached only when its work is done. **0.8.4 = level with AC1Recomp 0.8.4.4.2**: everything
-   it has, rebuilt on the fresh recomp. The steps before it follow this project's own order, not AC1Recomp's.
+2. Each step below is reached only when its work is done. The steps follow this project's own order, not
+   AC1Recomp's. By the end of 0.7 we have everything AC1Recomp had, rebuilt on the fresh recomp, except Rogue
+   Arena, which is no longer part of this project (see below).
 3. Small steps. A build normally raises only the last number. Fixes add another number at the end
    (0.3.2 → 0.3.2.1 → 0.3.2.1.1) instead of moving up.
-4. 0.8.5 to 0.8.7 are for things AC1Recomp never had. 0.8.8 comes after those.
+4. 0.8.0 to 0.8.7 are for things AC1Recomp never had. 0.8.8 comes after those.
 5. Mapping the game's code runs alongside every step; it doesn't get a number of its own. Neither does the
    disc patch track (`docs/disc-patch-track.md`): using the mapping to patch the original game's disc.
 
@@ -29,8 +30,7 @@ benchmark: if it runs well there, it runs well everywhere else.
 | 0.5.x | Link Versus (two sessions on one PC) |
 | 0.6.x | Netplay (LAN / online versus) |
 | 0.7.x | Master of Arena content into Phantasma: arenas, opponents and parts first, then missions and mail; mission source picker, Extra Garage, AI Battle |
-| 0.8.0 – 0.8.4 | Rogue Arena; level with AC1Recomp 0.8.4.4.2 |
-| 0.8.5 – 0.8.7 | New ground: mail folders, Armored Core 1 content, visual upgrades that keep the game playable |
+| 0.8.0 – 0.8.7 | New ground: mail folders, Armored Core 1 content, visual upgrades that keep the game playable |
 | 0.8.8 | Public release |
 
 Why this order (owner, 2026-11-26)
@@ -39,6 +39,10 @@ Why this order (owner, 2026-11-26)
 - Dropped from the old ladder: the Japanese disc step (it was for Japanese Master of Arena; a Japanese
   Phantasma disc is an open question) and single disc (Phantasma is already one disc).
 - 0.7 now runs the other way: Master of Arena content goes into Phantasma, data first, missions last.
+- **Rogue Arena dropped (owner, 2026-12-01):** the owner's own Armored-CoreR (ACR) already does the roguelike
+  arena run, and does it well, so this project doesn't need its own. Its 0.8.0–0.8.4 steps went to new ground,
+  which now runs 0.8.0–0.8.7. The old Rogue Arena research stays in `docs/research/` and `reference/` as
+  history; nothing in the plan depends on it.
 
 Earlier ladder (Master of Arena base, 2026-11-20, reached 0.0.4 in Armored-Core-Gen-1): 0.0 stock US,
 0.1 launcher, 0.2 Japanese disc, 0.3 single disc + fast loading, 0.4 Link Versus, 0.5 optimizations, 0.6 netplay,

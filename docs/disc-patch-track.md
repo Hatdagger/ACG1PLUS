@@ -11,7 +11,7 @@ A recomp build itself can never go on a disc: it is a PC program.
 - Changes to game data: arena line-ups and ranks, prize and shop tables, mail
   triggers, parts lists, AI values.
 - Changes to game code, rewritten as PS1 (MIPS) code that fits on the disc:
-  Rogue Arena-style rules, fixes, mail folders, maybe single-disc work.
+  rule changes, fixes, mail folders.
 - Cheat codes (GameShark style) from the RAM map (`docs/research/ram-map-codes.md`).
 
 ## What can't (needs the PC)

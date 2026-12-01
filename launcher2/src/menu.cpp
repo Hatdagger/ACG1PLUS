@@ -12,8 +12,8 @@
  *   - 0.2.2: the drawing helpers moved to ui.cpp, START GAME opens the first
  *     run (firstrun.cpp) until the game is built, and STATUS shows the disc
  *     and the game. SETTINGS, MODS and UPDATES say which step brings them.
- *     VERSUS and ROGUE ARENA are marked as coming, with the version numbers of
- *     the current ladder (docs/versioning.md).
+ *     VERSUS is marked as coming. (ROGUE ARENA was listed too until the
+ *     owner dropped it from the plan on 2026-12-01: Armored-CoreR covers it.)
  *   - 0.2.3: START GAME starts the built game (play.cpp). Its page has LAUNCH
  *     GAME and FULL BOOT, as the old START GAME page had; LOAD GAME and NEW
  *     GAME need game-side hooks at Phantasma's addresses and come with 0.3.
@@ -76,7 +76,7 @@ void move_cursor(Page page, int count, const Input& in) {
 
 /* ---- the main page ----------------------------------------------------------- */
 
-enum MainEntry { MAIN_START = 0, MAIN_VERSUS, MAIN_ROGUE, MAIN_SETTINGS, MAIN_MODS, MAIN_UPDATES, MAIN_EXIT };
+enum MainEntry { MAIN_START = 0, MAIN_VERSUS, MAIN_SETTINGS, MAIN_MODS, MAIN_UPDATES, MAIN_EXIT };
 
 struct Entry {
     MainEntry   id;
@@ -93,9 +93,6 @@ const Entry kMain[] = {
     { MAIN_VERSUS, "VERSUS", "COMING", nullptr,
       "Two-player and computer-player fights: local link on two monitors, network, "
       "player vs AI and AI vs AI. Not ready yet; see what's coming." },
-    { MAIN_ROGUE, "ROGUE ARENA", "COMING", "0.8",
-      "A roguelike run: a random AC, a ladder of opponents from every arena, prizes "
-      "along the way, and one loss ends it. Coming in version 0.8." },
     { MAIN_SETTINGS, "SETTINGS", nullptr, nullptr,
       "The game's display, picture, sound and system settings, and its button layout. "
       "Changes apply the next time the game starts. (This menu's own window: F11, "
