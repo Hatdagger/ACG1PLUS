@@ -24,12 +24,15 @@
   {
    "type": 3,
    "kind": "mt-7000",
+   "rules": "enemy-units.md §8c",
    "role": "enemy",
    "note": "placements 7-10"
   },
   {
    "type": 1,
-   "kind": "walker-2gun",
+   "kind": "flyer-gun-missile",
+   "was": "walker-2gun",
+   "rules": "enemy-units.md §8d",
    "role": "enemy",
    "note": "placements 11-14, reinforcements (flag 0x40)"
   },

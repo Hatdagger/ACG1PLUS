@@ -17,19 +17,25 @@
  "units": [
   {
    "type": 1,
-   "kind": "turret-10000",
+   "kind": "turret-burst",
+   "was": "turret-10000",
+   "rules": "enemy-units.md §8a",
    "role": "enemy",
    "note": "placements 10-14"
   },
   {
    "type": 2,
-   "kind": "turret-10000",
+   "kind": "turret-single",
+   "was": "turret-10000",
+   "rules": "enemy-units.md §8a",
    "role": "enemy",
    "note": "placements 6-9 (line of sight)"
   },
   {
    "type": 3,
-   "kind": "gun-fixed",
+   "kind": "drone-missile",
+   "was": "gun-fixed",
+   "rules": "enemy-units.md §8b",
    "role": "enemy",
    "note": "placements 15-22, reinforcements (flag 0x40)"
   },
@@ -45,7 +51,8 @@
    "role": "enemy",
    "note": "placement 5 (flag 0x40)",
    "name": "Stalker",
-   "brain": "0x800A9D64"
+   "brain": "0x800A9D64",
+   "ac": {"record_offset": "0x8F94", "model": 203, "team": 2, "team_word": "0x102", "state": "biped", "waypoint_group": 0, "fly_height_range": 5000, "fly_height_from": "own floor", "src": "enemy-ac.md"}
   }
  ],
  "gimmicks": [],

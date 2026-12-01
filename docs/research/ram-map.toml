@@ -6047,3 +6047,137 @@ disc = "MoA-US"
 what = "[missions, module 15 only] Destroy Giant Tank: 1 at load = play cutscene 0 (code 0x800), 2 = wait for the radio to clear then XA music 39, 0 = done. 0x800A82C8 = win sent (1)"
 status = "code"
 src = "missions/moa/specs/moa-m15.json"
+
+# ───────────── MoA missions chat 2 (2026-11-30): enemy think cadence, enemy-AC brain ─────────────
+
+[[var]]
+addr = 0x801EA9D4
+size = 4
+type = "u32"
+name = "mission_step_counter"
+disc = "MoA-US"
+what = "[missions] +1 per engine pass (0x8007F6C8). Each pass the object in pool slot (counter mod 16) gets its think (message 0 to its +0x5C, 0x8007F5F0); the player thinks every pass"
+status = "code"
+src = "missions/moa/enemy-units.md §1"
+
+[[var]]
+addr = 0x80043C74
+size = 4
+type = "u32"
+name = "vblank_count"
+disc = "MoA-US"
+what = "Screen refreshes since boot (60 a second), read by exe 0x80016710. The mission enemy-AC brain times its mode, move-set and weapon choices with its low 16 bits (engine 0x80079508 = now, 0x80079528 = since)"
+status = "code"
+src = "missions/moa/enemy-ac.md §1, mapping/renderer.md"
+
+[[var]]
+addr = 0x80096740
+size = 28
+type = "struct[]"
+name = "mission_bullet_types"
+disc = "MoA-US"
+what = "[missions] Bullet type table, 28-byte rows (speed at +8); row = low nibble of an enemy-AC gun's shot code when its high byte is 0. Row count and other fields not read (size = one row)"
+status = "code"
+src = "missions/moa/enemy-ac.md §3"
+
+[[var]]
+addr = 0x80096858
+size = 8
+type = "struct[]"
+name = "mission_ac_launcher_types"
+disc = "MoA-US"
+what = "[missions] Missile type table, 8-byte rows (+0, +1 shot parameters, +4 / +6 random start spread); row = low nibble (0–10) of an enemy-AC launcher's shot code (size = one row)"
+status = "code"
+src = "missions/moa/enemy-ac.md §3"
+
+[[var]]
+addr = 0x800968B8
+size = 6
+type = "struct[]"
+name = "mission_cannon_types"
+disc = "MoA-US"
+what = "[missions] Cannon shot table, 6-byte rows: +0 speed, +2 recoil, +5 reload ticks; row = low nibble (0–9) of an enemy-AC cannon's shot code, which also picks one of ten shot spawners (size = one row)"
+status = "code"
+src = "missions/moa/enemy-ac.md §3"
+
+[[var]]
+addr = 0x800AD1E0
+size = 1348
+type = "struct"
+name = "m06_barrel_brain"
+disc = "MoA-US"
+what = "[missions, module 6 only] Reference enemy-AC brain record (Barrel): 1,348 bytes = movement numbers, blade, 3 weapons × 40, 8 modes × 88, 32 action codes, 12 move-set rows × 33. Pointed at by object +0x110. Other missions: tools/mapping/enemies/enemy_ac_dump.py prints each record's address (FDAT 30 +0xC410 here)"
+status = "code"
+src = "missions/moa/enemy-ac.md §3"
+
+[[var]]
+addr = 0x800A8AE4
+size = 4
+type = "code"
+name = "m06_ac_think"
+disc = "MoA-US"
+what = "[missions, module 6 only] Enemy-AC library, think routine (object +0x5C): target, mode, move set, action, weapon dice. Per tick 0x800AA340, state 0x800AADD8 (glider 0x800AC210), hit 0x800AA79C, set-up 0x800AC13C. The same library sits in all 20 modules; address per mission in enemy-ac.md §1"
+status = "code"
+src = "missions/moa/enemy-ac.md §1"
+
+[[var]]
+addr = 0x800AC5E8
+size = 1348
+type = "struct"
+name = "m19_boss_brain"
+disc = "MoA-US"
+what = "[missions, module 19 only] Final opponent's brain record. Its handler 0x800A5CDC rewrites the movement words +0x16 … +0x20 (0x800AC5FE … 0x800AC608) to 80 / 10240 / 2048 / 57344 / 1536 / 32768 when 0x8003EACB != 0 (all 19 other missions complete)"
+status = "code"
+src = "missions/moa/enemy-ac.md §9"
+
+# ───────────── MoA-US mission enemies, chat 2b (2026-11-30, missions/moa/enemy-units.md §8–§9) ─────────────
+
+[[var]]
+addr = 0x800986BC
+size = 40
+type = "struct[]"
+name = "mission_missile_types"
+disc = "MoA-US"
+what = "[missions] Seeking-missile types, 40-byte rows; row = +0xA of a unit's shot record (sub-kind 8, spawner 0x8008C478, step 0x8008A484): +0 steps it seeks, +0xE top speed (gains 8 a step), +0x10 turn a step. Rows 4 / 9 / 11 are the launcher's, the flyers' and the big MT's (size = one row)"
+status = "code"
+src = "missions/moa/enemy-units.md §9"
+
+[[var]]
+addr = 0x800A0DC2
+size = 2
+type = "u16"
+name = "mission_state_w12"
+disc = "MoA-US"
+what = "[missions] Mission state +0x12: while it is 0xFFFF the mission 3 / 13 flyers skip their think (who sets it: not traced)"
+status = "guess"
+src = "missions/moa/enemy-units.md §8d"
+
+[[var]]
+addr = 0x801DFAC0
+size = 4
+type = "ptr"
+name = "mission_current_section_ptr"
+disc = "MoA-US"
+what = "[missions] Pointer the mission 1 cannon compares with map sections 59 and 60 (0x801CFAB0 + 64 × n) to count line of sight as clear; taken as the player's / camera's current section"
+status = "guess"
+src = "missions/moa/enemy-units.md §8a"
+
+[[var]]
+addr = 0x800A2DC0
+size = 4
+type = "code"
+name = "m01_target_pick"
+disc = "MoA-US"
+what = "[missions, module 1 only] Mission 1's own target picker (second copy 0x800A34FC): the engine's 0x8007931C, but the player scores as four times closer, and is never picked while its map section (object +0x30) is 59 or 60"
+status = "code"
+src = "missions/moa/enemy-units.md §8a"
+
+[[var]]
+addr = 0x800A2920
+size = 4
+type = "code"
+name = "m03_flyer_move"
+disc = "MoA-US"
+what = "[missions, module 3 only] Flying unit's movement routine (type 3): speed +0xD4 / +0xD8 (cap 7,680), vertical speed +0xD6, height band 1,000–12,000, commands 2–9 = eight directions, 0x81 = knocked (+0xDA steps). Think 0x800A34EC, per step 0x800A30BC, hit 0x800A3784, stepper 0x800A235C. Twins: mission 13 type 1 (same code), 4:1 0x800A1B8C, 1:1 0x800A1DAC, 9:2 0x800A2A40"
+status = "code"
+src = "missions/moa/enemy-units.md §8d"

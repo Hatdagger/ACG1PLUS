@@ -21,7 +21,8 @@
    "role": "target",
    "note": "placement 4 (flag 0x40, spawned at start with a cutscene)",
    "name": "Goldy",
-   "brain": "0x800A87D8"
+   "brain": "0x800A87D8",
+   "ac": {"record_offset": "0x7A08", "model": 210, "team": 2, "team_word": "0x102", "state": "glider", "waypoint_group": 0, "fly_height_range": 0, "fly_height_from": "target height", "src": "enemy-ac.md"}
   },
   {
    "type": 2,
@@ -29,7 +30,8 @@
    "role": "target",
    "note": "placement 5 (flag 0x40)",
    "name": "Super Bow",
-   "brain": "0x800A8D1C"
+   "brain": "0x800A8D1C",
+   "ac": {"record_offset": "0x7F4C", "model": 211, "team": 2, "team_word": "0x102", "state": "glider", "waypoint_group": 0, "fly_height_range": 0, "fly_height_from": "target height", "src": "enemy-ac.md"}
   }
  ],
  "gimmicks": [],

@@ -21,17 +21,21 @@
    "role": "enemy",
    "note": "placement 5, optional",
    "name": "William",
-   "brain": "0x800A96A4"
+   "brain": "0x800A96A4",
+   "ac": {"record_offset": "0x88D4", "model": 202, "team": 2, "team_word": "0x102", "state": "biped", "waypoint_group": 0, "fly_height_range": 0, "fly_height_from": "target height", "src": "enemy-ac.md"}
   },
   {
    "type": 1,
-   "kind": "walker-10000",
+   "kind": "flyer-indoor",
+   "was": "walker-10000",
+   "rules": "enemy-units.md §8d",
    "role": "enemy",
    "note": "type 1 placements (AP 2,000)"
   },
   {
    "type": 2,
    "kind": "turret-b",
+   "rules": "enemy-units.md §8a",
    "role": "enemy",
    "note": "type 2 placements (AP 1,000)"
   },

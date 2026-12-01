@@ -21,18 +21,21 @@
    "role": "target",
    "note": "placement 30 (flag 0x40)",
    "name": "Nine-Ball",
-   "brain": "0x800A99F8"
+   "brain": "0x800A99F8",
+   "ac": {"record_offset": "0x8C28", "model": 206, "team": 2, "team_word": "0x102", "state": "biped", "waypoint_group": 0, "fly_height_range": 0, "fly_height_from": "target height", "src": "enemy-ac.md"}
   },
   {
    "type": 1,
    "kind": "enemy-ac",
    "role": "enemy",
    "note": "type 1 placements (AP 5,000), the intruders",
-   "brain": "0x800A9408"
+   "brain": "0x800A9408",
+   "ac": {"record_offset": "0x8638", "model": 166, "team": 2, "team_word": "0x2", "state": "biped", "waypoint_group": 0, "fly_height_range": 0, "fly_height_from": "target height", "src": "enemy-ac.md", "layer": "six units with MT bodies (model 166) run by the AC library"}
   },
   {
    "type": 2,
    "kind": "mt-7000",
+   "rules": "enemy-units.md §8c",
    "role": "enemy",
    "note": "type 2 placements"
   },

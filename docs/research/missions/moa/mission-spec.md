@@ -212,29 +212,37 @@ ticks = one HUD second**. Whether the engine pass is one frame or two (the real 
 ## 4. Unit kinds (catalogue)
 
 From the enemy survey (`tools/mapping/enemies/enemy_survey.py --disc ma`) plus the reads named. Numbers `code`;
-names `guess`. Angles in 4,096ths of a turn, ranges in world units. "Read" = the fire rule was read by hand.
+names `guess`. Angles in 4,096ths of a turn, ranges in world units. "Read" = the fire rule was read by hand. **Chat 2b** read every armed kind (`enemy-units.md` §8) and renamed the ones whose name was wrong.
 
 | Kind | Sight (range, pitch, yaw) | Turn | Fire rule | Where (mission:type) |
 |---|---|---|---|---|
-| `mt-short` | 4,000; −512…+128; ±2,047 (m2: ±1,024) | 32 | **read (m0)**: on aim (both axes within 32), 5 shots one every 2 ticks, then wait 11 + rand(0…7) ticks; no line-of-sight test, no dice; walks to random spots ±2,000 around it, steps toward the player when farther than 4,000 | 0:2, 2:1, 9:1 |
-| `walker-2gun` | two sights, 10,000 (one with pitch −128…+512, one up to +320); ±512 | 32 | 2–3 fire sites, not read | 3:3, 13:1; 1:1 (4,000 + 10,000) and 4:1 (10,000 ±256 + 4,000 ±1,024) are close cousins |
-| `mt-7000` | 7,000; ±256; ±1,024 | 16 | line of sight; the MT ACR already ports from m6 (`stage-enemies.md` §7) | 6:2, 12:1, 12:2, 13:3, 16:2 |
-| `big-mt` | 10,000 ±512 and 7,000 ±2,047 | 16 | 3 fire sites, LOS; ACR ports it (m6 big MT) | 6:1 |
-| `cannon-20000` | 20,000; ±512 (m15:3 −512…+384; m1:2 −512…+256, ±2,047); ±1,024 | 32 / 16 | **read (m15:1)**: LOS re-checked every 10 ticks; on aim 1 shot, then 30 ticks (m15:3: 120); picks a target within 15,000 (m15:3: 20,000) | 1:2, 15:1, 15:3 |
-| `launcher` | none (picks a target within 25,000) | — | **read (m15:2)**: once a target is picked, 4 shots 8 ticks apart from alternating muzzle pairs, then 200 ticks | 15:2 |
-| `turret-10000` | 10,000; −768…+256 or −512…+256; ±2,047 | 16 | 1 fire site (5:2 with LOS) | 5:1, 5:2 |
-| `gun-fixed` | 10,000; −512…+128; ±512 | — | 2 fire sites, no turning | 5:3 |
-| `turret-b` | −708…+1,024; ±2,048 (= PP family B) | 32 / 16 | 1 shot then 30 ticks (family B) | 8:2, 10:2 |
-| `walker-10000` | two sights 10,000 ±512 / ±512 | 32 | 2 fire sites | 9:2, 10:1 |
-| `enemy-ac` | from its weapon table | — | own scripted brain (~24–40 routines in the module, bytecode at object +0x110). **Chat 2** | see §4.1 |
+| `mt-short` | 4,000; −512…+128; ±2,047 | 32 | **read (m0)**: on aim (both axes within 32), 5 shots one every 2 ticks, then wait 11 + rand(0…7) ticks; no line-of-sight test, no dice; moves at a fixed 31 units a tick (no step animation; model 162) to random spots ±2,000 around its target, closes in when farther than **2,000** (the picker's distance is doubled, `enemy-units.md` §2; corrected by chat 2) | 0:2, 9:1 |
+| `mt-short-b` | 4,000; −512…+128; ±1,024 | 32 | **read (chat 2b, `enemy-units.md` §8b)**: the `mt-short` frame; on aim 10 shots one every 3 ticks, then 0–7 ticks (the wait only runs on aim); closes in beyond 2,500, goal ±4,000; removed if it has no floor under it | 2:1 |
+| `flyer-gun-missile` (was `walker-2gun`) | gun 10,000; 0…+320; ±512. Missile box 10,000; −128…+512; ±512 | 32 | **read (chat 2b, §8d): it flies** (free flight between 1,000 and 12,000 height, 120 a tick). Gun: a shot every tick, 20-shot burst, 2 ticks' wait. Then faces the target 10 ticks and fires 2 seeking missiles (type 9) | 3:3, 13:1 |
+| `hover-gun-shell` (was `walker-2gun`) | gun 4,000; 0…+512; ±1,024. Shell box 10,000; 0…+512; ±256 | 32 | **read (§8d)**: hovers 200 above the floor, 120 a tick. Same gun rule; second weapon = one heavy shell | 4:1 |
+| `heli-gun-bomb` (was `walker-2gun`) | gun 10,000; 0…+320; ±512. Drop box 4,000; +128…+1,024; ±768 | 32 | **read (§8d)**: flies 1,500–2,500 above the floor / sea, 60 a tick; same gun rule; faces the target 50 ticks, then one drop (shot kind not decoded). Uses mission 1's own target picker (prefers the player) | 1:1 |
+| `mt-7000` | 7,000; ±256; ±1,024 | 16 | **checked line by line (chat 2b, §8c)**: PP family A's rule (8% a tick to start a 3-shot burst, line of sight except 1% of the time); solid shot when object byte +0x104 = 2, else energy; walks in beyond 1,250, backs off inside 500 | 6:2, 12:1, 12:2, 13:3, 16:2 |
+| `big-mt` | guns 7,000; ±2,047; ±2,047. Missile box 10,000; ±512; ±512 | 16 | **read (§8c)**: light-MT body. Swaps every 128–255 ticks between a gun (3-shot bursts) and a spread gun (3 shots at once, fixed attack 1,000), same 8% dice; plus 4 seeking missiles 5 ticks apart every 120 ticks while the target is in the box (type 11) | 6:1 |
+| `cannon-20000` | 20,000; ±512 (m15:3 −512…+384; m1:2 −512…+256, ±2,047); ±1,024 | 32 / 16 | **read (m15:1)**: LOS re-checked every 10 ticks; on aim 1 shot, then 30 ticks (m15:3: 120); awake when a target is within **7,500** (m15:3: **10,000**): the picker limits 15,000 / 20,000 are doubled distances (chat 2) ; **m1:2 (chat 2b, §8a)**: 1 shot then 60 ticks, wakes within 10,000 through mission 1's own picker, leaves a wreck | 1:2, 15:1, 15:3 |
+| `launcher` | none (picks a target within **12,500**; picker limit 25,000 is a doubled distance, chat 2) | — | **read (m15:2)**: once a target is picked, 4 shots 8 ticks apart from alternating muzzle pairs, then 200 ticks ; **m1:3 (chat 2b)**: same code, 6 missiles per volley, mission 1's picker | 1:3, 15:2 |
+| `turret-burst` (was `turret-10000`) | 10,000; −768…+256; ±2,047 | 16 (whole unit) | **read (§8a)**: wakes within 5,000; on aim 5 shots one every 2 ticks, 2 ticks' pause (12-tick cycle); no line-of-sight test | 5:1 |
+| `turret-single` (was `turret-10000`) | 10,000; −512…+256; ±2,047 | 16 (whole unit) | **read (§8a)**: wakes within 5,000; line of sight every 10 ticks; 1 shot then 60 ticks | 5:2 |
+| `drone-missile` (was `gun-fixed`) | 10,000; −512…+128; ±512 against the body | — | **read (§8b): it moves** (the `mt-short` frame, 30 a tick). After 20 ticks with the target in the box it faces it for 10 ticks and fires 2 seeking missiles (type 9) | 5:3 |
+| `turret-b` | range = object +0x104 (per placement); −708…+1,024; ±2,048 | 32 / 16 | **checked line by line (§8a)**: line of sight every 10 ticks, 1 shot then 30 ticks, first shot after 20 ticks | 8:2, 10:2 |
+| `flyer-indoor` (was `walker-10000`) | 10,000; ±512; ±512 (both weapons) | 32 | **read (§8d): it flies** 128–384 above the floor, 60 a tick. Every 100 ticks a coin flip swaps gun mode (5 shots one every 2 ticks) and energy mode (faces the player, 3 shots one every 2 ticks, 30 ticks) | 9:2, 10:1 |
+| `enemy-ac` | from its weapon table | — | **read (chat 2): `enemy-ac.md`**. No bytecode: a 1,348-byte parameter record at object +0x110 played by a shared library that is in every module: every 16 ticks dice for mode → move set → action (command codes: walk / boost / fly in 8 directions, jump), weapon dice, per-tick aim and fire with lead | see §4.1 |
 | `vehicle` | — | 96 a tick | drives a route of event points (m7, m13), see `missions.md` "Routes" | 7:3, 13:2 |
 | `prop` | — | — | no weapons; may be a one-hit target (AP 1) or scenery | 0:1, 0:3, 1:4–6, 3:1, 3:2, 5:4, 6:4, 7:1, 8:4, 10:3, 13:4, 16:4, 17:3 |
-| `other` | — | — | has code the survey shows but nobody read: 1:3 (fires with no sight test), 7:2 (line of sight, no shot) | |
+| `emitter-3` (was `other`) | none | — | **read (§8a)**: never aims; fires along its three muzzles in turn at tick 0, 50, 100 of a 176-tick cycle (MoA-only shot kind, attack 1,000) | 7:2 |
+
+A unit entry may carry `"rules"` (where its behaviour is written up) and `"was"` (its kind name before chat 2b).
 
 ### 4.1 Enemy ACs (for chat 2)
 
-Each is an object type whose handler sets team 0x102, stores a pointer to **brain data inside the module** at
-object +0x110 and +0x104 = a number (3,000 in m3). The brain (~24–40 routines) and its bytecode are per module.
+Each is an object type whose handler sets the team word (0x102 for most; 0x101 Barrel = your side; 0x2 for the
+unit types, Hercules and the final boss), stores a pointer to a **brain record inside the module** at object +0x110
+and, for some, +0x104 = fly-height range (3,000 in m3). The brain code is the same library in every module
+(`enemy-ac.md` §1 has its address per mission).
 
 | Mission | Type | Brain data (+0x110) | Who (from `missions.md` and briefings) |
 |---|---|---|---|
@@ -253,8 +261,12 @@ object +0x110 and +0x104 = a number (3,000 in m3). The brain (~24–40 routines)
 | 18 Enter Factory | 1 | `0x800A80F4` | placements 4 and 5 (radio 107–110 "???") |
 | 19 Final Mission | 1 | `0x800AC5E8` | the final opponent (placement 4) |
 
-Which type each named placement uses is in the data half (placement type). Parts / looks of these ACs: not read
-(likely in the brain data or the type's model block) — chat 2. The menu byte T+1160 (38 / 35 / 52 on missions 2,
+Which type each named placement uses is in the data half (placement type). **Chat 2:** these ACs have no parts;
+the look is the type's model number (`enemy-units.md` §3: 201–212 = one per named Raven, 206 = Nine-Ball's, 165 /
+166 / 178 = MT bodies run by the same brain) and everything else is the record (`enemy-ac.md` §3; dump it with
+`tools/mapping/enemies/enemy_ac_dump.py`, `--json` for the data half). Each spec's `enemy-ac` unit now carries an
+`ac` entry: record offset in the module file, model, team, state routine (biped / glider), waypoint group, fly
+height and any mission-specific layer. Model numbers of every other kind: `enemy-units.md` §3 and §5. The menu byte T+1160 (38 / 35 / 52 on missions 2,
 5, 8, 255 elsewhere) is still unexplained `?`.
 
 ## 5. Section gimmicks (map-section handlers)

@@ -20,7 +20,8 @@
    "kind": "enemy-ac",
    "role": "enemy",
    "note": "placements 4-9, three waves of two (list 0x800A8748)",
-   "brain": "0x800A7CC0"
+   "brain": "0x800A7CC0",
+   "ac": {"record_offset": "0x6EF0", "model": 178, "team": 2, "team_word": "0x2", "state": "biped", "waypoint_group": "2, 3 or 4 by placement", "fly_height_range": 0, "fly_height_from": "target height", "src": "enemy-ac.md", "layer": "gate attackers with MT bodies. Per-tick 0x800A1898 swaps between two records like mission 7 type 4 (hold record 0x800A777C); the handler picks the waypoint group (2, 3 or 4) from the placement the unit came from"}
   },
   {
    "type": 2,
@@ -28,7 +29,8 @@
    "role": "target",
    "note": "placement 10 (flag 0x40)",
    "name": "Hustler One",
-   "brain": "0x800A8204"
+   "brain": "0x800A8204",
+   "ac": {"record_offset": "0x7434", "model": 206, "team": 2, "team_word": "0x102", "state": "biped", "waypoint_group": 4, "fly_height_range": 0, "fly_height_from": "target height", "src": "enemy-ac.md"}
   },
   {
    "type": 3,

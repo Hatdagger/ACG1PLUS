@@ -34,22 +34,45 @@ How to use (sandbox or player's PC): unpack the MoA work pack, run `ma-disc/tool
   Recover Meteorite); block 4 = cutscenes; block 10 = 365 sprite-like records only in Eliminate Fugitive;
   block 12 = the placements. Details in `mission-spec.md` §6.
 
-## For chat 2 (enemies F–I, tick rate, enemy-AC bytecode)
+## Chat 2 results (enemies, 2026-11-30, branch `missions/moa-enemies`)
 
-- **Enemy ACs**: 21 types in 14 missions, table in `mission-spec.md` §4.1 with each type's **brain data address**
-  (object +0x110, set by the type handler). The brain is ~24–40 routines per module; m3 type 4 (Toll-Keeper) is a
-  compact one to start with. Their parts / looks are not found yet.
-- **Non-AC kinds still unread**: `walker-2gun`, `turret-10000`, `gun-fixed`, `walker-10000`, `big-mt`, m1 type 3,
-  m7 type 2 (catalogue §4; numbers from the survey). `mt-short`, `cannon-20000` and `launcher` are read.
-- **Tick rate**: the HUD counts 22 ticks a second; test 79 times it. The missions engine's main loop is
-  `0x80052608`.
-- MoA's kinds don't map 1:1 onto PP's families A–J (which were read on PP). `mt-7000` = ACR's ported MoA m6 MT.
+- **`enemy-ac.md`: the enemy-AC brain, read in full.** It is not bytecode: every mission AC is a 1,348-byte
+  parameter record (movement numbers, blade, up to 3 weapons, distance modes, weighted move sets, a list of command
+  codes) played by one library that is in all 20 modules. Record layout, the think and per-tick rules, the command
+  set, waypoints, hits, three records explained. `tools/mapping/enemies/enemy_ac_dump.py` prints every record and
+  (`--json OUT`) writes them as a data half. Each spec's `enemy-ac` unit has an `ac` entry with the code facts.
+- **`enemy-units.md`: tick rate, think cadence, kinds by model, every type's numbers.** 22 steps a second at most,
+  one step per picture; each enemy thinks once every 16 steps; the target picker's distances are doubled (three
+  catalogue numbers corrected in `mission-spec.md` §4); every type's **model number** (same number = same machine
+  across missions).
+- **Not done: the unread unit kinds** (`walker-2gun`, `turret-10000`, `gun-fixed`, `walker-10000`, `big-mt`, m1
+  type 3, m7 type 2). Their numbers and models are in `enemy-units.md` §5; their fire and movement rules still need
+  a read (`enemy-units.md` §6 lists the handlers). The enemy-AC shot tables and the final boss's own routines are
+  open too (`enemy-ac.md` §11).
+- Live tests 86–94 in `../../mapping/ROUND1.md`; RAM rows at the end of `../../ram-map.toml`.
+
+## Chat 2b results (unit kinds, 2026-11-30, branch `missions/moa-unit-kinds`)
+
+- **`enemy-units.md` §8: every armed unit kind read to the level of `mt-short`** (movement, think, aim box, fire
+  rule with its timers, what a hit does). §9: the shot record and the three seeking-missile types. §10: what is open.
+- **The four "walker" types fly.** Missions 1, 3, 4, 9, 10 and 13 have a helicopter-like flyer, a free flyer, a
+  hover craft and an indoor flyer on one shared frame. `gun-fixed` was a moving missile drone; mission 7's type 2
+  fires on a clock and never aims; `turret-10000` was two guns with different rhythms.
+- **Kinds renamed** in `mission-spec.md` §4 and in the specs (each changed unit keeps `"was"`): `mt-short-b`,
+  `drone-missile`, `flyer-gun-missile`, `hover-gun-shell`, `heli-gun-bomb`, `flyer-indoor`, `turret-burst`,
+  `turret-single`, `emitter-3`; 1:3 is a `launcher`. All 20 specs still pass the checker.
+- Not done: the final boss's own routines, the enemy-AC shot tables, four shot kinds (`enemy-units.md` §10).
+- Live tests 95–104 in `../../mapping/ROUND1.md`; 5 RAM rows at the end of `../../ram-map.toml`.
 
 ## For chat 3 (ACR mission runner + damage fix + the two pilots)
 
 - Build the runner on `mission-spec.md` §2: load spec + data half, run events each tick (conditions §2.3,
   actions §2.4), engine rules §3 (start sequence, spawn by section, "everything destroyed", 100-tick end).
 - Damage: mission hits cost **half** of VS (§3.4).
+- Enemies: give every unit a think only once every 16 ticks, offset by its slot (`enemy-units.md` §1), and halve
+  any distance that goes through the target picker (§2). Unit kinds other than the two pilots': `enemy-units.md` §8
+  (the flyers need a flying mover, not the walker one). Enemy ACs: a small player for the record (`enemy-ac.md`
+  §10) mapped onto ACR's own AC movement; neither pilot mission has one, so it can wait for chat 4.
 - Cutscenes may be skipped, but do their side effects: m15's intro takes placements 4–10 (spawn them),
   m0's ending spawns placement 5 (the action list already does).
 - ACR already has hard-coded rules for maps 1, 3, 4, 6, 7, 8, 10, 11, 14, 16, 17, 18 (`acr_gen1_mission.c`);

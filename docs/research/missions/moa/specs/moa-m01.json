@@ -17,19 +17,24 @@
  "units": [
   {
    "type": 1,
-   "kind": "walker-2gun",
+   "kind": "heli-gun-bomb",
+   "was": "walker-2gun",
+   "rules": "enemy-units.md §8d",
    "role": "enemy",
    "note": "placements 4-6, respawn flag 0x10"
   },
   {
    "type": 2,
    "kind": "cannon-20000",
+   "rules": "enemy-units.md §8a",
    "role": "enemy",
    "note": "placements 10, 11: attackers (AP 8,000)"
   },
   {
    "type": 3,
-   "kind": "other",
+   "kind": "launcher",
+   "was": "other",
+   "rules": "enemy-units.md §8a",
    "role": "enemy",
    "note": "placement 12: attacker (AP 8,000), fires without a sight test (not read)"
   },
