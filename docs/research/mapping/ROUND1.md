@@ -142,6 +142,7 @@ seen running on PP yet. Lane write-ups: project docs `claude/mapping-<lane>.md`;
 | 102 | MoA enemies (ACR) | **Mission 1's own target rule** (§8a): in Defend Submarine the guns and flyers go for you rather than the submarine while you are within four times its distance; stand on the submarine (map sections 59 / 60, your object +0x30) and they stop targeting you | MoA disc |
 | 103 | MoA enemies (ACR) | **Flyer direction signs** (§8d; with test 89): when a Destroy Cannon flyer's command (+0x4A) is 6, does it slide to its left or its right? Settles 4 / 5, 6 / 7 and 8 / 9 | MoA disc, memory view |
 | 104 | MoA enemies (ACR) | **Shot speed unit** (§9): the plain shot record's speed value is 900 (700 for the light MT). Frame-advance one MT shot in Eliminate Fugitive and measure how far it moves in one step | MoA disc, frame advance |
+| 105 | Link cable default | **VS shows VERSUS (LINK)** (`link-cable-default.md`): on the stock PP build the title offers LINK instead of split-screen VS (owner, Windows, 2026-11-30). Live check: find PP's title VS decision, then try an "idle" serial status (0x05, then 0x05 + 0x80) and see which gives plain VS without breaking the link engine. (number may clash with a parallel chat: renumber on merge) | PP disc, first real build |
 
 ## Open questions left by the lanes
 - **Build chat (0.0.x), for the stages topic:** the arena stage code pieces FDAT 107, 112, 132, 137, 157 and 187 don't fit the
