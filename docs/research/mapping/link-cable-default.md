@@ -5,7 +5,14 @@ the title / main menu offers **VERSUS (LINK)** instead of plain split-screen VS,
 believes a link cable is plugged in. The owner adds: this is common on emulators and FPGA cores, because the
 emulated serial port often looks "connected" by default.
 
-Status: **cause is a hypothesis (static + old notes), nothing tested on PP.** No game code in this note.
+Status: **cause confirmed from PP code (static); fix in launcher 0.2.5.2 (PR #51); live test pending.** No game code in this note.
+
+## PP decision (read 2026-11-30)
+Title VS entry, menu module FDAT 201 `0x8009E9D0` (twin of MoA `0x800AB500`): calls `0x800305F8(0,0,0)`, which reads
+the halfword at base+4, base = `[0x8003BB44]` = `0x1F801050`, i.e. **serial status 0x1F801054**. Flag =
+`status & 0x80` (DSR), forced to 1 if bit 1 of `[0x8019CEA8]` (second controller usable) is set. Flag set:
+split-screen VS (mode 2 written to `0x8003BC86`). Flag clear: link-cable menu. The framework returned 0, hence
+VERSUS (LINK).
 
 ## What we know
 - The game reads the serial port to decide. `0x800305F8(mode, sub, value)` on PP (MoA `0x8002F7CC`) is the library's
@@ -24,10 +31,8 @@ Status: **cause is a hypothesis (static + old notes), nothing tested on PP.** No
 
 ## Likely fix (owner reviews before anything is built)
 Make the serial port's status register read as a fixed "idle, ready" value, the way the old build did, as a small
-patch in `patches/psxrecomp/` (like `PSX_MEDIA_CACHE_DIR`). Which exact value makes the menu pick plain VS is
-**not known**: the old value isn't in the repo. Candidates to try in the live test: transmit-ready bits only
-(0x05), and 0x05 plus the 0x80 "other side" line. Pick the one that gives plain VS while the link engine's own
-netplay answers (`netplay-notes.md`) still work.
+patch in `patches/psxrecomp/` (like `PSX_MEDIA_CACHE_DIR`). Done in `patches/psxrecomp/0002-sio1-idle-status.patch`: status reads **0x85** (TX ready, TX empty, DSR). Bit 0x80 is
+what the menu needs; 0x05 alone would still give LINK. `PSX_SIO1_IDLE_STAT` overrides it for experiments.
 
 ## Reminder for Link Versus (0.5) and netplay (0.6)
 Both ride on this same port. A fix that makes the port "idle" must not break the link engine's role negotiation
@@ -35,6 +40,4 @@ Both ride on this same port. A fix that makes the port "idle" must not break the
 Test the plain VS menu and a Link Versus start together once 0.5 exists.
 
 ## Open
-- PP's title VS decision (which routine, which status bits and pad bits it reads): find the twin of MoA `0x800AB500`.
-- The exact status value the old build used.
 - Whether PP shows the same menu text ("VERSUS (LINK)") from this same check.
