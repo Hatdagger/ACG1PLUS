@@ -45,10 +45,9 @@ Test the plain VS menu and a Link Versus start together once 0.5 exists.
 ## How each versus mode gets started (for the launcher's VERSUS menu)
 | Mode | Engine | How we start it |
 |---|---|---|
-| Split-screen VS, one screen (stock) | FDAT 204 VS, mode 2 | Title VS with status bit 0x80 set (the 0.2.5.2 fix) |
 | Local Link Versus, two windows (0.5) | FDAT 203 link, mode 1 | Direct start into the link engine on both sessions, roles set opposite (round 3 topic 1); not through the title check |
 | LAN / online versus (0.6) | FDAT 203 link, mode 1 | Same link engine with the serial traffic carried over the network (old build: `netplay-notes.md`) |
-| **Idea, not planned yet:** widescreen single-screen VS | FDAT 204 VS | Owner 2026-11-30: on a 16:9 monitor, give each player a larger view with a centre split (side by side) instead of the stock top/bottom split. Look into it when VS work comes up; needs the VS viewport / camera setup mapped |
+| **Single-screen VS = widescreen side by side** (owner decision 2026-11-30) | FDAT 204 VS, mode 2 | Reached through title VS (status bit 0x80, the 0.2.5.2 fix), then the two views laid out side by side with a centre split on a 16:9 screen, each player's view larger. **The stock top/bottom split is not a target** (not kept as an option). Not on the ladder yet; needs the VS viewport / camera setup mapped |
 
 So the 0x85 status only decides what the title menu offers. Link and network modes will be started directly by the
 launcher, so the fix doesn't stand in their way.
