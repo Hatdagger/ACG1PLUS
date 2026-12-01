@@ -18,12 +18,14 @@
   {
    "type": 1,
    "kind": "big-mt",
+   "rules": "enemy-units.md §8c",
    "role": "target",
    "note": "placement 6 (AP 18,000, flag 0x40): rises from the sea"
   },
   {
    "type": 2,
    "kind": "mt-7000",
+   "rules": "enemy-units.md §8c",
    "role": "enemy",
    "note": "placements 7-11"
   },

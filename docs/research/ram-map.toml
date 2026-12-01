@@ -6129,3 +6129,55 @@ disc = "MoA-US"
 what = "[missions, module 19 only] Final opponent's brain record. Its handler 0x800A5CDC rewrites the movement words +0x16 … +0x20 (0x800AC5FE … 0x800AC608) to 80 / 10240 / 2048 / 57344 / 1536 / 32768 when 0x8003EACB != 0 (all 19 other missions complete)"
 status = "code"
 src = "missions/moa/enemy-ac.md §9"
+
+# ───────────── MoA-US mission enemies, chat 2b (2026-11-30, missions/moa/enemy-units.md §8–§9) ─────────────
+
+[[var]]
+addr = 0x800986BC
+size = 40
+type = "struct[]"
+name = "mission_missile_types"
+disc = "MoA-US"
+what = "[missions] Seeking-missile types, 40-byte rows; row = +0xA of a unit's shot record (sub-kind 8, spawner 0x8008C478, step 0x8008A484): +0 steps it seeks, +0xE top speed (gains 8 a step), +0x10 turn a step. Rows 4 / 9 / 11 are the launcher's, the flyers' and the big MT's (size = one row)"
+status = "code"
+src = "missions/moa/enemy-units.md §9"
+
+[[var]]
+addr = 0x800A0DC2
+size = 2
+type = "u16"
+name = "mission_state_w12"
+disc = "MoA-US"
+what = "[missions] Mission state +0x12: while it is 0xFFFF the mission 3 / 13 flyers skip their think (who sets it: not traced)"
+status = "guess"
+src = "missions/moa/enemy-units.md §8d"
+
+[[var]]
+addr = 0x801DFAC0
+size = 4
+type = "ptr"
+name = "mission_current_section_ptr"
+disc = "MoA-US"
+what = "[missions] Pointer the mission 1 cannon compares with map sections 59 and 60 (0x801CFAB0 + 64 × n) to count line of sight as clear; taken as the player's / camera's current section"
+status = "guess"
+src = "missions/moa/enemy-units.md §8a"
+
+[[var]]
+addr = 0x800A2DC0
+size = 4
+type = "code"
+name = "m01_target_pick"
+disc = "MoA-US"
+what = "[missions, module 1 only] Mission 1's own target picker (second copy 0x800A34FC): the engine's 0x8007931C, but the player scores as four times closer, and is never picked while its map section (object +0x30) is 59 or 60"
+status = "code"
+src = "missions/moa/enemy-units.md §8a"
+
+[[var]]
+addr = 0x800A2920
+size = 4
+type = "code"
+name = "m03_flyer_move"
+disc = "MoA-US"
+what = "[missions, module 3 only] Flying unit's movement routine (type 3): speed +0xD4 / +0xD8 (cap 7,680), vertical speed +0xD6, height band 1,000–12,000, commands 2–9 = eight directions, 0x81 = knocked (+0xDA steps). Think 0x800A34EC, per step 0x800A30BC, hit 0x800A3784, stepper 0x800A235C. Twins: mission 13 type 1 (same code), 4:1 0x800A1B8C, 1:1 0x800A1DAC, 9:2 0x800A2A40"
+status = "code"
+src = "missions/moa/enemy-units.md §8d"

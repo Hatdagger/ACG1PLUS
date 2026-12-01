@@ -40,7 +40,9 @@
   },
   {
    "type": 2,
-   "kind": "other",
+   "kind": "emitter-3",
+   "was": "other",
+   "rules": "enemy-units.md §8a",
    "role": "enemy",
    "note": "placements 9, 10 (line of sight, no shot found)"
   },

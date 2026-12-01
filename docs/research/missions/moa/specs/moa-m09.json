@@ -32,7 +32,9 @@
   },
   {
    "type": 2,
-   "kind": "walker-10000",
+   "kind": "flyer-indoor",
+   "was": "walker-10000",
+   "rules": "enemy-units.md §8d",
    "role": "enemy",
    "note": "placements of type 2 (AP 2,000)"
   }

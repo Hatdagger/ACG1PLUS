@@ -1,10 +1,10 @@
 # Mission enemies on Master of Arena: tick rate, kinds by model, every type, pilot missions in full
 
-MoA missions chat 2, 2026-11-30. Static read of **MoA-US** disc 1 (SLUS-01030): missions engine FDAT 207
+MoA missions chats 2 and 2b, 2026-11-30. Static read of **MoA-US** disc 1 (SLUS-01030): missions engine FDAT 207
 (`0x80050DD8`), mission modules FDAT 5n (`0x800A0DD0`), maps FDAT 5n + 4. Nothing was run. Companion to
 `../../mapping/stage-enemies.md` (Phantasma base, families A–J), `enemy-ac.md` (enemy ACs) and the kind catalogue
 in `mission-spec.md` §4, whose kind names are used below. Tags: `code`, `data`, `guess`. Live tests 82–90 in
-`../../mapping/ROUND1.md`. For Armored-CoreR (ACR). Mapping docs named here are in `docs/research/mapping/`.
+`../../mapping/ROUND1.md` (chat 2b: 91–100). For Armored-CoreR (ACR). Mapping docs named here are in `docs/research/mapping/`.
 
 ## 0. Plain summary
 
@@ -17,10 +17,9 @@ in `mission-spec.md` §4, whose kind names are used below. Tags: `code`, `data`,
   in four). `data`; what each number looks like still has to be seen in a model viewer.
 - **Phantasma's families F–I are Phantasma's.** MoA shares only two families with it: the light MT (A, `mt-7000`,
   with MoA's taller aim box) and the turret (B, `turret-b`). MoA has about 20 other enemy code sets of its own.
-  This chat re-read **the two pilot missions** as a second opinion on chat 1 (they agree except for distances, see
-  the next point) and tabulated the numbers and model of every type; **the unread kinds of the catalogue
-  (`walker-2gun`, `turret-10000`, `gun-fixed`, `walker-10000`, `big-mt`, m1 type 3, m7 type 2) are still unread**
-  (§6): the enemy-AC brain took the whole chat. `code` / `data`
+  Chat 2 re-read **the two pilot missions** (§4) and tabulated every type (§5); **chat 2b read the other unit kinds
+  in full (§8)**: the four "walker" types are **flying machines**, `gun-fixed` is a missile drone, mission 7's
+  type 2 fires on a clock without aiming, and the fixed guns each have their own rhythm. `code` / `data`
 - **Distances around the target picker are doubled.** The engine routine every enemy uses to find its target
   takes a limit that is twice the real distance and returns twice the real distance. So chat 1's "steps toward the
   player when farther than 4,000" is 2,000, the giant tank's guns wake at 7,500 / 10,000 (not 15,000 / 20,000) and
@@ -73,11 +72,11 @@ model's number in a shared list `guess` (which list: not traced; the loader copi
 | 182 | allied MT (same code as 181, team 4) / a prop in 10:3 | 12:2, 10:3 |
 | 173 | **turret** (family B) | 8:2, 10:2 |
 | 162 | **small flying drone** (§4a) | 0:2, 9:1 |
-| 163 / 176 | drone variants (other think tables) | 2:1 / 5:3 |
-| 164 | walker with three shot sites | 3:3, 13:1 |
-| 161 / 167 / 7 | walkers with two shot sites | 4:1 / 9:2, 10:1 / 1:1 |
-| 177 | big MT (two sights; `stage-enemies.md` §7) | 6:1 |
-| 171, 172 / 152, 153 / 169 | fixed guns | 5:1, 5:2 / 1:2, 1:3 / 7:2 |
+| 163 / 176 | drone variants: `mt-short-b` (long bursts) / `drone-missile` (§8b) | 2:1 / 5:3 |
+| 164 | **flyer** with gun and missiles (§8d; not a walker) | 3:3, 13:1 |
+| 161 / 167 / 7 | **hover craft / indoor flyer / helicopter-like flyer** (§8d; none walks) | 4:1 / 9:2, 10:1 / 1:1 |
+| 177 | big MT: gun, spread gun and missiles (§8c) | 6:1 |
+| 171, 172 / 152, 153 / 169 | fixed guns: burst turret, single-shot turret / cannon, missile launcher / clock-fired emitter (§8a) | 5:1, 5:2 / 1:2, 1:3 / 7:2 |
 | 186, 188, 189 | **the giant tank's three guns** (§4b) | 15:1, 15:2, 15:3 |
 | 174 | armoured car (route follower in 7; the 1-AP "fugitive" in 0) | 7:3, 0:1 |
 | 175 | truck (route follower) | 13:2 |
@@ -214,10 +213,7 @@ Same code in several missions (routine fingerprints): 6:2 = 12:1 = 13:3 = 16:2 (
 | F, G, H, I | Phantasma-only groupings; not re-read. Their open questions stay in `stage-enemies.md` §9 |
 | J enemy AC | yes, 19 types: `enemy-ac.md` |
 
-**Still to read on MoA** (behaviour; the numbers are in §5): drones 2:1 and 5:3; walkers 3:3 / 13:1, 4:1, 9:2 /
-10:1, 1:1; big MT 6:1; fixed guns 1:2, 1:3, 5:1, 5:2, 7:2; route vehicles 7:3 / 13:2 (routes are in `missions.md`);
-scripted objects 3:1, 3:2, 5:4, 13:4; targets 0:1, 1:4, 1:5, 7:1; the light MT's and turret's MoA copies line by
-line. About 14 code sets, 60–240 instructions per routine.
+**Read since** (chat 2b): every armed kind, §8. What is left: §10.
 
 ## 7. Corrections to earlier notes
 
@@ -231,6 +227,16 @@ To chat 1 (`mission-spec.md` §4, fixed there in this branch):
   records; mission 8 type 1 and 16 type 1 = units with model 166; mission 17 type 1 = the gate attackers (model 178).
 - Agreed on a second read: `mt-short` fire rule, `cannon-20000` and `launcher` timing (4 shots 8 steps apart).
 
+To chats 1 and 2 (chat 2b, fixed in `mission-spec.md` §4 and the specs):
+- `walker-2gun` and `walker-10000` do not walk: four flying machines (§8d), now `flyer-gun-missile`,
+  `hover-gun-shell`, `heli-gun-bomb`, `flyer-indoor`.
+- `gun-fixed` (5:3) moves: it is the drone frame with seeking missiles, now `drone-missile`. 2:1 is not the same
+  as mission 0's MT: 10-shot bursts, now `mt-short-b`.
+- `turret-10000` was two different guns: 5:1 fires 5-shot bursts with no line-of-sight test (`turret-burst`), 5:2
+  one shot every 60 steps with one (`turret-single`). Both wake at 5,000, not 10,000.
+- `other` 1:3 is a missile launcher (6 per volley); `other` 7:2 fires on a clock and never aims (`emitter-3`).
+- `turret-b`: the range is not fixed, it is per placement (object +0x104).
+
 To `stage-enemies.md`:
 - §6: the enemy-AC "bytecode, 9999 ends a block" is wrong; see `enemy-ac.md` §0.
 - §3 / §0: enemy ACs "add a random spread" → only missiles get a random start direction; bullets go along the
@@ -239,6 +245,170 @@ To `stage-enemies.md`:
 - §3: the sight test's distance output is the 3D distance; only the range test is flat.
 - §4 "Movement … a decision on events 0 / 3 / 4": event 0 is the think, once every 16 steps per object.
 - §9 "kinds by model would need the type table's model data": the type block carries a model number (§3).
+
+## 8. The other unit kinds, read in full (chat 2b)
+
+MoA missions chat 2b, 2026-11-30. Same disc, same method, nothing run. Every number below is `code` unless tagged;
+names of machines are a `guess` from behaviour. Steps are game steps (22 a second at most); "think" = once every 16
+steps (§1). Ranges that go through the target picker are already halved to real distances. Kind names are the ones
+now used in the specs (`mission-spec.md` §4); the old name is given where it changed.
+
+**The big correction: none of the four "walker" types walks.** Missions 1, 3, 4, 9, 10 and 13 use four flying /
+hovering machines built on one shared frame (§8d). And `gun-fixed` (5:3) is a moving drone that fires seeking
+missiles.
+
+Shared by every kind here: alive byte +0x49 = 255; when it is not, the per-step routine plays the explosion and
+removes the unit. Shots take attack and impact from the placement (+0x1C / +0x20); a "second weapon" takes them
+from the placement's second pair (+0x1E / +0x21). Hit flags 0x17 = solid shot, 0x27 = energy shot `guess` on the
+meaning of the 0x10 / 0x20 bit. Muzzle flash is set on the step of a shot.
+
+### 8a. Fixed guns
+
+| Kind (old name) | Type | Wakes when a target is within | Sight: range; pitch; yaw | Turns | Fire rule |
+|---|---|---|---|---|---|
+| `turret-burst` (`turret-10000`) | 5:1 (model 171) | 5,000 (picker limit 10,000; checked at the think) | 10,000; −768…+256; ±2,047 | 16 a step; **the whole unit turns** (yaw is the object's own yaw) | on aim: **5 shots, one every 2 steps, then 2 steps' pause; the cycle is 12 steps** (counter 10 → 0, a shot on even counts). No line-of-sight test. First shot 1 step after it first aims. Handler `0x800A19D4`, per step `0x800A17D0` |
+| `turret-single` (`turret-10000`) | 5:2 (model 172) | 5,000 | 10,000; −512…+256; ±2,047 | 16; whole unit turns | needs line of sight (re-tested every 10 steps); on aim **1 shot, then 60 steps** (the wait runs every step, aimed or not). `0x800A1E18`, `0x800A1C18` |
+| `cannon-20000` | 1:2 (model 152) | 10,000, through **mission 1's own picker** (below) | 20,000; −512…+256; ±2,047 | 16; whole unit turns | same rule as `turret-single`: line of sight every 10 steps, **1 shot, then 60 steps**. Line of sight counts as clear while the map section the engine keeps at `0x801DFAC0` is section 59 or 60 `guess`: the player is on the submarine. When destroyed it spawns placement number (object +0x106) on its own spot, same position and angles (a wreck) unless +0x106 is 255. `0x800A3480`, `0x800A3198` |
+| `launcher` | 1:3 (model 153) | 12,500 (mission 1's picker, limit 25,000) | none | none | first volley 200 steps after it appears; then, once the think has found a target: **6 seeking missiles, one every 8 steps**, from muzzle pairs 0…5, then 200 steps. Missile type 4 (§9). Spawns a wreck like 1:2. Mission 15's launcher (§4b) is the same code with 4 missiles. `0x800A3988`, `0x800A3710` |
+| `emitter-3` (`other`) | 7:2 (model 169) | never asleep | none | none | **does not aim and needs no target.** A 176-step cycle: a shot at step 0, 50 and 100 from muzzle pairs (0,1), (2,3), (4,5) in turn, straight along the muzzle (level), then a 76-step pause. First cycle starts 25 steps after it appears. The shot is a MoA-only kind (engine `0x8008E794`, not decoded: a beam or flame `guess`), attack 1,000, impact 4, sound 191. It computes line of sight every 10 steps and never uses it. `0x800A22C4`, `0x800A1F80` |
+| `turret-b` | 8:2, 10:2 (model 173), **checked line by line** | (object +0x104) ÷ 2 | **range = object +0x104**, a per-placement value the engine fills in at spawn (which placement field: not traced, live test 97); −708…+1,024; ±2,048 | 32 to aim, 16 back | line of sight every 10 steps; on aim **1 shot, then 30 steps** (wait runs every step); first shot no sooner than 20 steps after it appears; the shot's range is set to +0x104 too. Command 1 (opened) is set while it has a target in the box. PP's family B has no line-of-sight call. `0x800A19F0`, `0x800A17FC` |
+
+"On aim" for the fixed guns = this step's turn was smaller than a full turn step on both axes. With no target in
+the box the gun goes back to centre at the same rate.
+
+**Mission 1's own target picker** (`0x800A2DC0`, also at `0x800A34FC`; used by 1:1, 1:2 and 1:3): the engine's
+picker with one change. The **player counts four times closer** than it is, so these units prefer the player over
+the submarine, **unless the player stands in map section 59 or 60** (player object +0x30): then the player is never
+picked.
+
+### 8b. Small drones (the `mt-short` family, model 162 / 163 / 176)
+
+All three glide at one speed with no step animation and use the same think shape as §4a.
+
+| | `mt-short` 0:2, 9:1 (§4a) | `mt-short-b` 2:1 (model 163; was `mt-short`) | `drone-missile` 5:3 (model 176; was `gun-fixed`) |
+|---|---|---|---|
+| Speed (64ths a step) / brake | 2,000 / 1,000 | 2,000 / 1,000 | **1,900 / 950** (30 units a step) |
+| Closes in (command 1) when farther than | 2,000 | **2,500** | **2,500** |
+| Goal point | target ± 2,000 | target ± **4,000** | target ± **4,000** |
+| Bumped a wall (message 5) | — | half the time: command 1 to a new point | same |
+| Sight | 4,000; −512…+128; ±2,047 | 4,000; −512…+128; **±1,024** | **10,000**; −512…+128; **±512, against the body (no gun turning)** |
+| Fire rule | 5 shots, one every 2 steps, then 11–18 steps | **10 shots, one every 3 steps** (counter 30 → 0, a shot when it divides by 3), **then 0–7 steps** (rand & 7); the wait only runs while on aim; first burst after 10 aimed steps | after **20 steps with the target in the box** it snaps its body to face the target for **10 steps**, then fires **2 seeking missiles at once** (muzzle pairs (0,1) and (2,3), missile type 9, §9) and starts over: one pair about every 32 steps in sight |
+| Other | | removed at once (no explosion) if it has no floor under it (object +0x2C above 32,000) `guess` on the meaning | body pitch is levelled while not attacking |
+| Handler, per step | `0x800A1EA8`, `0x800A1A94` | `0x800A1DDC`, `0x800A19B8` | `0x800A288C`, `0x800A23F0` |
+
+Think of 2:1 and 5:3 (`0x800A1B7C` / `0x800A262C`, same code): inside 2,500 a weighted pick by the current
+command. From standing: command 1 ×15, 2, 3, 4, 5 ×10 each. From 1: 1 ×20, 2 ×5, 3 ×5. From 2: 1 ×15, 2 ×10, 4 ×5.
+From 3: 1 ×15, 3 ×10, 5 ×5. From 4: 2 ×10, 4 ×5. From 5: 3 ×10, 5 ×5. From 6: 7 ×10, 8 ×10, 6 ×5. From 7: 4 ×10,
+6 ×5, 7 ×5. From 8: 5 ×10, 6 ×5, 8 ×5. From 11: 14 or 15 (turn on the spot), a coin flip. From 14 / 15: 1.
+
+### 8c. Light MT and big MT (model 181 / 182 and 177)
+
+- **`mt-7000`** (6:2, 12:1, 13:3, 16:2), **checked line by line** against `stage-enemies.md` family A: the fire
+  rule is the same. Each step while the wait is 0 and the gun is on aim (sight 7,000; ±256; ±1,024; gun turns 16):
+  with no burst running, 2,622 in 32,768 (8%) to start one, and it then needs line of sight except 328 in 32,768
+  of the time; burst counter 6, a shot on 5, 3 and 1 = **3 shots, 2 steps apart**, muzzle pairs alternate. The
+  "wait 10" after a burst is never reached on MoA either. **Solid shot when object byte +0x104 is 2, energy shot
+  otherwise** (new). Shot speed value 700, range 7,000.
+- Its think (`0x800A3A9C`; only while object +0x4B = 1): target farther than **1,250** → command 1 (walk in);
+  nearer than **500** → command 6; between: 52 in 80 nothing, else command 1 (6 in 80), 2…8 (2 in 80 each), 9 and
+  10 (4 in 80 each). Goal = target ± 50. Messages 1 and 2: one time in three, command 1 or 6 (coin flip). When a
+  step ends (message 5) the command is swapped for its opposite: 1↔6, 2↔8, 3↔7, 4↔5.
+- It walks by step animations (the state routine `0x800A3430` picks animations 1–5 and 12–16 by command; 9 and 10
+  play animation 19): the distance covered comes from the animation, as on Phantasma. Not re-measured here.
+- **`big-mt`** (6:1; state, think and hit routines are the light MT's; per step `0x800A2784`). Three weapons:
+  - **Gun and spread gun, one at a time.** A timer (60 steps at first, then a random 128–255) swaps between them.
+    Both aim with one all-round sight: 7,000; ±2,047; ±2,047; gun turns 16; same 8% / line-of-sight dice as the
+    light MT. Gun: burst of **3 shots** (counter 6), speed value 700, range 7,000. Spread gun: **one trigger = 3
+    shots at once** from one muzzle (a spread `guess`), fixed attack **1,000**, impact 0 (not the placement's), speed value 1,000, range 7,000.
+  - **Missiles**, independent of the gun: while the target is in a body-relative box (10,000; ±512; ±512), a
+    reload of **120 steps** counts down (only while the target is in the box); then **4 seeking missiles, 5 steps
+    apart**, from muzzle pairs 3, 2, 1, 0, with the placement's second attack / impact; missile type 11 (§9, slow
+    and long-lived).
+
+### 8d. The flying units (the old "walkers")
+
+One frame, four machines. **Movement** (state routine + a movement routine, per step):
+- Commands: 1 = hold (brake), 2 = forward, 3 = back, 4 / 5 = forward ± 512, 6 / 7 = sideways ± 1,024, 8 / 9 = back
+  ± 1,536 (angles off its own heading; which sign is left: live test 99). The unit keeps turning toward its goal
+  point (engine `0x8007BBAC`).
+- Each step it adds 2,048 to its speed in the commanded direction and caps the flat speed; with no direction
+  command it brakes by 128 a step.
+- Goal point = the target plus a random offset (three pick routines: ±4,000 flat and up to 2,000 above the target;
+  or ±8,000 flat and up to 2,000 above, taken relative to the target's facing).
+- **Heavy hit** (object hit byte +0x46 = 0xC0): the unit is knocked back (engine `0x8007B38C`), goes to command
+  0x81 and sinks for as many steps as its damage level (0–5, engine `0x8007B354`), then recovers. If that hit
+  took its last AP it keeps falling and blows up when it lands (message 4). An ordinary last hit starts the normal
+  dying sequence in the air.
+
+| | `flyer-gun-missile` 3:3, 13:1 (model 164; was `walker-2gun`) | `hover-gun-shell` 4:1 (model 161; was `walker-2gun`) | `heli-gun-bomb` 1:1 (model 7; was `walker-2gun`) | `flyer-indoor` 9:2, 10:1 (model 167; was `walker-10000`) |
+|---|---|---|---|---|
+| Top flat speed (64ths) | 7,680 (120 a step) | 7,680 (120 a step) | **3,840 (60 a step)** | **3,840 (60 a step)** |
+| Height rule | free flight: climbs when its goal is level or above (20 a step²), sinks when it is below (4 a step²); **kept between 1,000 and 12,000 world height**; climb at most 40, sink at most 150 a step | **locked 200 above the floor** under it (eases there) | **between 1,500 and 2,500 above the floor / sea**; sinks toward a lower goal, sink speed held near 19 a step | **between 128 and 384 above the floor** (the player's height when there is no floor under it); climb at most 20 a step |
+| Think: far → command 2 | 10,000 | 5,000 | 10,000 (mission 1's picker) | 10,000 |
+| Think: half the time keep going; else by distance | > 5,000 → 2; < 2,500 → 5; between → weighted pick | > 2,500 → 2; < 500 → 3; between → pick | > 2,000 → 2; < 500 → 3; between → pick | > 4,000 → 2; < 1,000 → 3; between → pick |
+| Gun sight (turret, turns 32) | 10,000; 0…+320; ±512 | 4,000; 0…+512; ±1,024 | 10,000; 0…+320; ±512 | 10,000; ±512; ±512 |
+| Gun rule | **a shot every step**, 20-shot burst, then 2 aimed steps | same | same | **5 shots, one every 2 steps**, then about 5 aimed steps (10 unaimed) |
+| Second weapon: trigger box (against the body) | 10,000; −128…+512; ±512 | 10,000; 0…+512; ±256 | **4,000; +128…+1,024; ±768** (target well below) | — (mode swap, below) |
+| Second weapon | faces the target for 10 steps, then **2 seeking missiles** (type 9) | 2 steps later **one heavy shell** (speed value 900, range 4,000) | faces the target for **50 steps**, then **one drop** (shot sub-kind 9, engine `0x8008DFD4`, not decoded: a bomb or torpedo `guess`) | faces **the player** and fires an **energy weapon: 3 shots, one every 2 steps, then 30 steps** (class-2 shot, range 10,000) |
+| Attack run (while the second weapon is armed) | command by distance: < 3,000 → 5; < 5,000 → 4; else 2 | none | > 5,000 → 2; < 250 → 3; else hold | same as 1:1 |
+| Handler, per step | `0x800A38BC`, `0x800A30BC` | `0x800A294C`, `0x800A2228` | `0x800A2D20`, `0x800A256C` | `0x800A3BB8`, `0x800A3324` |
+
+- **One counter serves the gun and the second weapon** (3:3, 4:1, 1:1; object +0x47, 20 at start): every gun shot
+  takes 1 off it, and every step the target is inside the second weapon's box takes 1 more. When the box finds it
+  at 0 the second weapon is armed and the counter is set back to 20. So with the target in both boxes the unit
+  fires about 10 gun shots, then its second weapon, and repeats; with the target only in the second box, the
+  second weapon comes every 21 steps plus its delay.
+- `flyer-indoor` has no trigger box. Every **100 steps** it flips a coin; on heads it changes between gun mode and
+  energy mode (and clears its burst and wait). Its running lights blink every step.
+- Mission 3 / 13 flyers do not think while the mission word `0x800A0DC2` is 0xFFFF `guess` on what sets it.
+- Weighted picks (between the two distances; by current command; hold = 1): from hold: 2 ×15, 4, 5, 6, 7 ×10 each.
+  From 2: 2 ×20, 4 ×5, 5 ×5 (9:2: 2 ×10; 3:3: 24 / 3 / 3). From 3: 3 ×5, 8 ×10, 9 ×10 (3:3: always hold). From 4:
+  2 ×15, 4 ×10, 6 ×5 (3:3: 21 / 6 / 3). From 5: 2 ×15, 5 ×10, 7 ×5 (3:3: 21 / 6 / 3). From 6: 4 ×10, 6 ×5. From 7:
+  5 ×10, 7 ×5. From 8: 6 ×10, 3 ×5, 8 ×5 (3:3: always 6). From 9: 7 ×10, 3 ×5, 9 ×5 (3:3: always 7).
+- Sounds: 129 (3:3), 188 (4:1), 131 (1:1), 190 (9:2) loop while flying. 1:1 spins a model part every step (a
+  rotor `guess`).
+
+## 9. Shot records and seeking missiles (code)
+
+Every unit passes the shot spawner `0x8007D774` a small record that sits in its module:
+
+| Offset | What |
+|---|---|
+| +0 u16 | bits 0–7 muzzle joint; bits 8–11 sub-kind; bits 12–14 class; bit 15 = fire along the gun's angles, not the joint's |
+| +2 | second joint number |
+| +4 | speed value (plain shots; the unit is not settled, live test 100) |
+| +6 | range (the fixed guns overwrite it with their own range before each shot) |
+| +0xA | seeking missiles: **missile type** |
+
+| Class, sub-kind | Engine spawner | Used by |
+|---|---|---|
+| 0, 0 | `0x8008C038` plain shot | every gun here: speed value 900 (light MT and big MT gun: 700), range = the unit's sight range |
+| 0, 8 | `0x8008C478` **seeking missile**, given the target | 1:3, 3:3 / 13:1, 5:3, 6:1 (and 15:2) |
+| 0, 9 | `0x8008DFD4` | 1:1's drop (not decoded) |
+| 0, 0xC | plain-shot path with a spread value | big MT's spread gun |
+| 2 | `0x8008F2C8` | 9:2 / 10:1 energy weapon (not decoded) |
+| 7 | `0x8008C5C8` | 5:2 and 1:2 cannon shots (not decoded) |
+| 0 sub 1 and 0xA, 4, 5, 6 | `0x8008C28C`, `0x8008C5C8`, `0x8008FA6C`, `0x8008FFB4`, `0x8008ECD4` | not used by the kinds read so far |
+
+**Missile types**: engine table `0x800986BC`, 40-byte rows (stepped by `0x8008A484`).
+
+| Type | Used by | Seeks for (steps, +0) | +2 (life `guess`) | Top speed (+0xE; gains 8 a step) | Turn a step (+0x10) | Start speed `guess` (+0xC) |
+|---|---|---|---|---|---|---|
+| 4 | launcher 1:3 | 120 | 160 | 300 | 90 | 60 |
+| 9 | flyers 3:3 / 13:1, drone 5:3 | 50 | 60 | 350 | 110 | 80 |
+| 11 | big MT 6:1 | 250 | 300 | 100 | 60 | 30 |
+
+## 10. Still open after chat 2b
+
+- The final boss's own three routines (mission 19), the lead formula `0x800155DC`, the enemy-AC shot tables
+  (`enemy-ac.md` §11): not started.
+- Shot kinds not decoded: `0x8008E794` (7:2), `0x8008DFD4` (1:1), `0x8008F2C8` (9:2 / 10:1), `0x8008C5C8` (5:2,
+  1:2); the unit of the plain-shot speed value; missile row fields past +0x12.
+- Which placement field becomes object +0x104 (turret range; light MT solid / energy switch).
+- The flying stepper's collision details (`0x800A235C` in mission 3: floor, wall, landing message 4).
+- Left / right sign of the direction commands (tests 85 and 99).
+- Not in this chat's list and still unread: allied MT 12:2 (only its think differs from the light MT), route
+  vehicles 7:3 / 13:2, scripted objects 3:1, 3:2, 5:4, 13:4, targets 0:1, 1:4, 1:5, 7:1.
 
 ## How we know
 

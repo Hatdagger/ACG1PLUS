@@ -17,19 +17,25 @@
  "units": [
   {
    "type": 1,
-   "kind": "turret-10000",
+   "kind": "turret-burst",
+   "was": "turret-10000",
+   "rules": "enemy-units.md §8a",
    "role": "enemy",
    "note": "placements 10-14"
   },
   {
    "type": 2,
-   "kind": "turret-10000",
+   "kind": "turret-single",
+   "was": "turret-10000",
+   "rules": "enemy-units.md §8a",
    "role": "enemy",
    "note": "placements 6-9 (line of sight)"
   },
   {
    "type": 3,
-   "kind": "gun-fixed",
+   "kind": "drone-missile",
+   "was": "gun-fixed",
+   "rules": "enemy-units.md §8b",
    "role": "enemy",
    "note": "placements 15-22, reinforcements (flag 0x40)"
   },

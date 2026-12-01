@@ -35,6 +35,7 @@
   {
    "type": 2,
    "kind": "mt-7000",
+   "rules": "enemy-units.md §8c",
    "role": "enemy",
    "note": "type 2 placements"
   },

@@ -35,6 +35,7 @@
   {
    "type": 2,
    "kind": "turret-b",
+   "rules": "enemy-units.md §8a",
    "role": "enemy",
    "note": "placements 5-10"
   },

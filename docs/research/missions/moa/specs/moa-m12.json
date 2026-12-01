@@ -18,6 +18,7 @@
   {
    "type": 1,
    "kind": "mt-7000",
+   "rules": "enemy-units.md §8c",
    "role": "enemy",
    "note": "placements 4-9 (list 0x800AA0D8)"
   },
