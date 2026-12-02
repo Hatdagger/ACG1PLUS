@@ -56,7 +56,15 @@ energy class.
   **3D** distance and the "inside the angle box" bit. Stealth mask 0 at every call read.
 - **Target picker `0x8007931C(object, limit)`**: nearest other-team object with flat distance < limit ÷ 2, shared
   out between team-mates; returns **2 × flat distance** (−1 = none). The limits and compares in type code are in
-  those doubled units: "under 4,001" means within 2,000 world units.
+  those doubled units: "under 4,001" means within 2,000 world units. **Sharing** (read in full, chat 4c): n = live
+  objects of the caller's team (the caller included); when n ≥ 2 a candidate's distance is scaled by
+  (1 + team-mates whose target +0x50 is already that candidate) ÷ n before the nearest is chosen
+  (`0x80079424` … `0x80079498`). So six enemy MTs spread over the player and the allies: a machine already picked
+  by k others counts (1 + k) ÷ 6 as near.
+- **Shots have no sides** (chat 4c): every shot's step calls the sweep `0x800730A4` → `0x8007A310`, which tests all
+  16 objects and skips only the shooter (shot +0x8) and objects with bit 4 of +0x32; the hit dispatcher
+  `0x80089654` and the damage routine `0x8007AF00` test no team either. So a stray shot hurts anyone it touches,
+  enemy MTs included. (ACR keeps sides for shots: owner decision 2026-12-01.)
 - **Damage to enemies** `0x8007AF00`: plain attack, or attack × (8 − energy class) ÷ 8 + 1 for energy hits. Hit
   flag 0x40 starts smoke, 0x80 a burn (damage ÷ 16 a step for 100 steps).
 
@@ -338,6 +346,35 @@ From 3: 1 ×15, 3 ×10, 5 ×5. From 4: 2 ×10, 4 ×5. From 5: 3 ×10, 5 ×5. Fro
     reload of **120 steps** counts down (only while the target is in the box); then **4 seeking missiles, 5 steps
     apart**, from muzzle pairs 3, 2, 1, 0, with the placement's second attack / impact; missile type 11 (§9, slow
     and long-lived).
+
+### 8c-ally. The allied MT of mission 12 (type 12:2, model 182; read in full, chat 4c)
+
+Routine by routine against the enemy light MT next to it in module 12 (type 1): handler `0x800A3724` vs
+`0x800A263C`, state `0x800A2D0C` vs `0x800A1C24`, think `0x800A3378` vs `0x800A2290`, per step `0x800A3190` vs
+`0x800A20A8`, gun aim `0x800A2FF0` vs `0x800A1F08`, hit `0x800A359C` vs `0x800A24B4`. Instruction for
+instruction the same code (its own copies of the tables: animation, aim and explosion records are byte-identical
+where compared), with **three differences**, all `code`:
+
+| | Enemy light MT (12:1) | Allied MT (12:2) |
+|---|---|---|
+| Team word +0x36 | 2 (`0x800A2650`) | **4** (`0x800A3738`) |
+| Target picker | engine `0x8007931C`: nearest object of another team, shared out (§2) | **its own copy `0x800A2718`**: the same code with "my team" replaced by the constant **5**: it skips empty slots, itself, objects of team 5, and object 0 (the player) while M+0x0C has 0x400; sharing counts team-5 objects |
+| Sight test's "not this team" argument | its own team | **5** (`0x800A2FF0`: stack argument 5) |
+
+Everything else is the light MT's (§8c): decide every 16 steps, walk in beyond 1,250, back off within 500, the
+same 80-way command table (`0x800A1130` = `0x800A0FC8` entry for entry), the same blocked-step swaps, the same gun
+(sight 7,000, 8% dice, 3-shot bursts, energy shots since placement byte 0x1E is 0), the same stagger on a hit.
+AP 10,000-15,000 and attack 50 come from the placements. Mission 12's every-step routine `0x800A4640` does
+nothing to the allies except count them (radio 102-104, the fail).
+
+**What that means on the disc.** The player is team 1 (`0x80084D5C`), the enemy MTs 2, the allies 4; no handler,
+module or engine routine found sets team 5 (scan of all 20 modules and the engine, chat 4c). So an ally's picker
+and sight test exclude only the ally itself: **it goes for the nearest object of any side** (enemy MT, another
+ally, or the player) and fires at it. Sharing never applies (it needs two team-5 objects). Read the same way by
+ACR's own notes in 2026-11 (`gen1-stages.md`, map 12). Live test 112.
+
+**Owner decision (2026-12-01): ACR does not copy this.** Its allies target enemies only and shots pass their own
+side. The spec keeps the disc's facts in the unit's note.
 
 ### 8d. The flying units (the old "walkers")
 
