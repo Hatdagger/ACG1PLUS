@@ -62,7 +62,9 @@ energy class.
   (`0x80079424` … `0x80079498`). So six enemy MTs spread over the player and the allies: a machine already picked
   by k others counts (1 + k) ÷ 6 as near.
 - **Shots have no sides** (chat 4c): every shot's step calls the sweep `0x800730A4` → `0x8007A310`, which tests all
-  16 objects and skips only the shooter (shot +0x8) and objects with bit 4 of +0x32; the hit dispatcher
+  16 objects and skips only the shooter (shot +0x8) and objects with bit 4 of +0x32 (the test is `andi 4`,
+  `0x8007A374`: value 4; chat 4e: the spawn `0x8007EBC8` only ever sets value 2 there, and the only code setting 4
+  is mission 3's, `0x800A21B4` / cleared `0x800A21F0`, on an object that rises while it is set, its cannon `guess`); the hit dispatcher
   `0x80089654` and the damage routine `0x8007AF00` test no team either. So a stray shot hurts anyone it touches,
   enemy MTs included. (ACR keeps sides for shots: owner decision 2026-12-01.)
 - **Damage to enemies** `0x8007AF00`: plain attack, or attack × (8 − energy class) ÷ 8 + 1 for energy hits. Hit
