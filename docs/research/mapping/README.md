@@ -62,6 +62,9 @@ AC surface mask: flag-2 surfaces exist only on seven MoA mission maps, so it mat
 Extra topic (owner request 2026-11-30): **radar** — blips and their height colours, range, rotation, missile dots,
 stage boundary lines (area boxes) and the out-of-area link → `radar.md` (+ `tools/mapping/radar/radar_map.py`;
 static; tests R1–R8 in the doc, lunar map in VS).
+Extra topic (owner request 2026-12-01): **manual-aim reticle** — the rockets' aiming guide (sight bit 1), the
+straight-fire rule (bit 2), and every weapon that uses them → `manual-reticle.md` (+ `tools/mapping/sight_flags.py`;
+static; live checks in the doc's §7).
 Extra topic (owner request 2026-11-28, outside the round 3 order): **weapon effects** — 3D-model shots, dispensers,
 mines, timed shells, WG-HG770 split shot, debris chips, hit lighting and hit sounds → `weapon-effects.md` (static;
 tests 62–65 in `ROUND1.md`; tool `tools/mapping/weapon_fx.py`).
