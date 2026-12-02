@@ -64,6 +64,23 @@ How to use (sandbox or player's PC): unpack the MoA work pack, run `ma-disc/tool
 - Not done: the final boss's own routines, the enemy-AC shot tables, four shot kinds (`enemy-units.md` §10).
 - Live tests 95–104 in `../../mapping/ROUND1.md`; 5 RAM rows at the end of `../../ram-map.toml`.
 
+## Chat 4b results (2026-11-30, branch `missions/moa-chat4b`)
+
+Audit of chat 4 against the disc, then pickups, the hook, respawning placements, watcher points, the drones' gaps.
+Armored-CoreR PRs #172–#176 (stacked). **Mission 2 (Destroy Berserk MTs) is `full`**: three full specs now (0, 2, 15).
+
+- `enemy-units.md` corrected in place (search "chat 4b"): message 5 = a blocked move; the drones' think, goal,
+  movement and waits; the tank guns' waits; **light MTs fire energy shots** on every MoA placement;
+  **object +0x104 … +0x10D = disc placement bytes 0x1E … 0x27** (`turret-b` range: 8,000 in m8, 5,000 in m10).
+- `mission-spec.md`: pickups (`points` with role `pickup` + `do`), condition `point_used`, §3.5 respawning
+  placements, §3.7 watcher points, solid props and "Using a point" (the blade button; a found part is added to
+  the inventory at once), §5 what a breakable's stored event really does (kind 1 **unlocks**, kind 9 = the hook).
+- Specs: m2 full; m8, m9, m12 name their pickup's actions. `moa_spec_check.py` checks a pickup against the
+  point's bytes.
+- **Still open for m12:** the allied MT's think (`0x800A3378` in module 12; handler `0x800A3724`, hit routine
+  `0x800A359C`). The research chat for it never ran.
+- Live tests 106–111 in `../../mapping/ROUND1.md`.
+
 ## For chat 3 (ACR mission runner + damage fix + the two pilots)
 
 - Build the runner on `mission-spec.md` §2: load spec + data half, run events each tick (conditions §2.3,

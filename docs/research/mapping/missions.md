@@ -540,9 +540,10 @@ the class (an editor label `?`); each mission's point handler (module +0xA0 + 4 
 behaviour. After loading, `0x80078D70` lists every used point without flag 0x4000 at `0x801E63D8`
 (count u16 `0x801E65D8`); `0x80078FE4` / `0x800791A8` test boxes against that list.
 
-**Touching a point:** the player's "use" action (`0x80090E30`, from `0x800849D0`) first looks for an
-object in front of the AC (message 0x8100), else a listed point within 200 × 575 units in front, and
-calls its controller **+0x04 with message 0** = "used / picked up". Objects moving into a **solid**
+**Touching a point:** the player's "use" action (`0x80090E30`, from `0x800849D0`: a fresh press of
+the blade button, tested before the blade swings; chat 4b, see `../missions/moa/mission-spec.md` §3.7)
+first looks for an object in front of the AC (message 0x8100), else a listed point within 200 × 575
+units of a spot 250 in front, and calls its controller **+0x04 with message 0** = "used / picked up". Objects moving into a **solid**
 point (flag 0x2000, `0x8007A688` and three more callers) call +0x04 with a pointer to hit info
 instead (not 0) = "bumped". Each frame `0x800792B8` runs every point's controller +0x00.
 
@@ -558,7 +559,7 @@ Classes in the 20 MoA maps (handler behaviour read in missions 2, 3, 13):
 | 0xFD, 0xFE | 0xC000 | — | all | **plain markers** (positions for scripts and mission code: spawn points, cutscene targets). No handler |
 | 0x33, 0x35, 0x36, 0x37 | 0 | 20–80 wide | 9, 2, 8, 12 | **pickups**: the container (9) and the three hidden parts (2 HD-HELM, 8 WX-ED2, 12 P/CV). Use → event 1 (and 2), effect, removed. See "Hidden parts" below |
 | 0x2F | 0 | 200 × 300 | 18 (points 2–9) | touchable, fires its events (same pickup code) `?` |
-| 0x2C, 0x2D, 0x2E | **0x2000** (solid) | 70 × 40 / 70 × 50 | 2, 12, 14 | **mines** `?`: solid, can sit still (+0x23 = 1, spins), move toward a linked point (+0x23 = 2, next point +0x28) or wander (3); when bumped they blow up once (effect, made untouchable) |
+| 0x2C, 0x2D, 0x2E | **0x2000** (solid) | 70 × 40 / 70 × 50 | 2, 12, 14 | **solid props** (were "mines `?`"; mission 2's eight have no blast byte, so they only pop: chat 4b): solid, can sit still (+0x23 = 1, spins), move toward a linked point (+0x23 = 2, next point +0x28) or wander (3); when bumped they blow up once (effect, made untouchable) |
 | 0x30, 0x31 | 0 | 200 × 150 | 1 | touchable, mission-1-only handler `?` |
 | 0x3C, 0x3D | 0 | 300 / 500 | 15 | mission-15-only handler `?` |
 | 0x2B, 0x32 | 0x4000 / 0 | 50 × 400 / 50 × 50 | 12 / 13 | no handler; positions `?` |
