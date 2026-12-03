@@ -121,3 +121,30 @@ Armored-CoreR PRs #172–#176 (stacked). **Mission 2 (Destroy Berserk MTs) is `f
 Tests **73–81** in `../../mapping/ROUND1.md` (pilot wins, radio timing, the gate hint, half damage, the tank's
 smoke and missiles, the start sequence, the tick rate, the player drop, block 10). New RAM rows (MoA-US missions
 engine) are at the end of `../../ram-map.toml`.
+
+## Chat 4g (2026-12-02): Defend Submarine (m1) read in full
+
+`specs/moa-m01.json` is now **full**. Every hook of module FDAT 5 was read (only the every-tick hook `0x800A6058`
+does anything; event, results, on-destroy and map set-up are stubs). What changed against the outline:
+
+- **Line 25 is not part of the fall.** It is Lana's warning, 30 ticks after control. Falling into the sea (height
+  above 256) gives COM 158 and failed on the same tick.
+- **Losing the hull** (piece 56): 41 ticks of explosions, then cutscene 1 (300 ticks), which shows COM 158 itself,
+  then failed. Pieces 55 and 54 can break too; they only explode and smoke.
+- **The win:** all three guns down → 100 ticks → line 26 → 560 more → line 27 → radio idle and the player standing
+  on a hull piece (within 10 of the floor height) → COM 153, complete.
+- **Placements 13–15** are the guns' wrecks: each gun makes its wreck when it is destroyed (10 → 14, 11 → 13,
+  12 → 15). The wrecks smoke by their own routine. Smoke points 39–41 (classes 0x30 / 0x31) are the same emitter
+  as mission 15's but nothing moves them into play.
+- **Placements 7–9 (type 6) are aim markers**: no model, the player's team. They are what the enemy fires at when
+  it attacks the submarine (mission 1's picker, checked line by line).
+- **The player starts on the lift inside the hull**; cutscene 0 opens the hatch and raises it, and shows lines
+  22–24.
+- **The hook steers the two ships**: the cruiser comes alongside the submarine and stays there.
+- **The helicopter's drop** is 8 small bombs that fall (engine `0x8008DFD4` / `0x8008DD50` decoded).
+- **Area boxes: ten missions have them (1–8, 13, 15), not three, and their corners are 16-bit sums.** Mission 8
+  *can* end out of area (`mission-spec.md` §3.6).
+
+Not settled (in the spec's `unsure`): that the lift has arrived when the intro ends, what the markers' +0x32 = 1
+does, who sets the 0x100 bit for message 8, the reach of the hull blast.
+

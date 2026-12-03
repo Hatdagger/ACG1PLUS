@@ -192,14 +192,19 @@ they were; where that happens was not read.)
 - Engine endings every mission has: **AC destroyed** (player AP 0: COM 155, code 0x200), **out of area**
   (player outside every area box, player block +0x08 & 7 = 1: COM 157, code 0x101), **quit** from the pause
   dialog (COM 149 yes → 0x100).
-- Area boxes = event points of class 249 (0xF9; points 0–2 where present): each sets its bit in player block
+- Area boxes = event points of class 249 (0xF9; three where present): each sets its bit in player block
   +0x08 while the player is inside. Maps without them can't end "out of area".
   **Read in full (chat 4e):** every engine pass clears bits 0–2 (`0x80052604`) before the point handlers; m2's
   handler `0x800A3408` sets bit (runtime +0x28 = file byte +22, i.e. box byte 6) when the player object
   `0x801E7248` +8/+A/+C is inside pos + signed bytes ×256 (file +16..+21 = x, y, z low, then x, y, z high; ends
   included). The check `0x8005273C` is bits & 7 **== 1**: inside box 0 and outside boxes 1 and 2. Outside box 0
-  is never out of area. Only m2, m8, m15 have area boxes; m8's box 0 has low x above high x (empty), so m8
-  never ends this way. Box 0 inside also sets `0x800A93C8` = 1, and boxes 1 / 2 then copy their limits to player
+  is never out of area. **Corrected in chat 4g:** ten missions have area boxes, not three: **1–8, 13 and 15** (each module has the same
+  0x344-byte routine: m1 `0x800A56E0`, m3 `0x800A3CEC`, m4 `0x800A2E8C`, m5 `0x800A3DD4`, m6 `0x800A528C`, m7
+  `0x800A42EC`, m8 `0x800A1E38`, m13 `0x800A4B88`, m15 `0x800A2644`). And **the box corners are 16-bit sums**
+  (the routine stores them with `sh` and compares them sign-extended, m1 `0x800A570C`…`0x800A5808`): m8's box 0
+  and box 2 and m1's box 0 wrap round, so m8's box 0 is *not* empty and **m8 can end out of area** (the earlier
+  note read the sums without the wrap). The routine's second half (box 1 only) sends message 8 to objects outside
+  the box whose +0x36 has bit 0x100 (`enemy-units.md` §8d). Box 0 inside also sets `0x800A93C8` = 1, and boxes 1 / 2 then copy their limits to player
   block +0x21E / +0x22E (what reads those: not traced).
 - After a successful Enter Factory (18) the engine sets the next mission to 19 and starts the Final Mission.
 
@@ -258,7 +263,10 @@ The extractor lists each cutscene's length, track kinds and the placements it ta
 half; the "takes" list is a plain word scan, so treat it as a hint).
 
 An engine may **skip** cutscenes, but it must still do what they change: objects they take (made / moved),
-sections they command (`1008` / `1009`), radio they show (`1004 n`). The spec lists those per cutscene where read.
+sections they command (`1008` / `1009`), radio they show (`1004 n`). The spec lists those per cutscene where read:
+`"radio": [{"tick": t, "line": n}]` and `"sections": [{"tick": t, "section": s, "cmd": k}]` (chat 4g, m1). A
+player start may name `"rides_lift": s`: the player stands on that lift, which a cutscene raises before the fight.
+A `ship` gimmick may carry `"steer"` (m1: the hook steers the cruiser alongside the submarine).
 
 ### 3.9 Clock `code`
 `0x80090FD8(ticks, code, message)`: counts down one per engine pass while the fight runs and the player is
@@ -276,7 +284,7 @@ names `guess`. Angles in 4,096ths of a turn, ranges in world units. "Read" = the
 | `mt-short-b` | 4,000; −512…+128; ±1,024 | 32 | **read (chat 2b, `enemy-units.md` §8b)**: the `mt-short` frame; on aim 10 shots one every 3 ticks, then 0–7 ticks (the wait only runs on aim); closes in beyond 2,500, goal ±4,000; removed if it has no floor under it | 2:1 |
 | `flyer-gun-missile` (was `walker-2gun`) | gun 10,000; 0…+320; ±512. Missile box 10,000; −128…+512; ±512 | 32 | **read (chat 2b, §8d): it flies** (free flight between 1,000 and 12,000 height, 120 a tick). Gun: a shot every tick, 20-shot burst, 2 ticks' wait. Then faces the target 10 ticks and fires 2 seeking missiles (type 9) | 3:3, 13:1 |
 | `hover-gun-shell` (was `walker-2gun`) | gun 4,000; 0…+512; ±1,024. Shell box 10,000; 0…+512; ±256 | 32 | **read (§8d)**: hovers 200 above the floor, 120 a tick. Same gun rule; second weapon = one heavy shell | 4:1 |
-| `heli-gun-bomb` (was `walker-2gun`) | gun 10,000; 0…+320; ±512. Drop box 4,000; +128…+1,024; ±768 | 32 | **read (§8d)**: flies 1,500–2,500 above the floor / sea, 60 a tick; same gun rule; faces the target 50 ticks, then one drop (shot kind not decoded). Uses mission 1's own target picker (prefers the player) | 1:1 |
+| `heli-gun-bomb` (was `walker-2gun`) | gun 10,000; 0…+320; ±512. Drop box 4,000; +128…+1,024; ±768 | 32 | **read (§8d)**: flies 1,500–2,500 above the floor / sea, 60 a tick; same gun rule; faces the target 50 ticks, then drops **8 small bombs** that fall (decoded in chat 4g). Uses mission 1's own target picker (prefers the player) | 1:1 |
 | `mt-7000` | 7,000; ±256; ±1,024 | 16 | **checked line by line (chat 2b, §8c)**: PP family A's rule (8% a tick to start a 3-shot burst, line of sight except 1% of the time); solid shot when object byte +0x104 = 2, else energy; walks in beyond 1,250, backs off inside 500 | 6:2, 12:1, 12:2, 13:3, 16:2 |
 | `big-mt` | guns 7,000; ±2,047; ±2,047. Missile box 10,000; ±512; ±512 | 16 | **read (§8c)**: light-MT body. Swaps every 128–255 ticks between a gun (3-shot bursts) and a spread gun (3 shots at once, fixed attack 1,000), same 8% dice; plus 4 seeking missiles 5 ticks apart every 120 ticks while the target is in the box (type 11) | 6:1 |
 | `cannon-20000` | 20,000; ±512 (m15:3 −512…+384; m1:2 −512…+256, ±2,047); ±1,024 | 32 / 16 | **read (m15:1)**: LOS re-checked every 10 ticks; on aim 1 shot, then 30 ticks (m15:3: 120); awake when a target is within **7,500** (m15:3: **10,000**): the picker limits 15,000 / 20,000 are doubled distances (chat 2) ; **m1:2 (chat 2b, §8a)**: 1 shot then 60 ticks, wakes within 10,000 through mission 1's own picker, leaves a wreck | 1:2, 15:1, 15:3 |
@@ -288,7 +296,8 @@ names `guess`. Angles in 4,096ths of a turn, ranges in world units. "Read" = the
 | `flyer-indoor` (was `walker-10000`) | 10,000; ±512; ±512 (both weapons) | 32 | **read (§8d): it flies** 128–384 above the floor, 60 a tick. Every 100 ticks a coin flip swaps gun mode (5 shots one every 2 ticks) and energy mode (faces the player, 3 shots one every 2 ticks, 30 ticks) | 9:2, 10:1 |
 | `enemy-ac` | from its weapon table | — | **read (chat 2): `enemy-ac.md`**. No bytecode: a 1,348-byte parameter record at object +0x110 played by a shared library that is in every module: every 16 ticks dice for mode → move set → action (command codes: walk / boost / fly in 8 directions, jump), weapon dice, per-tick aim and fire with lead | see §4.1 |
 | `vehicle` | — | 96 a tick | drives a route of event points (m7, m13), see `missions.md` "Routes" | 7:3, 13:2 |
-| `prop` | — | — | no weapons; may be a one-hit target (AP 1) or scenery | 0:1, 0:3, 1:4–6, 3:1, 3:2, 5:4, 6:4, 7:1, 8:4, 10:3, 13:4, 16:4, 17:3 |
+| `aim-marker` | — | — | **read (chat 4g)**: no model, no routines, the player's team: what mission 1's picker aims at besides the player (the submarine) | 1:6 |
+| `prop` | — | — | no weapons; may be a one-hit target (AP 1) or scenery | 0:1, 0:3, 1:4, 1:5, 3:1, 3:2, 5:4, 6:4, 7:1, 8:4, 10:3, 13:4, 16:4, 17:3 |
 | `emitter-3` (was `other`) | none | — | **read (§8a)**: never aims; fires along its three muzzles in turn at tick 0, 50, 100 of a 176-tick cycle (MoA-only shot kind, attack 1,000) | 7:2 |
 
 A unit entry may carry `"rules"` (where its behaviour is written up) and `"was"` (its kind name before chat 2b).
