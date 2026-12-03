@@ -292,7 +292,7 @@ from engine tables (addresses in §3) that this chat did not dump.
   spawners, byte for byte; `../../weapon-map.md` §2 describes every field.
 - ~~The lead formula (`0x800155DC`).~~ **Chat 4j (§12):** the main program's aim-ahead routine, the one the
   player's own lock uses; the weapon's lead value is its number of passes.
-- Open after chat 4j: ~~the four-legs state routine and the movement routines, line by line~~ (**read in chat 4k,
+- Open after chat 4j: ~~the think and the issuer line by line~~ (**chat 4l, §12.7**); ~~the four-legs state routine and the movement routines, line by line~~ (**read in chat 4k,
   §12.6**; the blade movers `0x800A31E4` / `0x800A33A4` and the biped's are still unread);
   cannon numbers 1 and 2 against the player's list; the C spawner's extra argument 0x31 on cannon 6.
 - Mission 19's own routines; glider commands 0x49 / 0x4A; which leg type is class 1 / 2 / 3; flag 0x100 in the team
@@ -482,6 +482,42 @@ tick: half the glide); lift 64 up to 4,736; turn 512 a tick (a full turn in 8). 
 **Goldy's gun:** the player parts with model 40 (C row 0, one shot) are WG-FGI-00, AW-RF105, AW-RF120, WR-S50 and
 WR-S100; Goldy's attack 1,530 is AW-RF105's own (§12.4 compared it with AW-RF120's 2,120). So Goldy's arm guns are
 most likely AW-RF105's (Armored-CoreR's importer names it so; its #256).
+
+### 12.7 Chat 4l (2026-12-02): the think and the issuer, line by line `code`
+
+Read in module 11 for Armored-CoreR's enemy-AC player (its #257): the think `0x800A4214` (+0x2008), the issuer
+`0x800A3FD8` (+0x1DCC) with its helpers `0x800A3ECC` / `0x800A3F28` / `0x800A3F80`, the engine's command setters
+`0x8007B598` … `0x8007B6FC` and the goal offset `0x8007B7B0`. Adds to §4, §5 and §12.6:
+
+- **The picker runs for every message**, before the message switch (`0x800A424C`, limit `0x7FFFFFFF`).
+- **Mode pick:** each mode's weight counts only if d is under its enter distance (the current mode: its stay
+  distance); the clock (+0x4C) restarts on every pick, even of the same mode. All weights 0 → the pick's −1 is
+  stored as mode 255 (not guarded on the disc).
+- **Near flag** (+0x13E) = d under the current mode's split; 1 takes the table at +0x32, 0 the one at +0x0E.
+- **Move set keep time** is read from the table it is in *now* at the slot of the current set, so a set picked from
+  the far table is timed by the near table's entry once the AC is near.
+- **Set-up:** move set 0 and the clocks = now, then one think: that think keeps move set 0 (no time has passed), so
+  every enemy AC starts with its move set 0 for that set's keep time.
+- **Message 4 (landed):** clears speed y and +0x46, then picks a new move set from the current table at once (no
+  mode or near update), an action, and the weapon check. **Messages 1–3:** target = the argument, then 30 %
+  (rand < 9,831) the same re-pick.
+- **Weapon pick:** when the time since +0x134 is above the held weapon's keep seconds × 60; weights at weapon +0x0D
+  (stride 40) → +0x13A.
+- **Command setters:** `0x8007B598`, `0x8007B5D0`, `0x8007B60C`, `0x8007B648`, `0x8007B684`, `0x8007B6C0` (goal
+  kinds 0 – 5) store the command (+0x4A), the goal kind (+0xF4), the goal object = the current target (+0xF8) and
+  an offset point (+0xFC); `0x8007B6FC` is kind 6 (a point, no object; waypoints). `0x8007B7B0` reads the same
+  fields 0x10 lower (+0xE4 kind, +0xE8 object, +0xEC point; who copies them there: `guess`, the state routine) and
+  turns them into an offset from the AC: kind 0 = object + point − AC on all three
+  axes; kind 4 = object + point − AC on x / z, but **y = the point's y − AC's y** (an absolute height, clamped to 16
+  bits). The movers turn toward this offset (`0x8007BBAC`).
+- **Issuer:** a walk (0x01 – 0x08) on the ground is kind 0 with the point (rand(500) − 250, 0, rand(500) − 250);
+  a boost on the ground is kind 0 with the zero point (`0x8003EA48`); a walk or boost while airborne is 0x41,
+  kind 4, y = 0x7FFF. An air command (0x40 and up) is kind 4 with y = the height goal; while airborne it keeps the
+  old goal (just stores the command) only when rand ≥ 9,831 **and** the goal kind is already 4. Object +0x46 = 0xB0
+  (boosting) turns a walk into 0x38 (boost brake; bipeds only).
+- **Air mover** (`0x800A2914`), signs: climb while the goal offset y ≤ 0 (y down: the goal at or above); the climb
+  cap (record +0x18) applies after either branch; the fall cap 9,600 only while falling. No command 0x41 – 0x48:
+  brake by record +0x1A ÷ 4 with the cap at +0x1C (`0x80014790`: cap the length, then take the step off).
 
 ## How we know
 
