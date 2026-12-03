@@ -314,7 +314,13 @@ the box the gun goes back to centre at the same rate.
 **Mission 1's own target picker** (`0x800A2DC0`, also at `0x800A34FC`; used by 1:1, 1:2 and 1:3): the engine's
 picker with one change. The **player counts four times closer** than it is, so these units prefer the player over
 the submarine, **unless the player stands in map section 59 or 60** (player object +0x30): then the player is never
-picked.
+picked. **Checked line by line in chat 4g** (`0x800A2DC0`; three copies in the module: `0x800A18BC` used by the
+helicopter's think, `0x800A2DC0`, `0x800A34FC`). It walks the 16 objects from the player's (`0x801E7248`), skips
+its own team (+0x36 & 7) and skips the player while the fight is frozen (M+0x0C & 0x400); flat half-distance under
+limit ÷ 4; the engine's sharing between team-mates; then for the player only: section 59 or 60 → never, else
+score ÷ 4 (`0x800A2F34`–`0x800A2F60`). **What else it can pick: the three type-6 objects** (placements 7–9 on the
+submarine). Their handler `0x800A3D3C` sets team 1 and +0x32 = 1 and nothing else (no model, no routines): they
+are aim markers, "the submarine" as far as the enemy is concerned.
 
 ### 8b. Small drones (the `mt-short` family, model 162 / 163 / 176)
 
@@ -417,7 +423,7 @@ One frame, four machines. **Movement** (state routine + a movement routine, per 
 | Gun sight (turret, turns 32) | 10,000; 0…+320; ±512 | 4,000; 0…+512; ±1,024 | 10,000; 0…+320; ±512 | 10,000; ±512; ±512 |
 | Gun rule | **a shot every step**, 20-shot burst, then 2 aimed steps | same | same | **5 shots, one every 2 steps**, then about 5 aimed steps (10 unaimed) |
 | Second weapon: trigger box (against the body) | 10,000; −128…+512; ±512 | 10,000; 0…+512; ±256 | **4,000; +128…+1,024; ±768** (target well below) | — (mode swap, below) |
-| Second weapon | faces the target for 10 steps, then **2 seeking missiles** (type 9) | 2 steps later **one heavy shell** (speed value 900, range 4,000) | faces the target for **50 steps**, then **one drop** (shot sub-kind 9, engine `0x8008DFD4`, not decoded: a bomb or torpedo `guess`) | faces **the player** and fires an **energy weapon: 3 shots, one every 2 steps, then 30 steps** (class-2 shot, range 10,000) |
+| Second weapon | faces the target for 10 steps, then **2 seeking missiles** (type 9) | 2 steps later **one heavy shell** (speed value 900, range 4,000) | faces the target for **50 steps**, then **one drop of 8 small bombs** (shot sub-kind 9, engine `0x8008DFD4`, decoded in chat 4g, below) | faces **the player** and fires an **energy weapon: 3 shots, one every 2 steps, then 30 steps** (class-2 shot, range 10,000) |
 | Attack run (while the second weapon is armed) | command by distance: < 3,000 → 5; < 5,000 → 4; else 2 | none | > 5,000 → 2; < 250 → 3; else hold | same as 1:1 |
 | Handler, per step | `0x800A38BC`, `0x800A30BC` | `0x800A294C`, `0x800A2228` | `0x800A2D20`, `0x800A256C` | `0x800A3BB8`, `0x800A3324` |
 
@@ -433,6 +439,20 @@ One frame, four machines. **Movement** (state routine + a movement routine, per 
   From 2: 2 ×20, 4 ×5, 5 ×5 (9:2: 2 ×10; 3:3: 24 / 3 / 3). From 3: 3 ×5, 8 ×10, 9 ×10 (3:3: always hold). From 4:
   2 ×15, 4 ×10, 6 ×5 (3:3: 21 / 6 / 3). From 5: 2 ×15, 5 ×10, 7 ×5 (3:3: 21 / 6 / 3). From 6: 4 ×10, 6 ×5. From 7:
   5 ×10, 7 ×5. From 8: 6 ×10, 3 ×5, 8 ×5 (3:3: always 6). From 9: 7 ×10, 3 ×5, 9 ×5 (3:3: always 7).
+- **The helicopter's drop, decoded (chat 4g).** The shot spawner passes sub-kind 9 to `0x8008DFD4(shooter, muzzle,
+  …, row, 0x34, 0)` with row = the shot record's word +0xA (`0x8007DB20`). 1:1's record (`0x800ABF70`) has row 0 of
+  the engine table `0x80097EB8` (28-byte rows): **8 bombs** (+8), start speed 70 a step (+0), a spread of up to 511
+  angle units (+0xA), no blast (+0x11 = 0xFF). Each bomb leaves along the shooter's aim with a random turn inside
+  the spread and a random downward tilt (256…767 angle units less the shooter's own pitch), plus a quarter of the
+  shooter's own movement that step (`0x8008E15C`–`0x8008E228`). Stepper `0x8008DD50`: **its fall speed grows by 8 a
+  step up to 500**; it stops on the first object or floor it meets, with an explosion effect; an object takes the
+  hit (`0x80089654`: attack and impact are the placement's second pair, 100 here); water (surface flag bit 0) gets
+  a splash (`0x8008CE48`), ground a smoke puff, and a blast only when the row's +0x11 is not 0xFF. Which way
+  "down" the tilt sign goes was read from the stepper's gravity only (`guess` on the exact cone).
+- **Message 8 (chat 4g).** Area box 1's routine sends message 8 every step to each object outside the box whose
+  word +0x36 has bit 0x100 (m1 `0x800A5958`; the same routine in all ten modules that have area boxes). The
+  helicopter's handler (`0x800A297C`) has no case for 8: it falls through to its ordinary think, so such a unit
+  thinks every step instead of every 16th. Who sets bit 0x100 was not found.
 - Sounds: 129 (3:3), 188 (4:1), 131 (1:1), 190 (9:2) loop while flying. 1:1 spins a model part every step (a
   rotor `guess`).
 
@@ -452,7 +472,7 @@ Every unit passes the shot spawner `0x8007D774` a small record that sits in its 
 |---|---|---|
 | 0, 0 | `0x8008C038` plain shot | every gun here: speed value 900 (light MT and big MT gun: 700), range = the unit's sight range |
 | 0, 8 | `0x8008C478` **seeking missile**, given the target | 1:3, 3:3 / 13:1, 5:3, 6:1 (and 15:2) |
-| 0, 9 | `0x8008DFD4` | 1:1's drop (not decoded) |
+| 0, 9 | `0x8008DFD4` **bomb cluster** (chat 4g, §8d) | 1:1's drop: table row 0 = 8 bombs |
 | 0, 0xC | plain-shot path with a spread value | big MT's spread gun |
 | 2 | `0x8008F2C8` | 9:2 / 10:1 energy weapon (not decoded) |
 | 7 | `0x8008C5C8` | 5:2 and 1:2 cannon shots (not decoded) |
