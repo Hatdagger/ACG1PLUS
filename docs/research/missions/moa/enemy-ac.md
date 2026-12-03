@@ -293,7 +293,8 @@ from engine tables (addresses in §3) that this chat did not dump.
 - ~~The lead formula (`0x800155DC`).~~ **Chat 4j (§12):** the main program's aim-ahead routine, the one the
   player's own lock uses; the weapon's lead value is its number of passes.
 - Open after chat 4j: ~~the think and the issuer line by line~~ (**chat 4l, §12.7**); ~~the weapon routines~~ (**chat 4m, §12.8**); ~~the four-legs state routine and the movement routines, line by line~~ (**read in chat 4k,
-  §12.6**; the blade movers `0x800A31E4` / `0x800A33A4` and the biped's are still unread);
+  §12.6**; ~~the biped's~~ **chat 4o, §12.10**; the blade movers `0x800A31E4` / `0x800A33A4` and the kneel mover
+  `0x800A3684` are still unread);
   cannon numbers 1 and 2 against the player's list; the C spawner's extra argument 0x31 on cannon 6.
 - Mission 19's own routines; glider commands 0x49 / 0x4A; which leg type is class 1 / 2 / 3; flag 0x100 in the team
   word (set on most named Ravens, clear on Hercules and the final boss).
@@ -618,6 +619,111 @@ path: a new move set at once, an action, the weapon check (`0x800A42E4`-`0x800A4
 attack; Super Bow's reach is 0). Swinging ACs: m4, m6 (Barrel, the only four-legged one), m8 (both types; type 1
 an "area" blade), m14, m16 (both), m17 type 2, m18, m19 (area). The blade movers `0x800A31E4` / `0x800A33A4` are
 still unread.
+
+### 12.10 Chat 4o (2026-12-03): the biped, and waypoints `code` + `data`
+
+Read line by line in module 11 for Armored-CoreR's piece 5: the biped state routine `0x800A6508` (+0x42FC, jump
+table `0x800A10B0` on the command, one table per walk on the current animation), the walk mover `0x800A62A8`, the
+"stop the walk" helper `0x800A63E0`, the boost mover `0x800A2BFC` (+0x09F0), the walk → air helper `0x800A23F4`,
+the waypoint routines (`0x800A3788`, `0x800A3858`, `0x800A3964`, `0x800A3B2C`), the think's message 9
+(`0x800A43F0`-`0x800A4520`), the per tick's box test (`0x800A5B20`-`0x800A5C18`), and in the engine `0x8007C104`,
+`0x8007C134`, `0x8007C290`, `0x8007BCBC`, `0x8007BBFC`, `0x80054AC8`, `0x80054BCC`, `0x80054C04`, `0x80054D24` and
+the landing `0x8007D2A0`-`0x8007D3A8`.
+
+**Animations (engine).** `0x80054AC8` (set) does nothing when that animation already plays in that direction;
+`0x80054BCC` changes the animation keeping the frame (+0x76); animations loop by themselves, and "ended"
+(`0x80054C04`: frame +0x76 = 0; `0x80054D24` the same for a forward one) is the frame back at 0. `0x8007C290` (a
+walk): +0x46 = 0x10, the animation (fresh, or keeping the frame with a3 = 1), the mover, one first step.
+`0x8007BCBC` (the default walk mover): turn toward the goal (`0x8007BBAC`), the root motion (`0x80055138`), at the
+end the state routine with +0x4A. **`0x8007C104`** (every mover install): +0x46 = the state, +0x54 = the mover, and
+**copies the goal +0xF4 … +0x100 to +0xE4 … +0xF0** (the "who copies" of §12.7). `0x8007C134` (stand): +0x46 = 0,
+the animation with the callback `0x8007BBFC`, +0x6E = 2: the callback plays it and runs the state routine with +0x4A
+after two plays. It does not turn.
+
+**Walks 1-8 move by the animation, not by speed.** Start S and loop W per command 1-8: S 1, 3, 5, 8, 0xB, 0xE, 0x10,
+0x12; W = S + 1 (§5's "1 / 3 / 5 / 8 / 11 / 14 / 16 / 18" confirmed). Per walk, on the current animation: any loop
+(2, 4, 6, 9, 0xC, 0xF, 0x11, 0x13) → W keeping the frame (turn = record +0x22); its own start ended → W fresh with
+`0x800A62A8` (dust on frames 5 / 0xC from the record's foot joints, landing dust on the crouch's frame 6); its own
+start not ended → set again (no change); one of the two other starts of its group (forward 1 / 3 / 5; back 0xE /
+0x10 / 0x12; the side walks 4 / 5 have none) → S keeping the frame; else `0x800A63E0`, then S fresh. `0x800A63E0`
+plays the stop of the walk it is in (loops 2 / 4 / 6 → 7, 9 → 0xA, 0xC → 0xD, 0xF / 0x11 / 0x13 → 0x14, table
+`0x800A0F80`) and **returns 1 on every path**, so the caller's animation replaces the stop at once.
+- **Stand 0x00:** `0x800A63E0`, then animation 0 through `0x8007C134`.
+- **Boosts 0x30-0x37:** animations 0x30, 0x34, 0x35, 0x32, 0x33, 0x31, 0x36, 0x37, the boost mover through
+  `0x8007CEBC` (turn = record +0x22). The mover (`0x800A2BFC`): clears +0x36 bit 0x10 unless swinging, turns toward
+  the goal, thrust on (sounds +0x3A / +0x3B, flame bits), dust on the floor, then by +0x45: 0x30 … 0x37 push record
+  +0x1E along facing + the offset of table `0x800A0F30` (0, +0x200, −0x200, +0x400, −0x400, +0x800, +0x600, +0xA00:
+  the walks' order), the flat speed held to +0x20; 0x38 brakes by +0x1E (`0x80014790`). The animation only plays
+  (`0x80055190`); at its end the state routine.
+- **Boost brake 0x38** (the issuer's walk while +0x46 = 0xB0, `0x800A3FF8`; it goes through `0x800A3ECC`: the zero
+  point, or the waypoint): |speed x| and |speed z| both under 21 → stand (thrust off); else the drift's angle
+  (`0x8002A4B4` on speed x / z) against the facing, (−angle − facing + 0x100) >> 9 & 7, picks the boost animation
+  (table `0x800A1530`: 0x31, 0x37, 0x33, 0x35, 0x30, 0x34, 0x32, 0x36) and the boost mover brakes.
+- **Jump 0x40:** airborne (0xC0) → animation 0x19 and the air mover. Boosting (+0x4A = 0x40 with +0x46 = 0xB0,
+  `0x800A65C4`) → no crouch: table `0x800A0FD0` turns its animation into an air one and `0x800A23F4` goes on as
+  0x41 **keeping the boost speed** (a walking AC instead gets the animation's motion × 128, `0x80053FEC` then
+  `<< 7`). Else `0x800A63E0`, then the crouch 0x16 through `0x8007C62C` (record +0x0D: the jump sound cue); after a
+  blade swing (0x38) the turn is 0x400. At the crouch's end the lift-off as the four legs (§12.6).
+- **Off a ledge** (each call of the state routine, only when record lift ≠ 0, not airborne, not 0x60 / 0x61): the
+  floor (+0x2C) more than 50 below and nothing within 50 under the feet (`0x8007AB64`) → 0x4B, speed (0, 256, 0),
+  and table `0x800A0FD0` on the animation: 1, 2, 0x30 → 0x1A; 3, 4, 0x34 → 0x20; 5, 6, 0x35 → 0x21; 0xE, 0xF, 0x31 →
+  0x1B; 0x10, 0x11, 0x36 → 0x22; 0x12, 0x13, 0x37 → 0x23; 8, 9, 0x32 → 0x1C; 0xB, 0xC, 0x33 → 0x1D; 0x2D, 0x2E → 0x18
+  (these go on as 0x41 through `0x800A23F4`, which leaves the goal as it was); anything else falls as 0x4B
+  (animation 0x18).
+- **Air 0x41-0x48, 0x4B:** animations 0x1A, 0x20, 0x21, 0x1B, 0x22, 0x23, 0x1C, 0x1D, 0x18 with the air mover
+  `0x800A2914`, as the four legs.
+- **Landing** (engine `0x8007D310`): falling at speed y ≥ 0x1181 → **+0x45 = 0x61** (hard; a pad rumble 8 for the
+  player), else **0x60**; +0x36 |= 0x10 (busy); message 4 to the think. **Busy, the state routine takes +0x45 as
+  the state and its argument as the command** (`0x800A652C`-`0x800A6540`) and stores +0x45 only when not busy
+  (`0x800A7834`). 0x60 with a walk 1-8 → that walk's loop at once (table `0x800A1510`, mover `0x800A62A8`), not
+  busy; 0x60 otherwise → animation 0x17 (landing sound 0xE unless it already plays), speed 0; when it ends, stand
+  (not busy). 0x61 → animation 0x24 (sound cue record +0x09), speed 0, landing dust; when it ends, stand. So §5's
+  "0x60 / 0x61 stagger / knock-down from hits" is wrong for the biped too: they are the two landings (§12.6 found
+  the same for the four legs).
+- **Kneel 0x22 / 0x23** (not played in Armored-CoreR): `0x8007CD04` with animation +0x13D, mover `0x800A3684`,
+  forward (0x22, speed 0 unless the animation is 0x2D / 0x2E) or backward (0x23); standing up puts the box (+0x72 /
+  +0x74) back from +0x28 / +0x2A and +0x78 = −1.
+- **Blade 0x20 / 0x21:** animations 0x38 (ground, mover `0x800A31E4`, turn 0x400) and 0x2F (air, `0x800A33A4`
+  through `0x8007D160`), as the four legs. Still unread.
+- **Hits 0x80 / 0x81:** `0x8007D50C` with `0x8007C088`, `0x8007D4BC` with the air mover, as §12.9.
+
+**Waypoints (§6, line by line).** Points: 128 entries of 52 bytes at `0x801E49D8` (+0 x / y / z, +6 the type (−1
+unused; its class in the 24-byte table at `0x801E46D8`, +6), **+0x0E the point's map section**, +0x22 … +0x2F as
+§6). Object +0x12C = the goal point, +0x12E = the waypoint (−1 none).
+- **Goal pick** `0x800A3B2C` (each think with +0x106 ≠ 0, messages 0 and 9): if a goal and a waypoint are set and
+  the goal's **+0x2D = 1**, keep the goal. Else, over the 128 points of class 0xF8 with +0x2A = the group and goal
+  kind +0x2C ≠ 0: kind 1 score = 256 − |AP (+0x168) × 256 ÷ full AP (+0x16A) − +0x2E|; kind 3 score = rand(+0x2E,
+  plus +0x2F if the point is the goal already); other kinds are scored with a register left over from before (not a
+  value). The highest wins (the first on a tie, starting from −1). None: goal −1, return 0 (normal mode rules).
+- **Inside the goal's box** (pos + signed byte × 256 from +0x22 … +0x27, y from 8 lower, 32-bit, inclusive):
+  waypoint −1, return 0.
+- Else the active sections from the AC's own section (+0x16, `0x80074454`). If the goal changed or there is no
+  waypoint, or the waypoint's section (point +0x0E) is not active: the next waypoint `0x800A3964`, the mode = that
+  point's +0x2B and the mode clock now. Return 1 (also when no waypoint was found). The think then skips the mode
+  pick (`0x800A4544`) and takes near / far, move set and action as usual.
+- **Next waypoint** `0x800A3964`: among the group's class-0xF8 points that are the goal or **lead to it**
+  (`0x800A3788`: a link at +0x28 / +0x29 is the goal, or a linked point leads to it, depth first; link 0 = none),
+  the lowest sum of the squares of (point − AC) >> 2 on all three axes, plus 0x40000000 when the point's section is
+  not active.
+- **Every command heads for the waypoint** while there is one: the issuer's three helpers `0x800A3ECC` /
+  `0x800A3F28` / `0x800A3F80` use the point setter `0x8007B6FC` (goal kind 6, the point's x / y / z) instead of
+  their own (the zero point, the absolute height, the ±250 beside the target). So an air move flies to the
+  waypoint's height, and a walk or boost in the air goes to the waypoint rather than down.
+- **Arriving:** the per tick (`0x800A5B20`) sends message 9 while the AC is inside its waypoint's box (the same box
+  test). Message 9: the waypoint's only link; or with two, the one that is the goal, else the one fewer hops from
+  it (`0x800A3858`: 9,999 for none; link 1 on a tie); no link → −1 (no mode change). With a new waypoint the mode
+  and its clock are set from it. Then the think goes on as message 0 (goal pick included).
+
+**Mission 14's handler** (`0x800A1580`, module 14): team word 2, record `0x800A8018`, the biped set-up `0x800A7FCC`
+(library +0x5660; the library starts at `0x800A296C` in this module), per tick `0x800A61D0` (+0x3864, the plain one;
+written after the set-up), then **+0x104 = 5,000, +0x106 = 1, +0x107 = 1** (also after the set-up, so its first
+think runs with no group). `data`: map 14 has one class-0xF8 point (point 3, group 1, goal kind 1 with value 0, no
+links, mode 0, a box about 7,400 × 7,400 across round it), so Hercules always has it as its goal and walks back into
+that box whenever it leaves.
+
+**Armored-CoreR** (its PR on top of #261) plays all of this but the kneel and the blade. Its `guess`es: a point's
+section is the one its position is in (the import doesn't carry +0x0E); the ledge check every tick; a walk off a
+ledge takes its root step a tick as its speed; the left / right of the offsets.
 
 ## How we know
 
