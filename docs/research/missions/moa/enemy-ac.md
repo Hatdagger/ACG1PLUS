@@ -469,7 +469,8 @@ z (64ths of a unit, y down); +0x12 = facing.
   air animation it goes on as the matching ground command (0x1A → 1, 0x20 → 2, 0x21 → 3, 0x1B → 6, 0x22 → 7,
   0x23 → 8, 0x1C → 4, 0x1D → 5, 0x18 / 0x19 → 0) with landing sound 14 (table `0x800A1AD0`).
 - **Off a ledge:** more than 50 below the feet with nothing under them (`0x8007AB64`) → command 0x4B, speed (0, 256,
-  0); a walking AC keeps its glide speed (× 128 of the animation's) and goes on as 0x41 (`0x800A23F4`).
+  0); a walking AC instead takes the walk animation's own motion × 128 as its flat speed (not its glide speed:
+  `0x80053FEC`, then `<< 7`) and goes on as 0x41 with the matching air animation (`0x800A23F4`).
 - 0x61 = animation 0x24 (down) with thrust off; 0x80 / 0x81 = the engine's knock-back (`0x8007D50C`, `0x8007D4BC`
   with the air mover); 0x20 / 0x21 = blade (animations 0x38 / 0x2F, movers `0x800A31E4` / `0x800A33A4`, not read:
   neither mission 11 AC swings).
