@@ -3,8 +3,8 @@
 player's PC by moa_mission_data.py: every placement, point, section, cutscene and radio line a spec names must
 exist in that mission's data, every object type placed must have a unit entry, and only known condition /
 action keys may be used (mission-spec.md §2.3 / §2.4). Since chat 4i also: a "steer", "rides_lift" or "broken"
-gimmick key, a unit's "wreck", an effect's "types" and a cutscene's "radio" / "sections" must name things the
-map has.
+gimmick key, a unit's "wreck", an effect's "types" and "pieces" and a cutscene's "radio" / "sections" must name
+things the map has.
 
   python3 -I tools/mapping/missions/moa_spec_check.py --data OUT [--specs docs/research/missions/moa/specs]
 
@@ -76,6 +76,11 @@ def main():
         for fx in s.get('effects', []):
             for t in fx.get('types', []):
                 if t not in have: probs.append('effects: %s type %d has no unit entry' % (fx.get('kind'), t))
+            # hull_smoke's "pieces" (m1; the numbers Armored-CoreR draws the effect from): sections and points must exist.
+            for pc in fx.get('pieces', []):
+                if pc.get('section') not in sec: probs.append('effects: %s piece section %r has no handler' % (fx.get('kind'), pc.get('section')))
+                for n in pc.get('points', []):
+                    if n not in pts: probs.append('effects: %s piece point %d unused in the map' % (fx.get('kind'), n))
         for c in s.get('cutscenes', []):
             if c.get('n', 0) >= ncs: probs.append('cutscenes: %r missing in the map' % c.get('n')); continue
             ticks = d['cutscenes'][c['n']]['ticks']

@@ -163,7 +163,10 @@ them (m1: the fall, then the hull, then the win; `0x800A6764`–`0x800A6824`).
   MoA's smoke and burn effects are kept. `{"kind": "wreck_smoke", "types": [t…]}`: units of these object types
   smoke while they stand (m1's wrecks, types 4 and 5: every 8th step while their section is active and the player
   is within 12,000, `0x800A3A0C` / `0x800A3BA4`). The other kinds (`smoke_emitter`, `hull_smoke`, `map_sprites`,
-  `solid_props`) are described in each spec's `rule`.
+  `solid_props`) are described in each spec's `rule`. `hull_smoke` (m1) also carries the numbers an engine draws it from
+  (Armored-CoreR reads them): `pieces` = per hull section its points (the first is where the explosions are, all of
+  them smoke), `small_ticks`, `small_every`, `small_reach`, `smoke_every`, `big_sound`. They repeat the hull
+  gimmick's note (the hook's tables `0x800AC0B8` / `0x800AC0D0`).
 - `raven`: named Ravens and their arena-0 rank.
 - `results.extra_lines`: module hook +0x0C (results screen lines). It is a stub (`jr ra`) in all 20 MoA
   modules `code`, so always `null` for MoA.
