@@ -125,6 +125,7 @@ A condition is one object; several keys in one object must **all** hold. Combine
 | `{"radio_idle": true}` | no radio / COM line is on screen | `0x80058480` |
 | `{"radio_showing": n}` | line n is on screen now | m0 |
 | `{"flag": "name"}` | a mission flag set by an action | |
+| `{"every": {"after_event": "id", "first": f, "ticks": n}}` | f ticks after event `id` fired, then every n ticks (a counter the hook raises each pass and resets; m14's volleys, `0x800A28A4`) | mission counter |
 
 **Order.** Events are tested in the order they are listed, and once an `end` has been asked for no further event
 runs (§3.6). Where two endings can come true on the same tick, list them in the order the mission's code acts on
@@ -152,13 +153,20 @@ them (m1: the fall, then the hull, then the win; `0x800A6764`–`0x800A6824`).
 | `{"hold_controls": t}` | ignore the pad for t ticks | m10 |
 | `{"fade": {"ticks": t, "to": "black" \| "white"}}` | screen fade | m18, m19 |
 | `{"keep_alive": n}` | placement n's object stays at AP 0 without dying (+0x49 = 255) | m17 |
+| `{"freeze": [n…]}` | placement n's object stops for good: its five routines (object +0x54 … +0x64) are cleared, so it neither thinks, moves nor fires; a cutscene may still move it | m14 `0x800A24F4`; m11 `0x800A1ECC` does the same for its intro, then gives the routines back |
+| `{"streaks": {"from_points": [p…], "at": "player", "shot": "D", "row": r, "hit": {"flags", "attack", "impact"}, "reach": d}}` | one shot from each point toward the player's position: the engine's shot spawner of that family and table row (look, speed, spread), the given hit record, no owner | m14 `0x800A2564` → `0x8008ECD4` |
 | `{"note": "..."}` | something the code does that no action covers yet (left for chat 3 to decide) | |
 
 ### 2.5 Other fields
 
+- `start_sequence`: `false` = the mission's hook never calls the start sequence (§3.1): no freeze, no COM 151,
+  no sound 35, and control is the first pass the hook runs after any opening cutscene. Missing = `true`.
 - `cutscenes`: every cutscene the mission plays, with the flags in words (§3.8) and which event plays it; where
   read, also what an engine that skips it must still do: `"takes"` (placements it makes), `"radio"` (lines it
-  shows) and `"sections"` (commands it sends), each with its tick (§3.8).
+  shows) and `"sections"` (commands it sends), each with its tick (§3.8). Also, where read: `"moves"` (what its
+  objects track does to a placement: `put_at_point`, `rotation`, `key_to_point`, `anim`, each with its tick; an
+  engine that skips it leaves the placement where the last key goes) and `"hook_does"` (what the cutscene's
+  per-tick hook does at which tick, as actions; m14).
 - `effects`: ambient / scripted effects the mission adds (smoke from wrecks, burning, sparks). Owner decision:
   MoA's smoke and burn effects are kept. `{"kind": "wreck_smoke", "types": [t…]}`: units of these object types
   smoke while they stand (m1's wrecks, types 4 and 5: every 8th step while their section is active and the player
@@ -177,6 +185,9 @@ them (m1: the fall, then the hull, then the win; `0x800A6764`–`0x800A6824`).
 ## 3. Engine rules every mission shares
 
 ### 3.1 Start sequence (`0x8009105C`, called by each mission's every-tick hook) `code`
+**Not every hook calls it (chat 4p):** one call in each of modules 0–2, 4, 6–12 and 15–18, none in **3, 5, 13,
+14 and 19**, and line 151 is shown from nowhere else (`0x80091100`). Those five missions have no freeze, no
+line 151 and no sound 35; their specs say `"start_sequence": false` (§2.5).
 Tick 0: the fight is frozen (M+0x12 = 0xFFFF, M+0x0C |= 0x2400) and COM line **151** ("combat system engaged";
 152 on the test fight, mission number 40). Tick 22: sound **35**. Tick 36: unfrozen (M+0x12 = 0, bits cleared).
 "Control" in conditions = the first tick after this. A mission that opens with a cutscene plays it first, then

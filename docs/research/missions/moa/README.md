@@ -8,7 +8,7 @@ Chat 1 of 4 of the plan in Project doc `claude/moa-missions-acr-plan.md` (2026-1
 | File | What |
 |---|---|
 | `mission-spec.md` | the spec format (`acg1-mission-spec/1`), the rules every mission shares, the unit-kind catalogue, section gimmicks, map-chunk leftovers |
-| `specs/moa-m00.json` … `moa-m19.json` | the logic half of all 20 missions: **m00 Eliminate Fugitive and m15 Destroy Giant Tank are full** (every hook read, checked twice); the other 18 are **outlines** (objectives, failures, spawns and steps from `../../mapping/missions.md`, units from the survey) |
+| `specs/moa-m00.json` … `moa-m19.json` | the logic half of all 20 missions: **m00, m01, m02, m11, m12, m14 and m15 are full** (every hook read; see the chat sections below); the other 13 are **outlines** (objectives, failures, spawns and steps from `../../mapping/missions.md`, units from the survey) |
 | `engine-routines.md` | the 127 engine / exe routines MoA missions call, with plain names (121 named, 6 `?`) |
 | `../../../tools/mapping/missions/moa_mission_data.py` | makes the data half on the player's PC (positions, AP, texts, cutscene headers); never commit its output |
 | `../../../tools/mapping/missions/moa_spec_check.py` | checks every spec against the data half (all 20 pass) |
@@ -121,6 +121,23 @@ Armored-CoreR PRs #172–#176 (stacked). **Mission 2 (Destroy Berserk MTs) is `f
 Tests **73–81** in `../../mapping/ROUND1.md` (pilot wins, radio timing, the gate hint, half damage, the tank's
 smoke and missiles, the start sequence, the tick rate, the player drop, block 10). New RAM rows (MoA-US missions
 engine) are at the end of `../../ram-map.toml`.
+
+## Chat 4p (2026-12-03): Attack Chrome HQ (m14) read in full
+
+- **`specs/moa-m14.json` is `full`.** Module FDAT 70's own code (`0x800A1580`–`0x800A296B`, before the shared
+  enemy-AC library) was read: the every-tick hook `0x800A26D8`, Hercules's handler, the gate's door code and the
+  props' code (both the same as mission 2's), and the time-out's three helpers. Init, event, results, on-destroy
+  and map set-up are stubs; `0x800A0EF0`–`0x800A157F` is jump tables.
+- **No start sequence** in m14 (nor in m3, m5, m13, m19): no freeze, no line 151 (spec §3.1, new key
+  `"start_sequence": false`). The 3-minute clock starts when the opening cutscene ends; lines 60 / 61 come 9 /
+  129 ticks later (the outline had both at once).
+- **The time-out, in order:** at 3 ticks left the hook stops the clock; 10 ticks later Hercules is frozen and
+  cutscene 1 plays (the gate opens, he goes into the HQ, the gate shuts), then line 62; from then on four
+  energy streaks (attack 1,000) fire at the player from points 10–13 high above the map every 26 ticks (and once
+  in the film); line 158 and failure come once the radio is idle. The outline had line 62 before the film.
+- The gate is four locked doors (sections 25–28, locked line 161) that only the time-out film opens.
+- New spec keys (§2.3 / §2.4 / §2.5): `every`, `freeze`, `streaks`, `start_sequence`, a cutscene's `moves`
+  and `hook_does`; `moa_spec_check.py` knows them. Not read: cutscene 1's commands 0xE, 100C and 1005.
 
 ## Chat 4j (2026-12-02): Attack Terrorists (m11) read in full; what enemy ACs fire
 
