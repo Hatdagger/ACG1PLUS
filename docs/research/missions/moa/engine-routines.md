@@ -40,7 +40,7 @@ the mission runner needs its own version of (or can drop, for drawing and sound 
 | `0x80053FEC` | engine | 45 | 20 | ? | `0x8004C498` same high | guess |
 | `0x8007D160` | engine | 45 | 20 | stepper installer a | `0x8007528C` values high | guess |
 | `0x8007931C` | engine | 44 | 20 | pick target (nearest other-team object) | `0x800714C0` values high | code |
-| `0x8007E238` | engine | 44 | 20 | ground/surface query (flag 1) | `0x800762F4` same high | code |
+| `0x8007E238` | engine | 44 | 20 | ground query: writes the floor's height to object +0x2C and the floor's map section to +0x30 (0x7FFF and −1 with none within 4,096 below the feet) | `0x800762F4` same high | code |
 | `0x800802D0` | engine | 44 | 20 | player hit handling (damage, effects) | `0x80078054` same high | guess |
 | `0x8007DFD4` | engine | 40 | 20 | smoke / debris burst | `0x80076090` values medium | guess |
 | `0x8008CBC0` | engine | 40 | 20 | smoke puffs (several) | `0x80084598` same high | guess |
@@ -53,7 +53,7 @@ the mission runner needs its own version of (or can drop, for drawing and sound 
 | `0x80054154` | engine | 28 | 20 | animation step | `0x8004C600` same high | guess |
 | `0x800541C0` | engine | 28 | 20 | animation step (variant) | `0x8004C66C` same high | guess |
 | `0x8007C104` | engine | 28 | 20 | object animation helper | `0x8007424C` values high | guess |
-| `0x80015168` | exe | 27 | 7 | signed random (exe, rand − 0x8000 range) | `0x800157A4` same medium | guess |
+| `0x80015168` | exe | 27 | 7 | signed random(n): (rand() + rand() − 0x8000) × n >> 15, so −n … n − 1, most often near 0 | `0x800157A4` same medium | code |
 | `0x80052490` | engine | 27 | 19 | end mission (result code; starts the 100-tick end countdown) | `0x8004A664` same high | code |
 | `0x80055138` | engine | 27 | 20 | draw-queue helper | `0x8004D5E4` same high | guess |
 | `0x8007C088` | engine | 27 | 20 | shot callback (mission default) | `0x800741D0` values high | code |
@@ -82,7 +82,7 @@ the mission runner needs its own version of (or can drop, for drawing and sound 
 | `0x8008D914` | engine | 15 | 10 | effect | `0x800852EC` changed low | guess |
 | `0x8009105C` | engine | 15 | 15 | mission start sequence (36-tick freeze, msg 151, sound 35) | `0x80088760` changed low | code |
 | `0x800150F4` | exe | 14 | 7 | random helper (exe) | `0x80015730` same medium | guess |
-| `0x8007DEA4` | engine | 14 | 10 | line of sight | `0x80075F60` values high | code |
+| `0x8007DEA4` | engine | 14 | 10 | line of sight (clear when nothing is hit, or the section hit has type 0x30: a breakable structure) | `0x80075F60` values high | code |
 | `0x80078D70` | engine | 13 | 6 | rebuild touchable point list | `0x80070F10` values high | code |
 | `0x80012BAC` | exe | 12 | 12 | box overlap test | `0x800131F4` same high | code |
 | `0x800135DC` | exe | 12 | 12 | math helper (exe; vector / angle) | `0x80013C24` same high | guess |

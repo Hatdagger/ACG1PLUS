@@ -63,6 +63,7 @@ type decides what the thing *is* in this mission. `units` maps each used type to
 | `role` | `enemy` (fights, counts for "everything destroyed"), `target` (the objective), `ally`, `prop` (no weapons), `vehicle` (drives a route), `cutscene` (only made by a cutscene / the ending) |
 | `brain` | enemy ACs only: module address of the brain data (object +0x110) for chat 2's decoder |
 | `name` | who it is when the briefings / radio say (Raven names) |
+| `wreck` | `"placement"`: destroyed, the unit makes the placement that its disc word +0x20 names (object +0x106; 255 = none) on its own spot, with its own angles. m1's cannons and launcher: `0x800A3220` / `0x800A3744` → `0x8007ECEC`, then the copy of object +8…+0x12. The wreck placements carry flag 0x40 (chat 4h) |
 
 Per-placement numbers (position, facing, AP, attack, impact, energy class, map section, trigger zone, flags)
 come from the data half, never from the spec. Placement **flag 0x40** = not spawned by the engine (the mission
@@ -73,6 +74,19 @@ spawns it); **0x10** = respawns after destruction (production lines); bit 0 = sp
 `gimmicks` = map sections with a section handler (doors, breakable structures, lifts …), by section number,
 with the kind from §5 and anything the mission does with them. Section parameters (locked message, sounds, HP,
 what breaking it unlocks) come from the data half (`sections_with_handlers`), decoded per kind in §5.
+
+Two keys a gimmick may carry (mission 1, chats 4h / 4i):
+- **`"steer"`** on a `ship` gimmick: `{"toward_section": s, "then": {"top_speed": v, "after_ticks": t, "push": p,
+  "jitter": j}}`. The first ship listed sails on its own numbers until its x (section word +0x10) reaches section
+  s's x. On that tick every listed ship's top speed (data word +0) becomes v. From t ticks later, every tick,
+  their push (data word +6) is −p while s's x is below the first ship's x plus a random number from −j to j − 1
+  (`0x80015168(j)` = (rand() + rand() − 0x8000) × j >> 15, most often near 0), else +p. m1's hook
+  `0x800A6058`–`0x800A615C` `code`.
+- **`"broken": "stays"`**: once broken, the listed sections stay where they are, solid; they only take no more
+  hits. m1's hull pieces: the hit handler `0x800A51B8` calls `0x800A50BC`, which swaps the section for its wreck
+  record (data +0x10 the model, +0x14…+0x23 the box) and clears its controller, and that record is the model and
+  box the piece already has `code`. Without the key a broken section is removed or swapped for a different wreck
+  (§5).
 
 `points` = event points (map block 9) the mission uses by number, with a role: `exit_box`, `route`,
 `pickup`, `bomb`, `smoke`, `marker`, `area` … Their boxes come from the data half.
@@ -102,13 +116,18 @@ A condition is one object; several keys in one object must **all** hold. Combine
 | `{"point_gone": p}` | event point p removed itself (watchers, pickups) | point +0x06 = −1 |
 | `{"point_used": p}` | the player used event point p this tick (the blade button with the point in reach, §3.7) | `0x80090E30` |
 | `{"player_in_box": {"point": p}}` | the player is inside point p's box (centre ± signed bytes × 256) | missions 8, 10 |
-| `{"player_in_section": [s…]}` | the player AC stands in one of these map sections | player obj +0x30 |
+| `{"player_in_section": [s…]}` | the floor under the player AC belongs to one of these map sections (standing on it or in the air above it; §3.10) | player obj +0x30 |
+| `{"player_on_floor": n}` | the player's feet are less than n from the floor under them, either way (§3.10) | player obj +0x0A against +0x2C; m1 `0x800A6720` |
 | `{"player_below_y": y}` | player y (down is +) is greater than y (fell into the sea) | m1 |
 | `{"hook_event": n}` | the mission's event hook (+0x08) was called with n (event points of kind 9, route ends) | §3.7 |
 | `{"timer_left_le": n}` | the mission clock has n ticks or fewer left | m3, m14 |
 | `{"radio_idle": true}` | no radio / COM line is on screen | `0x80058480` |
 | `{"radio_showing": n}` | line n is on screen now | m0 |
 | `{"flag": "name"}` | a mission flag set by an action | |
+
+**Order.** Events are tested in the order they are listed, and once an `end` has been asked for no further event
+runs (§3.6). Where two endings can come true on the same tick, list them in the order the mission's code acts on
+them (m1: the fall, then the hull, then the win; `0x800A6764`–`0x800A6824`).
 
 ### 2.4 Actions (`do`, run in order)
 
@@ -136,9 +155,14 @@ A condition is one object; several keys in one object must **all** hold. Combine
 
 ### 2.5 Other fields
 
-- `cutscenes`: every cutscene the mission plays, with the flags in words (§3.8) and which event plays it.
+- `cutscenes`: every cutscene the mission plays, with the flags in words (§3.8) and which event plays it; where
+  read, also what an engine that skips it must still do: `"takes"` (placements it makes), `"radio"` (lines it
+  shows) and `"sections"` (commands it sends), each with its tick (§3.8).
 - `effects`: ambient / scripted effects the mission adds (smoke from wrecks, burning, sparks). Owner decision:
-  MoA's smoke and burn effects are kept.
+  MoA's smoke and burn effects are kept. `{"kind": "wreck_smoke", "types": [t…]}`: units of these object types
+  smoke while they stand (m1's wrecks, types 4 and 5: every 8th step while their section is active and the player
+  is within 12,000, `0x800A3A0C` / `0x800A3BA4`). The other kinds (`smoke_emitter`, `hull_smoke`, `map_sprites`,
+  `solid_props`) are described in each spec's `rule`.
 - `raven`: named Ravens and their arena-0 rank.
 - `results.extra_lines`: module hook +0x0C (results screen lines). It is a stub (`jr ra`) in all 20 MoA
   modules `code`, so always `null` for MoA.
@@ -157,7 +181,9 @@ this sequence (m15).
 ### 3.2 Player start `guess`
 Placement **0** (type 0, with a facing) is the player's drop: ACR found it sits on the floor facing along the
 map on 15 of 20 maps, and every cutscene that films the player "takes" placement 0. The engine line that reads
-it was not found. Placements 1–3 (type 0) are camera / cutscene positions (cutscene command `0x8001 n` reads a
+it was not found. A start may also name **`"rides_lift": s`** (m1): placement 0 stands on lift section s, which a
+cutscene raises before the fight (§3.8); an engine that skips the cutscene must carry the player up with it.
+Placements 1–3 (type 0) are camera / cutscene positions (cutscene command `0x8001 n` reads a
 placement's position) `code`. The engine never spawns placements 0–3 (`0x8007ECEC` refuses records below 4) `code`.
 
 ### 3.3 Who exists (spawn rule `0x8007EEE0`, 4 placements a tick) `code`
@@ -273,6 +299,22 @@ A `ship` gimmick may carry `"steer"` (m1: the hook steers the cruiser alongside 
 alive; at 1 it shows the message and ends with the code. The HUD shows ticks × 100 ÷ 22 hundredths, so **22
 ticks = one HUD second**. Whether the engine pass is one frame or two (the real tick rate) is chat 2's to settle.
 
+### 3.10 The floor under an object, and the sight line `code` (chat 4i)
+- **The floor.** The ground routine `0x8007E238` runs the probe `0x8007ABF0` (the object's box, from its top down
+  to 4,096 below its feet; a floor found above the feet counts as at the feet) and writes two words on the object:
+  **+0x2C = the floor's height** (0x7FFF with none) and **+0x30 = the map section that floor belongs to** (−1 with
+  none). So +0x30 is not "the section the object is in": over a moving or breakable part it is that part. The
+  conditions `player_in_section` and `player_on_floor` read these two words (m1's win `0x800A66DC`–`0x800A6754`),
+  and so does mission 1's picker (`0x800A2F3C`). The engine's other section word (which sections are active,
+  §3.3) is found by position (`0x80074040`) and never names a section with flag bit 9, which on mission 1's map
+  the hull pieces, the hatch, the lift and the cruiser all carry `data`: an engine must not use that one for these
+  conditions.
+- **The sight line.** The sight test `0x8007DEA4` is clear when its ray (`0x8007DE28`, from the unit to its target)
+  hits nothing, and also when what it hits is a map section of **type 0x30** (section record word +6): the
+  breakable structures (`enemy-units.md` §8a has the count per map). A unit therefore sees a target that stands
+  in or behind a breakable structure. The hit's section is left at `0x801DFAC0` (`0x80076690`); mission 1's
+  cannon reads it there to let its own ship pass too.
+
 ## 4. Unit kinds (catalogue)
 
 From the enemy survey (`tools/mapping/enemies/enemy_survey.py --disc ma`) plus the reads named. Numbers `code`;
@@ -287,7 +329,7 @@ names `guess`. Angles in 4,096ths of a turn, ranges in world units. "Read" = the
 | `heli-gun-bomb` (was `walker-2gun`) | gun 10,000; 0…+320; ±512. Drop box 4,000; +128…+1,024; ±768 | 32 | **read (§8d)**: flies 1,500–2,500 above the floor / sea, 60 a tick; same gun rule; faces the target 50 ticks, then drops **8 small bombs** that fall (decoded in chat 4g). Uses mission 1's own target picker (prefers the player) | 1:1 |
 | `mt-7000` | 7,000; ±256; ±1,024 | 16 | **checked line by line (chat 2b, §8c)**: PP family A's rule (8% a tick to start a 3-shot burst, line of sight except 1% of the time); solid shot when object byte +0x104 = 2, else energy; walks in beyond 1,250, backs off inside 500 | 6:2, 12:1, 12:2, 13:3, 16:2 |
 | `big-mt` | guns 7,000; ±2,047; ±2,047. Missile box 10,000; ±512; ±512 | 16 | **read (§8c)**: light-MT body. Swaps every 128–255 ticks between a gun (3-shot bursts) and a spread gun (3 shots at once, fixed attack 1,000), same 8% dice; plus 4 seeking missiles 5 ticks apart every 120 ticks while the target is in the box (type 11) | 6:1 |
-| `cannon-20000` | 20,000; ±512 (m15:3 −512…+384; m1:2 −512…+256, ±2,047); ±1,024 | 32 / 16 | **read (m15:1)**: LOS re-checked every 10 ticks; on aim 1 shot, then 30 ticks (m15:3: 120); awake when a target is within **7,500** (m15:3: **10,000**): the picker limits 15,000 / 20,000 are doubled distances (chat 2) ; **m1:2 (chat 2b, §8a)**: 1 shot then 60 ticks, wakes within 10,000 through mission 1's own picker, leaves a wreck | 1:2, 15:1, 15:3 |
+| `cannon-20000` | 20,000; ±512 (m15:3 −512…+384; m1:2 −512…+256, ±2,047); ±1,024 | 32 / 16 | **read (m15:1)**: LOS re-checked every 10 ticks; on aim 1 shot, then 30 ticks (m15:3: 120); awake when a target is within **7,500** (m15:3: **10,000**): the picker limits 15,000 / 20,000 are doubled distances (chat 2) ; **m1:2 (chat 2b, §8a)**: 1 shot then 60 ticks, wakes within 10,000 through mission 1's own picker, leaves a wreck; its sight line also passes its own ship, sections 59 / 60 (chat 4i) | 1:2, 15:1, 15:3 |
 | `launcher` | none (picks a target within **12,500**; picker limit 25,000 is a doubled distance, chat 2) | — | **read (m15:2)**: once a target is picked, 4 shots 8 ticks apart from alternating muzzle pairs, then 200 ticks ; **m1:3 (chat 2b)**: same code, 6 missiles per volley, mission 1's picker | 1:3, 15:2 |
 | `turret-burst` (was `turret-10000`) | 10,000; −768…+256; ±2,047 | 16 (whole unit) | **read (§8a)**: wakes within 5,000; on aim 5 shots one every 2 ticks, 2 ticks' pause (12-tick cycle); no line-of-sight test | 5:1 |
 | `turret-single` (was `turret-10000`) | 10,000; −512…+256; ±2,047 | 16 (whole unit) | **read (§8a)**: wakes within 5,000; line of sight every 10 ticks; 1 shot then 60 ticks | 5:2 |
@@ -344,8 +386,8 @@ Grouped by identical code across the 20 modules (signature of the handler and th
 | `breakable` | 0:1; 2:1, 12:0 (same code as each other, close to 0:1) | breakable structure: param u16 +0 = HP; shots (message 0x8000) take the hit's damage; at 0 it explodes and is either swapped for a wreck (param +0x10) or removed; then runs the stored event at param +6 (kind, a, u16 b, c, d) through the dispatcher (§3.7). **Kind 1 only unlocks** (`0x80090990`: shows line c, clears the locked line of a doors from b; it sends no door command, so the doors stay shut until used): m0's device (a 2, b 153, c 160), m2's gate locks 69 → 141 and 70 → 72. **Kind 9 calls the mission's hook with b**: m2's production line 143 (b 0). `code` (m0, m2; chat 4b) |
 | `lift` | 1:1, 5:1, 7:1, 9:1, 16:1, 18:1, 19:1 | elevator: a section that moves between two heights in steps when used (0x8100) or commanded (0x8200), carrying what stands on it; plays its sound at the ends `code` (m1, shape) |
 | `lift-call` | 7:2, 16:2, 18:2 | switch: when the player uses it, calls the lift in its first linked section `code` (m7) |
-| `sub-hull` | 1:3 (section 56) | the submarine's hull, HP 30,000; its loss fails m1 `code` (missions.md) |
-| one-off | 1:2, 3:0, 4:0, 6:1, 6:2 (the deck nodes 132 / 133), 7:3, 10:0, 11:0, 16:3 | not read |
+| `sub-hull` | 1:3 (sections 54, 55, 56) | the submarine's hull in three pieces, 30,000 each (handler `0x800A51B8`): a hit takes its damage off data word +0; at 0 or less the word becomes 0xFFFF and the piece is swapped for its wreck record, which is itself: **it stays, solid** (`"broken": "stays"`, §2.2). Section type 0x30, so sight lines pass it (§3.10). Mission 1's hook then makes the explosions and smoke; only the loss of 56 fails the mission `code` (chats 4g, 4i) |
+| one-off | 1:2 (the two ships; mission 1's hook steers them, §2.2 `"steer"`; the handler itself is read only in ACR's notes), 3:0, 4:0, 6:1, 6:2 (the deck nodes 132 / 133), 7:3, 10:0, 11:0, 16:3 | not read |
 
 ## 6. Map file chunks (MoA mission maps, FDAT 5n + 4) — leftovers settled
 

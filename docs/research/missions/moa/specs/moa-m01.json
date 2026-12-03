@@ -18,7 +18,7 @@
    "placement": 0,
    "rides_lift": 58,
    "src": "code+data",
-   "note": "Placement 0 stands on the lift (section 58) inside the hull, below the sea line of the fail rule. Cutscene 0 sends the hatch (57) command 1 and the lift command 0 at its tick 360 (track words 1009 1 39 1 12 / 1009 1 3A 0 12), 120 ticks before it ends, and the fall rule only starts after the cutscene (0x800A6530 tests the intro byte 0x800AC141). So the fight starts with the player on the raised lift in the open hatch, at placement 0's x and z. The lift's top height is its parameter word +2 in the data half. That the lift has arrived when the cutscene ends is worked out from its speed parameter, not watched: guess."
+   "note": "Placement 0 stands on the lift (section 58) inside the hull, below the sea line of the fail rule. Cutscene 0 sends the hatch (57) command 1 and the lift command 0 at its tick 360 (track words 1009 1 39 1 12 / 1009 1 3A 0 12), 120 ticks before it ends, and the fall rule only starts after the cutscene (0x800A6530 tests the intro byte 0x800AC141). So the fight starts with the player on the raised lift in the open hatch, at placement 0's x and z. The lift's top height is its parameter word +2 in the data half. That the lift has arrived when the cutscene ends is worked out, not watched on the disc: guess. Worked out in chat 4i with ACR's lift rule (read on mission 18, tick routine 0x800A1F44; ACR's notes say this map's lift is the same code, and its message handler 0x800A4570 and flip 0x800A44D0 were read here): the 875 units from the placement's height to the top take 112 of the 120 ticks left. The fall rule is tested on the same pass the cutscene returns (0x800A6530 follows the intro's branch), so on the disc the lift has to have the player above the sea line by then"
   }
  },
  "units": [
@@ -33,17 +33,19 @@
   {
    "type": 2,
    "kind": "cannon-20000",
+   "wreck": "placement",
    "rules": "enemy-units.md \u00a78a",
    "role": "enemy",
-   "note": "placements 10, 11 on the cruiser (section 59). Destroyed, each makes its wreck placement (disc word +0x20: 10 -> 14, 11 -> 13) on its own spot (0x800A3220 -> 0x8007ECEC)"
+   "note": "placements 10, 11 on the cruiser (section 59). Destroyed, each makes its wreck placement (disc word +0x20, object +0x106: 10 -> 14, 11 -> 13) on its own spot with its own angles (0x800A3220 -> 0x8007ECEC, then the copy of object +8..+0x12). Its sight test every 10 steps (0x800A31C4 -> 0x8007DEA4) is clear when nothing is hit or what is hit is a breakable structure (section type 0x30: the hull pieces), and by its own rule also when what stopped it is section 59 or 60, the cruiser it stands on (it reads the hit's section at 0x801DFAC0; chat 4i)"
   },
   {
    "type": 3,
    "kind": "launcher",
+   "wreck": "placement",
    "was": "other",
    "rules": "enemy-units.md \u00a78a",
    "role": "enemy",
-   "note": "placement 12 on the cruiser: 6 seeking missiles a volley. Its wreck is placement 15 (0x800A376C)"
+   "note": "placement 12 on the cruiser: 6 seeking missiles a volley. Its wreck is placement 15 (disc word +0x20; 0x800A3744 -> 0x800A376C, the same code as the cannons')"
   },
   {
    "type": 4,
@@ -73,8 +75,9 @@
     54
    ],
    "kind": "sub-hull",
+   "broken": "stays",
    "src": "code",
-   "note": "the hull in three pieces, 30,000 each (handler 3). The hook watches all three (table 0x800AC0B8 = 56, 55, 54): a broken piece (its data word +0 = 0xFFFF) gets 41 ticks of small explosions (one every 4th tick within 500 of its first point, 0x8008CBC0), then a large one with a blast (0x8008D56C, 0x8008D914 with attack 5,000) and sound 17, and from then on smoke from its six points every 5 ticks (table 0x800AC0D0: 56 -> points 9, 14-17; 55 -> 10, 18-22; 54 -> 11, 23-27). Only piece 56 ends the mission (event hull_lost)"
+   "note": "the hull in three pieces, 30,000 each (handler 3). The hook watches all three (table 0x800AC0B8 = 56, 55, 54): a broken piece (its data word +0 = 0xFFFF) gets 41 ticks of small explosions (one every 4th tick within 500 of its first point, 0x8008CBC0), then a large one with a blast (0x8008D56C, 0x8008D914 with attack 5,000) and sound 17, and from then on smoke from its six points every 5 ticks (table 0x800AC0D0: 56 -> points 9, 14-17; 55 -> 10, 18-22; 54 -> 11, 23-27). Only piece 56 ends the mission (event hull_lost). A broken piece stays where it is, solid: the handler 0x800A51B8 (message 0x8000, a hit: data word +0 less the hit's damage; at 0 or less it becomes 0xFFFF) calls 0x800A50BC, which swaps the section for its wreck record (data +0x10 = the model, +0x14..+0x23 = the box) and clears its controller, and for all three pieces that record is the model and box the piece already has. So nobody falls through a broken piece; it only takes no more hits (read in chat 4i)"
   },
   {
    "section": 57,
@@ -104,7 +107,7 @@
      "jitter": 500
     }
    },
-   "note": "the cruiser (59, carrying placements 10-12 and their wrecks) and the second ship (64), handler 2. The hook steers both (0x800A6058-0x800A615C, state byte 0x800AC144): until the cruiser's x (section word +0x10) reaches the submarine's middle piece's (55) they sail on their own parameters; on that tick both ships' top speed (data word +0) becomes 10; 30 ticks later, and every tick from then on, both get a push (data word +6) of -3 when piece 55's x is below the cruiser's x plus a random number under 500 (0x80015168(500)), else +3. So the cruiser comes alongside and stays there. The hook also copies the cruiser's x to 0x801E4C7C every tick (reader not found)"
+   "note": "the cruiser (59, carrying placements 10-12 and their wrecks) and the second ship (64), handler 2. The hook steers both (0x800A6058-0x800A615C, state byte 0x800AC144): until the cruiser's x (section word +0x10) reaches the submarine's middle piece's (55) they sail on their own parameters; on that tick both ships' top speed (data word +0) becomes 10; 30 ticks later, and every tick from then on, both get a push (data word +6) of -3 when piece 55's x is below the cruiser's x plus a random number from -500 to +499, else +3. The random number is 0x80015168(500) = (rand() + rand() - 0x8000) x 500 >> 15 (boot program, read in chat 4h and again in 4i): most often near 0, not 'under 500' as this note said before. So the cruiser comes alongside and stays there. The hook also copies the cruiser's x to 0x801E4C7C every tick (reader not found)"
   }
  ],
  "points": [
@@ -212,7 +215,8 @@
      56,
      55,
      54
-    ]
+    ],
+    "player_on_floor": 10
    }
   }
  ],
@@ -331,31 +335,6 @@
    ]
   },
   {
-   "id": "win",
-   "src": "code",
-   "once": true,
-   "when": {
-    "after_event": "repairs_done",
-    "radio_idle": true,
-    "player_in_section": [
-     56,
-     55,
-     54
-    ],
-    "note": "0x800A66A8: 0x80058480 says no line is up; the player object's section word (+0x30) is 56, 55 or 54; and its height (+0x0A) is within 10 of the word at +0x2C (less than 10 either way). +0x2C is taken to be the floor height under the AC (guess): standing on the deck, not in the air above it"
-   },
-   "do": [
-    {
-     "message": 153,
-     "box": 200
-    },
-    {
-     "end": "complete",
-     "code": "0x80"
-    }
-   ]
-  },
-  {
    "id": "fall",
    "when": {
     "after_event": "intro",
@@ -411,6 +390,33 @@
     },
     {
      "note": "end countdown set to 1: leave on the next pass"
+    }
+   ]
+  },
+  {
+   "id": "win",
+   "src": "code",
+   "once": true,
+   "note": "Listed last on purpose: on a pass where two endings come true the hook acts on the fall first (0x800A6580 sets its byte, and 0x800A6774 then skips the hull's ending), then the hull's (0x800A6764, which starts the end countdown), and the win only if neither did (0x800A67B8-0x800A6824)",
+   "when": {
+    "after_event": "repairs_done",
+    "radio_idle": true,
+    "player_in_section": [
+     56,
+     55,
+     54
+    ],
+    "player_on_floor": 10,
+    "note": "0x800A66A8: the 'may board' word 0x800AC154 is set; 0x80058480 says no line is up; the player object's section word (+0x30) is 56, 55 or 54 (table 0x800AC0B8); and its height (+0x0A) is less than 10 from the word at +0x2C, either way (0x800A6720-0x800A6754). The engine's ground routine 0x8007E238 writes both words (read in chat 4i): +0x2C = the height of the floor found under the object by the probe 0x8007ABF0 (from the top of its box down to 4,096 below its feet; a floor above the feet counts as at the feet; 0x7FFF when there is none), +0x30 = the map section that floor belongs to (-1 when none). So the win needs the floor under the AC to be a hull piece's, and the AC standing on it, not in the air above it"
+   },
+   "do": [
+    {
+     "message": 153,
+     "box": 200
+    },
+    {
+     "end": "complete",
+     "code": "0x80"
     }
    ]
   }
@@ -498,10 +504,10 @@
   "next_mission": null
  },
  "unsure": [
-  "Player start: that the lift has reached the deck when cutscene 0 ends is worked out, not watched (live test).",
-  "Whether a lift keeps answering 'use' in the fight: riding it back down would take the player under the fall line. Not read.",
-  "Aim markers (type 6): what object word +0x32 = 1 does; whether shots aimed at them are what breaks the hull, or only shots that happen to meet it. The hull pieces take any shot's damage (section handler 3).",
-  "The picker never chooses the player while the player's section is 59 or 60 (0x800A2F3C). 59 is the cruiser; both are outside area box 2 at the start, so this only matters once the cruiser is alongside.",
+  "Player start: that the lift has reached the deck when cutscene 0 ends is worked out (112 of the 120 ticks left, by ACR's lift rule), not watched on the disc (live test).",
+  "The lift in the fight: its handler flips it on message 0x8100 from the player whenever one comes (0x800A4570 has no lock), and riding it back down would take the player under the fall line. Whether a player standing on it can send that message (a 'use', a touch) is not watched. ACR locks the lift for the fight (owner decision 2026-12-02).",
+  "Aim markers (type 6): what object word +0x32 = 1 does. Units that test a sight line do fire at them: a line that ends on a hull piece counts as clear (0x8007DEA4, section type 0x30; chat 4i). The hull pieces take any shot's damage (section handler 3).",
+  "The picker never chooses the player while the player's +0x30 is 59 or 60 (0x800A2F3C): the section of the floor under the player (0x8007E238), so standing on the cruiser or up to 4,096 above its deck. Section 60 is an unused record on this map (its type word is -1). The cruiser is outside area box 2 at the start, so this only matters once it is alongside.",
   "Helicopters outside area box 1 get message 8 from the box routine every tick if their object word +0x36 has bit 0x100 (0x800A5958); their handler treats 8 like an ordinary think. Who sets bit 0x100 was not found (their set-up writes +0x36 = 2).",
   "The blast when a hull piece goes (attack 5,000): its reach (the argument 12) is not decoded.",
   "Class 242 point 0: no handler here; what it is for is not known."

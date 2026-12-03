@@ -122,6 +122,30 @@ Tests **73–81** in `../../mapping/ROUND1.md` (pilot wins, radio timing, the ga
 smoke and missiles, the start sequence, the tick rate, the player drop, block 10). New RAM rows (MoA-US missions
 engine) are at the end of `../../ram-map.toml`.
 
+## Chat 4i (2026-12-02): mission 1's spec finished for ACR; four rules read after flying the real map
+
+`specs/moa-m01.json` now carries the keys ACR's runner reads, and ACR flew the mission on its real map for the
+first time (in the sandbox, from the owner's disc pack). That run showed four rules the made-up test maps had
+hidden; each was read on the disc before anything was changed (`mission-spec.md` §2.2, §2.3, §3.10;
+`enemy-units.md` §8a).
+
+- **New keys:** `"wreck": "placement"` on the cannons and the launcher, `"player_on_floor": 10` in the win,
+  `"broken": "stays"` on the hull. Documented with the keys chat 4g / 4h introduced (`rides_lift`, a cutscene's
+  `radio` / `sections`, `steer`, `wreck_smoke`'s `types`). `moa_spec_check.py` checks them against the data half.
+- **"The player's section" is the floor's.** Object +0x30 is the map section of the floor under the object, and
+  +0x2C that floor's height: the ground routine `0x8007E238` writes both. Mission 1's win and its picker read
+  +0x30, so "on the hull" and "on the cruiser" mean what is under the feet. (+0x2C as the floor's height was
+  already in `enemy-units.md` §8b; the spec had called it a guess.)
+- **A broken hull piece stays, solid.** Its wreck record is the model and box it already has (`0x800A50BC`).
+- **Sight lines pass breakable structures.** The engine's sight test `0x8007DEA4` is clear when what the ray hits
+  is a section of type 0x30. That is how the cruiser's cannons come to fire at the aim markers inside the hull.
+- **The cannon's own rule, corrected.** `0x801DFAC0` is the section the last hit met (`0x80076690`), not the
+  player's section: a sight line stopped by section 59 or 60 (the cruiser itself) counts as clear.
+- **Corrections in the spec:** the steering's random number is −500 … +499 (`0x80015168`, two rand() calls), and
+  the endings are listed in the order the hook acts on them (the fall, the hull, the win).
+- **Still not watched on the disc:** that the lift has arrived when the intro ends (worked out: 112 of the 120
+  ticks left); what the markers' +0x32 = 1 does; the hull blast's reach.
+
 ## Chat 4g (2026-12-02): Defend Submarine (m1) read in full
 
 `specs/moa-m01.json` is now **full**. Every hook of module FDAT 5 was read (only the every-tick hook `0x800A6058`
