@@ -93,8 +93,9 @@ the mission runner needs its own version of (or can drop, for drawing and sound 
 | `0x8007438C` | engine | 11 | 8 | recompute object's map section | `0x8006C48C` same high | code |
 | `0x800785E8` | engine | 10 | 8 | move a section, carrying objects (lifts) | `0x8007079C` changed medium | guess |
 | `0x800537D4` | engine | 9 | 9 | sound box (ambient sound while inside a box) | `0x8004BC80` same high | code |
-| `0x80058480` | engine | 9 | 8 | message box idle? | `0x80050834` same high | code |
-| `0x80058770` | engine | — | — | open a message box (chat 4e): no queue; drops the new line while the same text is in any of the 8 boxes or a box with a higher priority (= the caller's box number: COM 200, radio 0) is showing (`0x800587B0`–`0x800587D4`), or while box `*0x800AE678` +0x10 is busy | — | code |
+| `0x80058480` | engine | 9 | 8 | message box idle: the box on screen (+0xA4) has no text, so none waits either (chat 4f) | `0x80050834` same high | code |
+| `0x80058770` | engine | — | — | open a message box (corrected chat 4f; chat 4e read "no queue"): 8 boxes in a ring at `0x800AE5D8` (0x14 each: +0x0C flags, +0x0D rank, +0x10 text; +0xA0 next free, +0xA4 on screen). Drops the new line if the next free box is busy (8 waiting) or any box holds the same text or a higher rank (`0x800587A4`–`0x800587D4`); else it **waits** in the next free box. Rank > 0: `0x80058578` clears every lower-rank box (on screen too) and closes the gap. Rank −1 (not used by missions): replaces the box on screen. Args: `0x80058B1C(flags, rank, n)` → layout `0x800588A8` (codes M L W C P) | — | code |
+| `0x800592BC` | engine | — | — | message box updater, once a frame (from `0x80068980`): state +0xA8 — 0 open (4 frames, parses B N V X: `X`n plays XA 64 + n, `V`n XA 176 + 64 × type + n), 1 type one letter a frame (drawer `0x80058C4C`: bytes ≥ 0x80 are letters, ≥ 0xF0 two bytes; `W`n waits n), 2 hold ≥ 31 frames and while a play-once XA is playing (`0x80059570`), 3 close (4 frames), then the next box. Life = max(letters + 41, voice + 5) frames | — | code |
 | `0x80072FD0` | engine | 9 | 9 | map-section helper | `0x8006B260` same high | guess |
 | `0x8007C134` | engine | 9 | 8 | set animation with callback | `0x8007427C` values high | guess |
 | `0x80052B24` | engine | 8 | 7 | sound helper | `0x8004B010` same high | guess |
