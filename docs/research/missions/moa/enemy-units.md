@@ -303,7 +303,7 @@ meaning of the 0x10 / 0x20 bit. Muzzle flash is set on the step of a shot.
 |---|---|---|---|---|---|
 | `turret-burst` (`turret-10000`) | 5:1 (model 171) | 5,000 (picker limit 10,000; checked at the think) | 10,000; −768…+256; ±2,047 | 16 a step; **the whole unit turns** (yaw is the object's own yaw) | on aim: **5 shots, one every 2 steps, then 2 steps' pause; the cycle is 12 steps** (counter 10 → 0, a shot on even counts). No line-of-sight test. First shot 1 step after it first aims. Handler `0x800A19D4`, per step `0x800A17D0` |
 | `turret-single` (`turret-10000`) | 5:2 (model 172) | 5,000 | 10,000; −512…+256; ±2,047 | 16; whole unit turns | needs line of sight (re-tested every 10 steps); on aim **1 shot, then 60 steps** (the wait runs every step, aimed or not). `0x800A1E18`, `0x800A1C18` |
-| `cannon-20000` | 1:2 (model 152) | 10,000, through **mission 1's own picker** (below) | 20,000; −512…+256; ±2,047 | 16; whole unit turns | same rule as `turret-single`: line of sight every 10 steps, **1 shot, then 60 steps**. Line of sight counts as clear while the map section the engine keeps at `0x801DFAC0` is section 59 or 60 `guess`: the player is on the submarine. When destroyed it spawns placement number (object +0x106) on its own spot, same position and angles (a wreck) unless +0x106 is 255. `0x800A3480`, `0x800A3198` |
+| `cannon-20000` | 1:2 (model 152) | 10,000, through **mission 1's own picker** (below) | 20,000; −512…+256; ±2,047 | 16; whole unit turns | same rule as `turret-single`: line of sight every 10 steps, **1 shot, then 60 steps**. A sight test that comes back blocked still counts as clear when what stopped it is **map section 59 or 60, the cruiser the gun stands on** (`0x800A31C4`–`0x800A3200`: it reads `0x801DFAC0`, where the engine's hit routine leaves the section of the polygon it met, `0x80076674`–`0x80076690`; read in chat 4i, replacing the earlier `guess` that this was the player's section). With the engine's own rule (a sight line that ends on a breakable structure is clear, §8a note below) this is how the cannons come to fire at the submarine's aim markers. When destroyed it spawns placement number (object +0x106) on its own spot, same position and angles (a wreck) unless +0x106 is 255. `0x800A3480`, `0x800A3198` |
 | `launcher` | 1:3 (model 153) | 12,500 (mission 1's picker, limit 25,000) | none | none | first volley 200 steps after it appears; then, once the think has found a target: **6 seeking missiles, one every 8 steps**, from muzzle pairs 0…5, then 200 steps. Missile type 4 (§9). Spawns a wreck like 1:2. Mission 15's launcher (§4b) is the same code with 4 missiles. `0x800A3988`, `0x800A3710` |
 | `emitter-3` (`other`) | 7:2 (model 169) | never asleep | none | none | **does not aim and needs no target.** A 176-step cycle: a shot at step 0, 50 and 100 from muzzle pairs (0,1), (2,3), (4,5) in turn, straight along the muzzle (level), then a 76-step pause. First cycle starts 25 steps after it appears. The shot is a MoA-only kind (engine `0x8008E794`, not decoded: a beam or flame `guess`), attack 1,000, impact 4, sound 191. It computes line of sight every 10 steps and never uses it. `0x800A22C4`, `0x800A1F80` |
 | `turret-b` | 8:2, 10:2 (model 173), **checked line by line** | (object +0x104) ÷ 2 | **range = object +0x104**, a per-placement value the engine fills in at spawn (which placement field: not traced, live test 101); −708…+1,024; ±2,048 | 32 to aim, 16 back | line of sight every 10 steps; on aim **1 shot, then 30 steps** (wait runs every step); first shot no sooner than 20 steps after it appears; the shot's range is set to +0x104 too. Command 1 (opened) is set while it has a target in the box. PP's family B has no line-of-sight call. `0x800A19F0`, `0x800A17FC` |
@@ -311,10 +311,20 @@ meaning of the 0x10 / 0x20 bit. Muzzle flash is set on the step of a shot.
 "On aim" for the fixed guns = this step's turn was smaller than a full turn step on both axes. With no target in
 the box the gun goes back to centre at the same rate.
 
+**The engine's sight test** (`0x8007DEA4`, read in chat 4i; 14 call sites in 10 mission modules): the ray
+routine `0x8007DE28` from the unit to its target (object +0x50). Nothing hit: clear. Something hit: clear only if
+the map section that was hit has **type 0x30** (the section record's word +6), else blocked. Type 0x30 marks the
+breakable structures `data`: 157 sections on the 20 maps (mission 0's generator, mission 1's three hull pieces,
+mission 2's 54, and sections on maps 4, 6, 7, 11, 12 and 16). The other values of that word, counted on the 20
+maps: 0 plain (3,404), 0x10 door (116; mission 1's hatch), 0x12 (64) and 0x19 (6) not checked (door and lift
+parts `guess`), 0x18 lift (11), 0x1A ship (3), 0x32 (4, map 3 only, not read). So a unit sees a target that stands
+in or behind a breakable structure, and its shot then hits the structure.
+
 **Mission 1's own target picker** (`0x800A2DC0`, also at `0x800A34FC`; used by 1:1, 1:2 and 1:3): the engine's
 picker with one change. The **player counts four times closer** than it is, so these units prefer the player over
-the submarine, **unless the player stands in map section 59 or 60** (player object +0x30): then the player is never
-picked. **Checked line by line in chat 4g** (`0x800A2DC0`; three copies in the module: `0x800A18BC` used by the
+the submarine, **unless the player stands in map section 59 or 60** (player object +0x30: the section of the floor
+under the object, written with the floor's height +0x2C by the ground routine `0x8007E238`; so "on the cruiser"
+means its deck under the feet, standing or up to 4,096 above it): then the player is never picked. **Checked line by line in chat 4g** (`0x800A2DC0`; three copies in the module: `0x800A18BC` used by the
 helicopter's think, `0x800A2DC0`, `0x800A34FC`). It walks the 16 objects from the player's (`0x801E7248`), skips
 its own team (+0x36 & 7) and skips the player while the fight is frozen (M+0x0C & 0x400); flat half-distance under
 limit ÷ 4; the engine's sharing between team-mates; then for the player only: section 59 or 60 → never, else

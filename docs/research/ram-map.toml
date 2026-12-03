@@ -6156,10 +6156,10 @@ src = "missions/moa/enemy-units.md §8d"
 addr = 0x801DFAC0
 size = 4
 type = "ptr"
-name = "mission_current_section_ptr"
+name = "mission_last_hit_section_ptr"
 disc = "MoA-US"
-what = "[missions] Pointer the mission 1 cannon compares with map sections 59 and 60 (0x801CFAB0 + 64 × n) to count line of sight as clear; taken as the player's / camera's current section"
-status = "guess"
+what = "[missions] The map section (pointer, 0x801CFAB0 + 64 × n) of the polygon the engine's hit routine last recorded: written at 0x80076690 (the hit's record goes to 0x801DFABC). Mission 1's cannon reads it after a blocked sight test and counts sections 59 and 60, its own ship, as clear (0x800A31C4)"
+status = "code"
 src = "missions/moa/enemy-units.md §8a"
 
 [[var]]
