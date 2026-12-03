@@ -232,3 +232,16 @@ does, who sets the 0x100 bit for message 8, the reach of the hull blast.
 - No clock and no failure of its own (only AC destroyed and out of area). Placement 21 (flag 0x40, no model) is
   never made. Turret range 8,000 (placement disc +0x1E).
 
+
+## Chat 4s (2026-12-03): Board Spaceship (m10) read in full
+
+- **`specs/moa-m10.json` is `full`.** The module's own code (`0x800A15E0`–`0x800A3FC4`): the every-tick hook
+  `0x800A3BF0`, a live init `0x800A3AB4` (boxes from points 0 and 1, as m8's init), four type handlers, no point
+  handlers. The flyer (type 1) is mission 9's type-2 code and the turret (type 2) mission 8's; compared with
+  `cmpfn.py`. The flyer is now read line by line: `enemy-units.md` §8e.
+- **Radio:** line 49 once, 20 ticks after control. Lines 50 and 51 come 19 and 139 ticks after the player first
+  enters point 1's box, and are dropped if William dies first. William's death: arena rank 15 at once, no line.
+- **Win:** entering point 0's box (the spaceship) drops the pad for 50 ticks; then the win cutscene (code 0x200:
+  lines 52-54 from the survivor), COM 153 and code 0x80. William is optional.
+- No clock, no failure of its own and no area boxes: the only way to fail is AC destroyed. Placement 4 (a prop on
+  the player's team) is made and filmed by the win cutscene; nothing tests it.

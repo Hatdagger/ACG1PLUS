@@ -442,7 +442,7 @@ One frame, four machines. **Movement** (state routine + a movement routine, per 
   at 0 the second weapon is armed and the counter is set back to 20. So with the target in both boxes the unit
   fires about 10 gun shots, then its second weapon, and repeats; with the target only in the second box, the
   second weapon comes every 21 steps plus its delay.
-- `flyer-indoor` has no trigger box. Every **100 steps** it flips a coin; on heads it changes between gun mode and
+- `flyer-indoor` has no trigger box. Every **101 steps** (§8e) it flips a coin; on heads it changes between gun mode and
   energy mode (and clears its burst and wait). Its running lights blink every step.
 - Mission 3 / 13 flyers do not think while the mission word `0x800A0DC2` is 0xFFFF `guess` on what sets it.
 - Weighted picks (between the two distances; by current command; hold = 1): from hold: 2 ×15, 4, 5, 6, 7 ×10 each.
@@ -465,6 +465,52 @@ One frame, four machines. **Movement** (state routine + a movement routine, per 
   thinks every step instead of every 16th. Who sets bit 0x100 was not found.
 - Sounds: 129 (3:3), 188 (4:1), 131 (1:1), 190 (9:2) loop while flying. 1:1 spins a model part every step (a
   rotor `guess`).
+
+### 8e. `flyer-indoor` read line by line (mission 10, chat 4s)
+
+Mission 10's type 1 (placements 6-8, 35-39). Its handler `0x800A2D1C`, state `0x800A1F00`, per step `0x800A2488` and
+dying `0x800A2BE8` are mission 9's type-2 code (`0x800A3BB8`, `0x800A2D9C`, `0x800A3324`, `0x800A3A84`) but for link
+addresses; the think `0x800A297C` differs only in its table addresses (compared with `cmpfn.py`). Addresses below
+are module 10's.
+
+- **Made** (`0x800A2D1C`): team 2, burst counter +0x47 = 10, wait +0x48 = 10, mode +0x110 = 0 (gun), mode clock
+  +0x114 = 100.
+- **Think** (`0x800A297C`, messages 0, 3 and 4; 1 and 2 only roll the dice, 5 and 0x8100 do nothing): the engine
+  picker `0x8007931C` at any distance (limit 0x7FFFFFFF); d = its distance value (twice the flat distance).
+  d ≥ 20,000 → command 2. Else half the time (rand & 0x20 = 0) it keeps its command; else d > 8,000 → 2, d < 2,000
+  → 3, between → a weighted pick by its command (`0x800151B4`, tables `0x800A9610`-`0x800A965F`: weights then
+  commands). The tables are the helicopter's (§8d) except from command 2: 2 ×10, 4 ×5, 5 ×5. Message 4 (landing)
+  clears +0x49 unless it is 255 and bit 0x10 of +0x36, then thinks.
+- **Goal** (`0x800A2838`): every new command rolls the target plus x, z −4,000…+3,999 and 0…1,999 above
+  (`0x80015138`), goal kind 0 (`0x8007B598`). The helicopter's.
+- **Mover** (`0x800A1BA4`, installed by the state routine through `0x800A15E0`): turns toward the goal
+  (`0x8007BBAC`: by the type entry's word +8, which is 64 here if it is `params_u16[2]` as ACR reads it for the
+  helicopter, `guess` on the word). Commands 2-9 add half a unit vector (2,048 64ths) along its facing + (table
+  `0x800A0EF0`) 0, 0x800, 0x200, −0x200, 0x400, −0x400, 0x600, 0xA00 and cap the flat speed at 3,840 (60 a step);
+  any other command brakes by 128 a step (`0x80014790`, cap 0xF00). **Height** (y down): floor = object +0x2C
+  (the ground query `0x8007E238`); with no floor (0x7FFF) the player's height (`0x801E7252`). Speed y: +256 when
+  the goal offset y (`0x8007B7B0`) is below it, else −128; then +256 more when it is higher than floor − 384, and
+  −128 more when it is lower than floor − 128 (only while alive, +0x49 = 255); held to −1,280…+9,600 (climb at most
+  20 a step, sink at most 150). A heavy hit (command 0x81) skips the turn and sinks (+256) while +0xDA counts down.
+  It also calls `0x8007E19C(obj, 400, 300, 500)` each step (an effect `guess`: smoke when hurt).
+- **Per step** (`0x800A2488`): ground query; sound 190 at its position (`0x80052B24`); running lights: +0x164
+  bit 0x200 flips every step, colour bytes +0x152..+0x154 = 60, 40, 20 or 180, 160, 140. Not alive (+0x49 ≠ 255):
+  the explosion (`0x800A18C4` with record `0x800A95CC`), then removed (`0x8007EE04`).
+  - **Mode clock**: while +0x114 is not 0 it loses 1; at 0 it is set to 100 and on rand & 7 < 4 the mode +0x110
+    flips and the counter and wait are cleared. So **a coin flip every 101 steps**.
+  - **Energy mode** (+0x110 = 1): it turns to face **the player** at once (`0x80014E9C` toward object
+    `0x801E7250`, facing +0x12), whatever its target.
+  - **Gun mode** aim (`0x800A2134`): joint 5 / 4; sight test `0x80079828` on its target (+0x50): 10,000, pitch
+    ±512, yaw ±512; the gun pitch +0x7E and yaw +0x80 turn 32 a step; aimed when both end within 32. Out of the
+    box both go back toward 0. On aim: wait > 0 → it loses 1 (and 1 more below); else counter 0 → 10 (no shot); else
+    a shot on even counts, then the counter loses 1, and at 0 the wait is 10. So **5 shots, one every 2 steps,
+    then wait 10**. Shot record `0x800A95F0`: joint 5, class 0 sub-kind 0 (plain shot A), speed 900, range 10,000.
+  - **Energy mode** aim (`0x800A22CC`): joint 8 / 1, the same box; turns the gun pitch and **its whole body**
+    (+0x12) 32 a step; aimed when both end within 32. Fire as above but the counter starts at 6 and the wait is 30:
+    **3 shots, one every 2 steps, then wait 30**. Shot record `0x800A0F10` (copied to the stack): joint 8, class 2
+    sub-kind 6 = **the player's B billboard shot, row 6** (model 26, `enemy-ac.md` §12.1), speed 720, range 10,000.
+  - Both shots take attack and impact from its placement record (RAM +0x1C u16, +0x20 byte = disc +0x18, +0x1C).
+  - The wait then loses 1 every step, so it counts 2 a step while aimed and 1 while not.
 
 ## 9. Shot records and seeking missiles (code)
 
