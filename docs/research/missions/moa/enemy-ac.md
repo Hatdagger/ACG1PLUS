@@ -292,7 +292,8 @@ from engine tables (addresses in §3) that this chat did not dump.
   spawners, byte for byte; `../../weapon-map.md` §2 describes every field.
 - ~~The lead formula (`0x800155DC`).~~ **Chat 4j (§12):** the main program's aim-ahead routine, the one the
   player's own lock uses; the weapon's lead value is its number of passes.
-- Open after chat 4j: the four-legs state routine and the movement routines, line by line (§12 has the map);
+- Open after chat 4j: ~~the four-legs state routine and the movement routines, line by line~~ (**read in chat 4k,
+  §12.6**; the blade movers `0x800A31E4` / `0x800A33A4` and the biped's are still unread);
   cannon numbers 1 and 2 against the player's list; the C spawner's extra argument 0x31 on cannon 6.
 - Mission 19's own routines; glider commands 0x49 / 0x4A; which leg type is class 1 / 2 / 3; flag 0x100 in the team
   word (set on most named Ravens, clear on Hercules and the final boss).
@@ -432,6 +433,54 @@ one exception: Goldy's arms hit for 1,530 in the mission against the part's 2,12
 | +0x5734 | `0x800A7940` | 878 | four-legs / tank state (modules 6, 7, 9, 11 only): **not read line by line** |
 | +0x64EC | `0x800A86F8` | 37 | its per tick (§12.3) |
 | +0x6580 | `0x800A878C` | 19 | its set-up |
+
+### 12.6 Chat 4k (2026-12-02): how a four-legged AC moves `code`
+
+Read line by line in module 11 (Goldy, Super Bow): the four-legs state routine `0x800A7940` (+0x5734), its
+ground mover `0x800A2640` (+0x0434), the air mover `0x800A2914` (+0x0708) and the command issuer `0x800A3FD8`
+(+0x1DCC). Object +0x46 = 0xC0 while airborne; +0x6C = the current animation; +0xD4 / +0xD6 / +0xD8 = speed x / y /
+z (64ths of a unit, y down); +0x12 = facing.
+
+- **Ground = glide, never a boost.** Walk commands 0x01-0x08 start the matching walk animation (2, 4, 6, 9, 0xC,
+  0xF, 0x11, 0x13 for commands 1, 2, 3, 4, 5, 6, 7, 8; helper `0x800A248C`) and install the ground mover. The
+  animation is only the look: each tick the mover turns toward the target (`0x8007BBAC`, object +0x7A), adds
+  record +0x1E along facing + the command's offset (table `0x800A0EF0`: 1 = 0, 2 = +0x200, 3 = −0x200, 4 = +0x400,
+  5 = −0x400, 6 = +0x800, 7 = +0x600, 8 = +0xA00; direction = (−sin, cos)) and scales the flat speed down to
+  record +0x20. Stand (0x00, or any other command in this mover) brakes by record +0x1E a tick to 0
+  (`0x80014790`). While moving on the floor it puts down dust from the record's joint pairs, one pair a tick in turn.
+- **The boost commands 0x30-0x37 do nothing** in this state routine (jump table `0x800A15F8` sends them to the
+  end). The issuer still sends them; mission 11's records have none.
+- **Jump (0x40), legs class 2:** stops first if still sliding (`0x800A78B8`), then plays animation 0x16 (crouch)
+  with the engine's `0x8007BCBC`; when it ends, the state routine takes the animation's own lift-off speed (× 64)
+  and goes airborne with animation 0x19 and the air mover. Legs class 1 (and object +0x46 = 0xC0) skips the
+  crouch.
+- **Air (0x41-0x4B):** air animations 0x1A, 0x20, 0x21, 0x1B, 0x22, 0x23, 0x1C, 0x1D, 0x1E, 0x1F, 0x18 and the air
+  mover, turn = record +0x22. Each tick: the height goal's offset (`0x8007B7B0`) is at or above the AC → speed y
+  −= lift (record +0x16), thrust on (flame bits, boost sounds +0x3A / +0x3B: `0x800A220C`, `0x800A22B4`); else (or
+  command 0x4B, fall) speed y += 256 up to 9,600 and thrust off (`0x800A228C`). Climb is held to record +0x18.
+  Sideways: record +0x1A along the command's offset (table `0x800A0F10`: 0x41 = 0, 0x42 = +0x200, 0x43 = −0x200,
+  0x44 = +0x800, 0x45 = +0x600, 0x46 = +0xA00, 0x47 = +0x400, 0x48 = −0x400), held to record +0x1C; no command
+  brakes by +0x1A ÷ 4.
+- **The height goal** (issuer `0x800A3FD8`): (own floor if object +0x107 = 1 or no target, else the target's
+  height) − rand(object +0x104) − 100, fixed when the command is issued. An air command while flying keeps the old
+  goal 70 % of the time. A ground command while airborne becomes 0x41 with the goal at +0x7FFF (straight down). An
+  air command on the ground is issued as 0x40, and nothing new is taken during the crouch (animation 0x16).
+- **Landing = command 0x60 in this routine** (not a stagger, as §5 has it for the biped: `guess` there): from an
+  air animation it goes on as the matching ground command (0x1A → 1, 0x20 → 2, 0x21 → 3, 0x1B → 6, 0x22 → 7,
+  0x23 → 8, 0x1C → 4, 0x1D → 5, 0x18 / 0x19 → 0) with landing sound 14 (table `0x800A1AD0`).
+- **Off a ledge:** more than 50 below the feet with nothing under them (`0x8007AB64`) → command 0x4B, speed (0, 256,
+  0); a walking AC keeps its glide speed (× 128 of the animation's) and goes on as 0x41 (`0x800A23F4`).
+- 0x61 = animation 0x24 (down) with thrust off; 0x80 / 0x81 = the engine's knock-back (`0x8007D50C`, `0x8007D4BC`
+  with the air mover); 0x20 / 0x21 = blade (animations 0x38 / 0x2F, movers `0x800A31E4` / `0x800A33A4`, not read:
+  neither mission 11 AC swings).
+
+Mission 11 in numbers: glide 640 a tick up to 3,840 (60 units a tick, top in 6 ticks); air 256 up to 2,048 (32 a
+tick: half the glide); lift 64 up to 4,736; turn 512 a tick (a full turn in 8). Neither handler sets +0x104 or
++0x107, so the height goal is 100 above the player's height when the command comes up.
+
+**Goldy's gun:** the player parts with model 40 (C row 0, one shot) are WG-FGI-00, AW-RF105, AW-RF120, WR-S50 and
+WR-S100; Goldy's attack 1,530 is AW-RF105's own (§12.4 compared it with AW-RF120's 2,120). So Goldy's arm guns are
+most likely AW-RF105's (Armored-CoreR's importer names it so; its #256).
 
 ## How we know
 
