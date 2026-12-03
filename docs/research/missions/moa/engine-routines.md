@@ -94,6 +94,7 @@ the mission runner needs its own version of (or can drop, for drawing and sound 
 | `0x800785E8` | engine | 10 | 8 | move a section, carrying objects (lifts) | `0x8007079C` changed medium | guess |
 | `0x800537D4` | engine | 9 | 9 | sound box (ambient sound while inside a box) | `0x8004BC80` same high | code |
 | `0x80058480` | engine | 9 | 8 | message box idle? | `0x80050834` same high | code |
+| `0x80058770` | engine | — | — | open a message box (chat 4e): no queue; drops the new line while the same text is in any of the 8 boxes or a box with a higher priority (= the caller's box number: COM 200, radio 0) is showing (`0x800587B0`–`0x800587D4`), or while box `*0x800AE678` +0x10 is busy | — | code |
 | `0x80072FD0` | engine | 9 | 9 | map-section helper | `0x8006B260` same high | guess |
 | `0x8007C134` | engine | 9 | 8 | set animation with callback | `0x8007427C` values high | guess |
 | `0x80052B24` | engine | 8 | 7 | sound helper | `0x8004B010` same high | guess |

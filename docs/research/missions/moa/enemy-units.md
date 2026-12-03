@@ -62,11 +62,28 @@ energy class.
   (`0x80079424` … `0x80079498`). So six enemy MTs spread over the player and the allies: a machine already picked
   by k others counts (1 + k) ÷ 6 as near.
 - **Shots have no sides** (chat 4c): every shot's step calls the sweep `0x800730A4` → `0x8007A310`, which tests all
-  16 objects and skips only the shooter (shot +0x8) and objects with bit 4 of +0x32; the hit dispatcher
+  16 objects and skips only the shooter (shot +0x8) and objects with bit 4 of +0x32 (the test is `andi 4`,
+  `0x8007A374`: value 4; chat 4e: the spawn `0x8007EBC8` only ever sets value 2 there, and the only code setting 4
+  is mission 3's, `0x800A21B4` / cleared `0x800A21F0`, on an object that rises while it is set, its cannon `guess`); the hit dispatcher
   `0x80089654` and the damage routine `0x8007AF00` test no team either. So a stray shot hurts anyone it touches,
   enemy MTs included. (ACR keeps sides for shots: owner decision 2026-12-01.)
 - **Damage to enemies** `0x8007AF00`: plain attack, or attack × (8 − energy class) ÷ 8 + 1 for energy hits. Hit
   flag 0x40 starts smoke, 0x80 a burn (damage ÷ 16 a step for 100 steps).
+- **Smoke and burn, read in full (chat 4e).** Damage `0x8007AF00`: flag 0x40 → object +0x3A = hit record +2 (the
+  attack; halved only when the target is the player object `0x801E7248` and bit 0 of `0x8004541C` is clear,
+  `0x8007AF70`…`0x8007AF98`); flag 0x80 → +0x3E = loss >> 4, +0x3C = 100 (`0x8007AFAC`…`0x8007AFB8`). Both are
+  set before the loss comes off. Per step `0x8007E6A8`: smoke = one sprite 0x11C + rand & 3 a step, then +0x3A − 1;
+  burn (`0x8007E85C`…`0x8007EA0C`) = one sprite 0x128 at the middle (y − height ÷ 2) with ±16 jitter on each
+  axis, size from the smaller of +0x28 / +0x2A, then AP +0x168 −= +0x3E (no defence, floor 0), then the object's
+  hit routine (+0x64) with a record of flags 0x17 and that damage, then +0x3C − 1. A record's +2 is used for both
+  the attack (`0x8007AE38`, `0x8007AEAC`) and the smoke length.
+- **Who carries the bits in the missions (chat 4e, all 20 modules + FDAT 207):** no one but the player.
+  Mission units' own shots are built with flags 0x17 (or 0x27) in code; no other flag constant of that shape
+  is stored in any module (the 0x7F / 0x9F / 0xEF hits are colours). The 19 enemy-AC records (spec `brain`)
+  have weapon flags (+0x4E + 40k + 0x22) of 0x17 / 0x27 only and blade flags (+0x3C) of 0, 0x07, 0x17 or 0x27.
+  On the player side only WR-RS7 (0x40) and WG-FGI-00 (0x80) have them (`../../mapping/parts-tables.md`).
+  So in MoA's missions the player never smokes or burns; enemies do when the player's rocket or flame shell
+  hits them (or its blast: the blast copies the hit record, `../../mapping/heavy-back-cannons.md`).
 
 ## 3. Kinds by model number (data)
 

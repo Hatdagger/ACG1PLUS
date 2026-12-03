@@ -194,6 +194,13 @@ they were; where that happens was not read.)
   dialog (COM 149 yes → 0x100).
 - Area boxes = event points of class 249 (0xF9; points 0–2 where present): each sets its bit in player block
   +0x08 while the player is inside. Maps without them can't end "out of area".
+  **Read in full (chat 4e):** every engine pass clears bits 0–2 (`0x80052604`) before the point handlers; m2's
+  handler `0x800A3408` sets bit (runtime +0x28 = file byte +22, i.e. box byte 6) when the player object
+  `0x801E7248` +8/+A/+C is inside pos + signed bytes ×256 (file +16..+21 = x, y, z low, then x, y, z high; ends
+  included). The check `0x8005273C` is bits & 7 **== 1**: inside box 0 and outside boxes 1 and 2. Outside box 0
+  is never out of area. Only m2, m8, m15 have area boxes; m8's box 0 has low x above high x (empty), so m8
+  never ends this way. Box 0 inside also sets `0x800A93C8` = 1, and boxes 1 / 2 then copy their limits to player
+  block +0x21E / +0x22E (what reads those: not traced).
 - After a successful Enter Factory (18) the engine sets the next mission to 19 and starts the Final Mission.
 
 ### 3.7 Event points `code`
