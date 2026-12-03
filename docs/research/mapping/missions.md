@@ -354,7 +354,7 @@ has its own hook.
   has 50 ranks). *n* is the Raven's **arena-0 rank**: the briefings confirm The Wolf "ranked 14th"
   = 14 and William "ranked 15th" = 15. Calls: Regulon 22 (m4), Toll-Keeper 29 (m3), Stalker 16
   (m5), Barrel 18 (m6), Lucky Hopper 27 (m7), Evil Kiss 17 (m8), The Wolf 14 (m9), William 15
-  (m10), Goldy 24 + Super Bow 28 (m11), Hercules 21 (m14). Missions 16–19 make no call. That
+  (m10), Super Bow 24 + Goldy 28 (m11: both calls are made together, once both are destroyed; the two names were swapped here until chat 4j, 2026-12-02: the arena roster has rank 24 = Super Bow, rank 28 = Goldy), Hercules 21 (m14). Missions 16–19 make no call. That
   bit 1 is the arena's own "beaten" bit is likely but not checked against the arena code `?`
   (for the arena / save lanes: a mod that adds Ravens to missions should call it too).
 
@@ -375,7 +375,7 @@ Placement = the record number (0x801E6748 + 44 × N), AP = its +0x1A. Sections =
 | 8 | Cavern Invasion | destroy **Evil Kiss** (placement 4, AP 18,000; msgs 41–43) → msg 44 "Evacuate immediately!" → **reach the exit box** (event point 4: x −4,768 … −2,976, y −1,780 … 12, z −9,536 … −7,232) | — |
 | 9 | Enter Abandoned Mine | no end call in the module. Destroying **The Wolf** (placement 4, AP 18,000; msgs 45–47) unlocks door section 169 (clears its locked-message byte); when that door opens, msg 48 "Your target is that container. Retrieve it."; **touch the container** = event point 1 (kind 5, message 153, no part) | — |
 | 10 | Board Spaceship | **reach the exit box** (event point 0); the pad is then ignored for 50 frames, script 0x200. **William** (placement 5, AP 10,000; msgs 49–51) is optional | — |
-| 11 | Attack Terrorists | destroy **Goldy and Super Bow** (placements 4 and 5, AP 13,000 each, spawned at start with script; msgs 55–58) | — |
+| 11 | Attack Terrorists | destroy **Goldy and Super Bow** (placements 4 and 5, AP 13,000 each, spawned at start with script; msgs 55–58). Read in full in chat 4j (spec `moa-m11.json`): placement 4 = Goldy, 5 = Super Bow; the opening cutscene shows lines 95 / 96; lines 55–58 come 9, 129, 249 and 369 ticks after control; both Ravens are marked beaten together, at the win | — |
 | 12 | Assist MTs | destroy the six enemies (**placements 4–9**, AP 5,000, list `0x800AA0D8`) | **all three allies** (placements 10, 11, 12, list `0x800AA0F0`) destroyed: each death shows msg 102/103/104, then msg 59 "My squad has been destroyed", 158 |
 | 13 | Assault Transports | **every placement destroyed** (briefing: trucks x3 = placements 4–6, AP 3,000; MTs x4 = placements 7–10, AP 4,000); when fewer than 8 are left, msg 93 and 4 reinforcements (placements 11–14, AP 950). **Placement 15** (type 4, AP 20,000) is not a target: on spawn it takes over the camera (M+0x12 = 0xFFFF, M+0x0C bits 0x2400) and it **removes itself** (`0x8007EE04`, so +0x00 = 3) once it is past ±32,000 on x or z, or after its AP hits 0 and it falls; so it never blocks the "all destroyed" check (an intro flyover `?`) | **a truck escapes**: each truck drives the route point 4 → point 5 (z 10,000 → −2,500) from the moment it spawns; reaching the end runs hook +0x08 event 0 (msg 158, 0x100, once, flag `0x800AABFC`) and removes the truck (see "Routes" below) |
 | 14 | Attack Chrome HQ | destroy **placement 4 = Hercules** (Sub-Arena AC, AP 19,000; name from the briefing) | **3-minute timer** (3,960 ticks; msg 60 "Time limit 3 minutes", 61): at 3 ticks left msg 62 "Time is up. Retreat!", script, 158 |

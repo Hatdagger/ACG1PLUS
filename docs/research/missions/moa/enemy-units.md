@@ -484,9 +484,9 @@ Every unit passes the shot spawner `0x8007D774` a small record that sits in its 
 | 0, 8 | `0x8008C478` **seeking missile**, given the target | 1:3, 3:3 / 13:1, 5:3, 6:1 (and 15:2) |
 | 0, 9 | `0x8008DFD4` **bomb cluster** (chat 4g, §8d) | 1:1's drop: table row 0 = 8 bombs |
 | 0, 0xC | plain-shot path with a spread value | big MT's spread gun |
-| 2 | `0x8008F2C8` | 9:2 / 10:1 energy weapon (not decoded) |
-| 7 | `0x8008C5C8` | 5:2 and 1:2 cannon shots (not decoded) |
-| 0 sub 1 and 0xA, 4, 5, 6 | `0x8008C28C`, `0x8008C5C8`, `0x8008FA6C`, `0x8008FFB4`, `0x8008ECD4` | not used by the kinds read so far |
+| 2 | `0x8008F2C8` | 9:2 / 10:1 energy weapon: **the player's B billboard shot**, row = the sub-kind (chat 4j, `enemy-ac.md` §12.1) |
+| 7 | `0x8008C5C8` | 5:2 and 1:2 cannon shots: **the player's timed shell** (the WC-GN230 / WC-IR24 kind), speed 600 (chat 4j, `enemy-ac.md` §12.1) |
+| 0 sub 1 and 0xA, 4, 5, 6 | `0x8008C28C`, `0x8008C5C8`, `0x8008FA6C`, `0x8008FFB4`, `0x8008ECD4` | not used by the kinds read so far. Chat 4j: class 4 = the player's C model shot and class 6 = the D energy streak, row = the sub-kind; enemy ACs use both |
 
 **Missile types**: engine table `0x800986BC`, 40-byte rows (stepped by `0x8008A484`).
 
@@ -502,6 +502,13 @@ Every unit passes the shot spawner `0x8007D774` a small record that sits in its 
   (`enemy-ac.md` §11): not started.
 - Shot kinds not decoded: `0x8008E794` (7:2), `0x8008DFD4` (1:1), `0x8008F2C8` (9:2 / 10:1), `0x8008C5C8` (5:2,
   1:2); the unit of the plain-shot speed value; missile row fields past +0x12.
+- **Chat 4j: these shot kinds are the player's weapon shots.** The missions engine carries the VS engine's
+  weapon-shot spawners (0x1408 higher) and tables (byte for byte): the plain shot `0x8008C038` = family A,
+  `0x8008F2C8` = B, `0x8008FA6C` = C, `0x8008ECD4` = D, `0x8008DFD4` = E (the dispenser: the helicopter's
+  bombs), `0x8008E794` = F (the mine: 7:2's shot), `0x8008C5C8` = the timed shell. Every table field:
+  `../../weapon-map.md` §2; the comparison and the class / sub-kind switch: `enemy-ac.md` §12.1. So the stand-in
+  shots an engine uses for 5:2, 1:2 and 15:3 can become the real ones. Still open: the unit of the plain-shot
+  speed value, missile row fields past +0x12.
 - ~~Which placement field becomes object +0x104~~ **settled (chat 4b):** the spawn copy `0x8007EB00` writes the
   RAM record's +0x22 … +0x2B to object +0x104 … +0x10D (`0x8007EC18`), i.e. **disc placement bytes 0x1E … 0x27**
   (already in `../../mapping/missions.md` "Mission objects" as a table row; nobody had joined the two). So:
