@@ -137,7 +137,7 @@ Not understood: +0x15, +0x26 … +0x2B, +0x2E. `guess`: +0x28 = 0xFFFF everywher
 | Offset | Type | Meaning |
 |---|---|---|
 | +0x00 | u16 | **kind**: 0 or 0x80 = aimed gun (arm); 1 = lock-on launcher; 2 = cannon |
-| +0x02 | u16 | **shot code**. Kind 0: high byte ≠ 0 → top nibble 2 / 4 / 6 picks an engine shot table (`0x80097F28` 24-byte rows, `0x800981C8` 36-byte rows, `0x80097DCC` 24-byte rows), next nibble = row, 7 = fixed speed 600; high byte 0 → bullet table `0x80096740` (28-byte rows) row = low nibble. Kind 1: low nibble < 11 → missile table `0x80096858` (8-byte rows), else special launcher (value − 11). Kind 2: low nibble 0–9 = which cannon shot (ten engine spawners), table `0x800968B8` (6-byte rows: speed, recoil, …, reload). Bits: 0x10 = fire the whole burst in one tick; 0x20 = (kind 1) wait for the full lock count; 0x40 = alternate between the two muzzle pairs; 0x80 = (kind 1) spread index |
+| +0x02 | u16 | **shot code**. Kind 0: high byte ≠ 0 → top nibble 2 / 4 / 6 picks an engine shot table (`0x80097F28` **40**-byte rows, `0x800981C8` 36-byte rows, `0x80097DCC` 24-byte rows), next nibble = row, 7 = fixed speed 600; high byte 0 → bullet table `0x80096740` (28-byte rows) row = low nibble. Kind 1: low nibble < 11 → missile table `0x80096858` (8-byte rows), else special launcher (value − 11). Kind 2: low nibble 0–9 = which cannon shot (ten engine spawners), table `0x800968B8` (6-byte rows: speed, recoil, …, reload). Bits: 0x10 = fire the whole burst in one tick; 0x20 = (kind 0) fire along the gun's angles, (kind 1) wait for the full lock count; 0x40 = alternate between the two muzzle pairs; 0x80 = (kind 1) spread index. **Chat 4j: these tables and spawners are the player's weapon shots; the code is a player weapon's model number (§12)** |
 | +0x04 | u8 | passed into the shot (meaning per shot type, not read) |
 | +0x05, +0x06 / +0x07, +0x08 | u8 | muzzle joints (from, toward) / second pair |
 | +0x0B | s8 | arm pose while this weapon is held (object +0x84) |
@@ -287,15 +287,155 @@ from engine tables (addresses in §3) that this chat did not dump.
 
 ## 11. Open
 
-- Shot tables (`0x80096740`, `0x80096858`, `0x800968B8`, `0x80097DCC`, `0x80097F28`, `0x800981C8`) and the ten
-  cannon spawners: values per row.
-- The lead formula (`0x800155DC`).
+- ~~Shot tables (`0x80096740`, `0x80096858`, `0x800968B8`, `0x80097DCC`, `0x80097F28`, `0x800981C8`) and the ten
+  cannon spawners: values per row.~~ **Settled in chat 4j (§12):** they are the VS engine's weapon tables and
+  spawners, byte for byte; `../../weapon-map.md` §2 describes every field.
+- ~~The lead formula (`0x800155DC`).~~ **Chat 4j (§12):** the main program's aim-ahead routine, the one the
+  player's own lock uses; the weapon's lead value is its number of passes.
+- Open after chat 4j: the four-legs state routine and the movement routines, line by line (§12 has the map);
+  cannon numbers 1 and 2 against the player's list; the C spawner's extra argument 0x31 on cannon 6.
 - Mission 19's own routines; glider commands 0x49 / 0x4A; which leg type is class 1 / 2 / 3; flag 0x100 in the team
   word (set on most named Ravens, clear on Hercules and the final boss).
 - Left / right sign of the direction offsets; record bytes +0x15, +0x26 … +0x2B, +0x2E.
 - Mission 6: Barrel's only weapon has range 0 in the file; whether mission code changes it was not checked.
 
+## 12. Chat 4j (2026-12-02): what the weapons fire, the lead, the set-up; mission 11's pair
+
+Read for the enemy-AC player Armored-CoreR needs (first mission: Attack Terrorists). Addresses are **mission 11's**
+(library start `0x800A220C`); "+0x…" is the offset from the library start, the same in every module (§1).
+
+### 12.1 Every mission shot is one of the player's weapon shots `code` + `data`
+
+The missions engine (FDAT 207) carries the VS engine's (FDAT 209) weapon-shot spawners and tables unchanged.
+Compared in the sandbox: each table byte for byte, and the first 120 instructions of each spawner after masking
+link addresses. The spawners sit `0x1408` higher than in the VS engine. Both engines load at `0x80050DD8`, so
+FDAT 207 file offset = address − `0x80050DD8`.
+
+| Shot | Missions spawner | VS spawner | Missions table (row) | VS table |
+|---|---|---|---|---|
+| A bullet streak | `0x8008C038` | `0x8008AC30` | `0x80096740` (28) | `0x80091198` |
+| B billboard shot | `0x8008F2C8` | `0x8008DEC0` | `0x80097F28` (**40**, not 24 as §3 said) | `0x80092980` |
+| C model shot | `0x8008FA6C` | `0x8008E664` | `0x800981C8` (36) | `0x80092C20` |
+| D energy streak | `0x8008ECD4` | `0x8008D8CC` | `0x80097DCC` (24) | `0x80092824` |
+| E dispenser | `0x8008DFD4` | `0x8008CBCC` | `0x80097EB8` (28) | `0x80092910` |
+| F mine | `0x8008E794` | `0x8008D38C` | — | — |
+| timed shell | `0x8008C5C8` | `0x8008B1C0` | — | — |
+| seeking missile | `0x8008C478` | `0x8008B070` | types `0x800986BC` (40) | `0x80093114` |
+| launcher table | — | — | `0x80096858` (8) | `0x800912B0` |
+| cannon table | — | — | `0x800968B8` (6) | `0x80091310` |
+
+So `../../weapon-map.md` §2 (families, every table field, what each player weapon fires) describes mission shots
+too, and an engine that already plays the player's weapons has every mission shot.
+
+**The generic spawner `0x8007D774`** (units, and the AC's gun and launcher) picks by the shot record's word +0
+(`0x8007D898`…): bits 12–14 = **class**, bits 8–11 = **sub-kind**. Class 0 → by sub-kind: 0 = A (look taken from
+the record), 1 = `0x8008C28C`, 8 = seeking missile (type = record +0xA), 9 = E dispenser; class 2 = **B, row =
+sub-kind**; class 4 = **C, row = sub-kind**; class 5 = `0x8008FFB4`; class 6 = **D, row = sub-kind**; class 7 =
+the timed shell at speed 600. This names the kinds `enemy-units.md` §10 left undecoded: the class-2 "energy
+weapon" of 9:2 / 10:1 is a B shot, the class-7 shot of 5:2, 1:2 and 15:3 is the timed shell (the player's
+WC-GN230 / WC-IR24 kind), and 7:2's `0x8008E794` is the mine.
+
+**An AC weapon's shot code is a player weapon's model number:**
+- **Gun** (`0x800A51D4`, +0x2FC8; mission 6 `0x800A9AA4`): the code's high byte goes into the shot record as
+  class and sub-kind (`0x800A54A0`). High byte 0 → A, row = low nibble (model 0–9; the whole look is copied from
+  the table row into the record, `0x800A52C0`–`0x800A5354`); `0x2r` → B row r (model 20 + r); `0x4r` → C row r
+  (model 40 + r); `0x6r` → D row r (model 60 + r); `0x7…` → timed shell. The speed used for the lead is the
+  row's (+8 for A, +0 for B / C / D; 600 for class 7). Low byte: 0x10 = the whole burst in one tick; 0x20 = fire
+  along the gun's angles (record bit 15); 0x40 = take the two muzzle pairs in turn (by the parity of the shots
+  left). Range handed over = the weapon's range + 400. Hit record = the weapon's flags, attack, impact.
+- **Launcher** (`0x800A5578`, +0x336C; mission 6 `0x800A9E48`): low nibble < 11 → row of the launcher table =
+  the player's missile model: byte +0 = **missile type** (row of `0x800986BC`), byte +1 → record +0xE, u16 +4 /
+  +6 = random start direction (rand(n) − n ÷ 2 on each axis); shot record sub-kind 8. Low nibble ≥ 11 → sub-kind 9
+  (the dispenser) with record +0xA = code − 11. Bits: 0x10 = every locked missile in one tick (else one a tick);
+  0x20 = waits for the full lock count; 0x40 = muzzle pairs in turn; 0x80 = fan index (missiles left × 2). The
+  code's high byte is not read.
+- **Cannon** (`0x800A49F8`, +0x27EC; mission 6 `0x800A92C8`): low nibble through a jump table (module 11
+  `0x800A0F58`): 0 and 9 = an A streak with its own look (sprite 7, width 20, trail 3, sound 4: WC-CN35's; 9 the
+  same with other colours); 1 = B row 7; 2 = B row 6; 3 = timed shell, after a sight-line test (`0x8007DEA4`);
+  4 = B row 5; 5 = D row 1; 6 = C row 3 (with an extra argument 0x31, not read); 7 = C row 1; 8 = C row 2. The
+  player's cannon models agree for 4, 5 and 6 (WC-XP4000, WC-XC8000, WC-01QL); `weapon-map.md` lists 1 = B #6 and
+  2 = B #7, the other way round (which note is right: open).
+
+### 12.2 Aim, lock and lead (`0x800A4770`, +0x2564) `code`
+
+Called by all three weapon routines with (object, weapon, 0, shot speed):
+1. Muzzle position from the weapon's first joint pair (`0x8007A1BC`); none → not on aim.
+2. Sight test `0x80079828` from the muzzle with the weapon's range and box (+0x12 … +0x1A). Not seen, or the
+   "inside the box" bit (result +0x16 bit 1) clear → lock counters cleared, not on aim. **No wall test:** in the
+   whole library the sight-line test `0x8007DEA4` has one caller, cannon 3 (`0x800A4DDC`); the think and the
+   per-tick routine call none. So an enemy AC fires its gun and its launcher at a target behind a wall (the
+   shots then hit the wall).
+3. **Lock counter** (every weapon kind): object +0x13B counts up to the weapon's "ticks per lock" (+0x1E); when
+   it is there and the weapon is a launcher, object +0x13C (locks) gains one, up to +0x1C, and the counter
+   restarts.
+4. **Lead**: with weapon +0x11 ≠ 0 it calls the main program's aim-ahead `0x800155DC(muzzle, object +0x10, shot
+   speed, target position, target's movement, …, passes = weapon +0x11)`. The target's movement is its position
+   now less the position kept at object +0x114 on the last call. With lead 0 it aims straight at the target.
+   `0x800155DC` is the routine the player's own lock uses (Armored-CoreR has it: "aiming ahead", refined once per
+   pass).
+5. Writes the arm angles (+0x7E pitch; yaw to +0x82 for a gun, +0x80 otherwise) and returns 1.
+
+### 12.3 Set-up `code`
+
+- Common set-up `0x800A620C` (+0x4000): mode (+0x4B) and move set (+0x138) = 0; **object +0x16C × 4** (the
+  spawn's copy of the placement's AP; what reads it afterwards was not followed, the hit level `0x8007B354`
+  `guess`); the three clocks (+0x132, +0x134, +0x4C) = now; lock counters cleared; then one think (message 0)
+  and one call of the state routine with the current command.
+- Biped set-up `0x800A786C` (+0x5660): state `0x800A6508`, think `0x800A4214`, per tick `0x800A5A70`, hit
+  `0x800A5ECC`, then the common set-up.
+- Four-legs / tank set-up `0x800A878C` (+0x6580; modules 6, 7, 9, 11): the same with state `0x800A7940` and per
+  tick `0x800A86F8` (+0x64EC), which is the plain per tick followed by a sound whose loudness follows object
+  +0x12A (it falls by 256 a tick).
+
+### 12.4 Mission 11's pair `code` + `data`
+
+Both type handlers (`0x800A1B00`, `0x800A1B44`): team word 0x102, the record, the four-legs set-up, and then
+**per tick = the plain `0x800A5A70`** (written after the set-up, so the sound wrapper is dropped). Neither sets a
+fly height or a waypoint group. Radio line 57 calls both "four-legged ACs", so legs class 2 = four legs.
+
+| | **Goldy** (type 1, placement 4; pilot Ideal, arena rank 28) | **Super Bow** (type 2, placement 5; pilot Superb Hunter, rank 24) |
+|---|---|---|
+| Gun | code `0x4050`: C row 0 = player gun model 40 (AW-RF120's shot), two at once, one from each arm | code `0x2000`: B row 0 = model 20 (WG-HG512's) |
+| Launcher | `0x08B8`: launcher row 8 (WM-PS-2's): up to 3 locks, waits for all 3, all leave in one tick, fanned | `0x080A`: row 10 (WM-SMSS24's): up to 4 locks, one missile a tick |
+| Cannon | — | `0x0006`: cannon 6 = C row 3 (WC-01QL's) |
+| Blade | none | attack set, reach 0: never swings |
+
+Which is which was a `guess` before (and the ranks were the wrong way round in `missions.md`): the arena roster
+on the disc has rank 24 = AC Super Bow (hand gun, blade, missiles, cannon) and rank 28 = AC Goldy (weapon arms,
+missiles, no blade), and each record's weapon numbers are that build's parts' own (attack, range, reload), with
+one exception: Goldy's arms hit for 1,530 in the mission against the part's 2,120.
+
+### 12.5 The library, routine by routine (offsets from the library start)
+
+| Offset | Mission 11 | Instr. | What |
+|---|---|---|---|
+| +0x0000 … +0x0280 | `0x800A220C` … `0x800A248C` | 32, 10, 28, 7, 45, 38, 109 | seven small helpers (not read; the last two have 17 and 13 callers) |
+| +0x0434, +0x0708, +0x09F0, +0x0CF4, +0x0FD8, +0x1198, +0x1478 | `0x800A2640`, `0x800A2914`, `0x800A2BFC`, `0x800A2F00`, `0x800A31E4`, `0x800A33A4`, `0x800A3684` | 181, 186, 193, 185, 112, 184, 65 | **movement routines**, installed by the state routines through the engine (`0x8007D160`, `0x8007D4BC`, `0x8007CEBC`, `0x8007C290`, `0x8007CD04`); `0x800A2914` is the one both state routines install most. Not read |
+| +0x157C, +0x164C, +0x1758 | `0x800A3788`, `0x800A3858`, `0x800A3964` | 52, 67, 114 | not read |
+| +0x1920 | `0x800A3B2C` | 232 | waypoint goal pick (§6) |
+| +0x1CC0, +0x1D1C, +0x1D74 | `0x800A3ECC`, `0x800A3F28`, `0x800A3F80` | 23, 22, 22 | not read |
+| +0x1DCC | `0x800A3FD8` | 143 | command issuer (§5) |
+| +0x2008 | `0x800A4214` | 343 | think (§4) |
+| +0x2564 | `0x800A4770` | 162 | weapon aim, lock, lead (§12.2) |
+| +0x27EC | `0x800A49F8` | 503 | cannon |
+| +0x2FC8 | `0x800A51D4` | 233 | gun |
+| +0x336C | `0x800A5578` | 220 | launcher (then a 21-instruction distance helper at +0x36DC) |
+| +0x3730, +0x380C | `0x800A593C`, `0x800A5A18` | 55, 22 | not read |
+| +0x3864 | `0x800A5A70` | 279 | per tick (§4) |
+| +0x3CC0 | `0x800A5ECC` | 208 | hit (§7) |
+| +0x4000 | `0x800A620C` | 39 | common set-up (§12.3) |
+| +0x409C | `0x800A62A8` | 78 | the biped's walk mover (installed eight times by the biped state) |
+| +0x41D4 | `0x800A63E0` | 74 | not read (10 callers) |
+| +0x42FC | `0x800A6508` | 1,241 | biped state (§5) |
+| +0x5660 | `0x800A786C` | 19 | biped set-up |
+| +0x56AC | `0x800A78B8` | 34 | not read (10 callers) |
+| +0x5734 | `0x800A7940` | 878 | four-legs / tank state (modules 6, 7, 9, 11 only): **not read line by line** |
+| +0x64EC | `0x800A86F8` | 37 | its per tick (§12.3) |
+| +0x6580 | `0x800A878C` | 19 | its set-up |
+
 ## How we know
 
 Disassembly of the work packs in the sandbox (capstone), a routine fingerprint over all 20 modules (the library
-matches in every one), and the dump tool over every record. No game code or disc bytes in this doc.
+matches in every one), and the dump tool over every record. No game code or disc bytes in this doc. Chat 4j: the
+same, plus table and routine comparisons between FDAT 207 and FDAT 209, and the arena roster and part numbers as
+Armored-CoreR's importer writes them from the same disc (in the sandbox only).

@@ -13,7 +13,7 @@ the mission runner needs its own version of (or can drop, for drawing and sound 
 | `0x8002C0F4` | exe | 269 | 20 | BIOS rand() (A0:2F) | `—` inside 8002C054 (mid) | code |
 | `0x8007BBAC` | engine | 154 | 20 | turn object toward (uses turn helper) | `0x80073CF4` same high | guess |
 | `0x8007A1BC` | engine | 138 | 20 | joint world position | `0x80072360` values high | guess |
-| `0x80079508` | engine | 134 | 20 | object matrix setup | `0x800716AC` same high | guess |
+| `0x80079508` | engine | 134 | 20 | clock: now (refresh counter `0x80016710`, 16 bits, 60 a second) | `0x800716AC` same high | code |
 | `0x80055190` | engine | 133 | 20 | draw-queue helper | `0x8004D63C` same high | guess |
 | `0x800136E0` | exe | 113 | 17 | turn angle toward (max step) | `0x80013D28` same high | code |
 | `0x80052F78` | engine | 104 | 20 | play sound at a position (fades over 8,000–10,000) | `0x8004B464` same high | guess |
@@ -24,7 +24,7 @@ the mission runner needs its own version of (or can drop, for drawing and sound 
 | `0x800151B4` | exe | 87 | 20 | random pick helper (exe) | `0x800157F0` same high | guess |
 | `0x8007DF0C` | engine | 81 | 20 | muzzle / shot effect | `0x80075FC8` values high | guess |
 | `0x80079828` | engine | 72 | 20 | sight test (range + angle box) | `0x800719CC` values high | code |
-| `0x80079528` | engine | 66 | 20 | object matrix setup (variant) | `0x800716CC` same high | guess |
+| `0x80079528` | engine | 66 | 20 | clock: time since t (now − t, 16 bits) | `0x800716CC` same high | code |
 | `0x8007B598` | engine | 61 | 20 | set object state | `0x800736EC` values high | code |
 | `0x8007B024` | engine | 60 | 20 | start dying (AP reached 0) | `0x80073168` values high | code |
 | `0x8007EE04` | engine | 60 | 20 | destroy object (mark placement destroyed) | `0x80076B7C` same high | code |
@@ -75,7 +75,7 @@ the mission runner needs its own version of (or can drop, for drawing and sound 
 | `0x8007CD04` | engine | 21 | 20 | stepper installer c | `0x80074E4C` values high | guess |
 | `0x8007D4BC` | engine | 21 | 20 | stun setter | `0x800755E8` values high | guess |
 | `0x80082674` | engine | 21 | 20 | ? | `0x8007A308` values high | guess |
-| `0x80096740` | engine | 21 | 20 | effect record table (28-byte records) | `—` inside 800952D0 (mid) | code |
+| `0x80096740` | engine | 21 | 20 | bullet type table = the player's A shot table (28-byte rows; `enemy-ac.md` §12.1) | `—` inside 800952D0 (mid) | code |
 | `0x800137A8` | exe | 20 | 20 | math helper (exe) | `0x80013DF0` same high | guess |
 | `0x8005C5A0` | engine | 20 | 20 | renderer queue | `0x80054954` same high | guess |
 | `0x80014E9C` | exe | 16 | 13 | distance / angle helper (exe) | `0x800154D8` same high | guess |
@@ -133,8 +133,8 @@ the mission runner needs its own version of (or can drop, for drawing and sound 
 | `0x8007358C` | engine | 1 | 1 | map collision (flags 0x10/0x100/0x200/0x400) | `0x8006B6A0` changed low | guess |
 | `0x80079ED0` | engine | 1 | 1 | ? | `0x80072074` values high | guess |
 | `0x8008AD24` | engine | 1 | 1 | object movement helper | `0x800827B8` same high | guess |
-| `0x8008C5C8` | engine | 1 | 1 | effect | `0x80084020` via_calls medium | guess |
-| `0x8008E794` | engine | 1 | 1 | effect (MoA only) | `—` only_moa - | guess |
-| `0x8008ECD4` | engine | 1 | 1 | effect | `0x80085F38` values high | guess |
-| `0x8008FA6C` | engine | 1 | 1 | effect | `0x80086C50` changed low | guess |
+| `0x8008C5C8` | engine | 1 | 1 | shot: timed shell (VS `0x8008B1C0`; `enemy-ac.md` §12.1) | `0x80084020` via_calls medium | code |
+| `0x8008E794` | engine | 1 | 1 | shot F: mine (VS `0x8008D38C`; MoA only) | `—` only_moa - | code |
+| `0x8008ECD4` | engine | 1 | 1 | shot D: energy streak (VS `0x8008D8CC`) | `0x80085F38` values high | code |
+| `0x8008FA6C` | engine | 1 | 1 | shot C: model shot (VS `0x8008E664`) | `0x80086C50` changed low | code |
 | `0x8009043C` | engine | 1 | 1 | spark effect (MoA type 4) | `—` only_moa - | code |

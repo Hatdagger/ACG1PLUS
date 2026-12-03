@@ -122,6 +122,34 @@ Tests **73–81** in `../../mapping/ROUND1.md` (pilot wins, radio timing, the ga
 smoke and missiles, the start sequence, the tick rate, the player drop, block 10). New RAM rows (MoA-US missions
 engine) are at the end of `../../ram-map.toml`.
 
+## Chat 4j (2026-12-02): Attack Terrorists (m11) read in full; what enemy ACs fire
+
+The owner picked the enemy ACs as the next job, with Attack Terrorists as the first mission (two ACs, nothing
+else on the map). This chat did the reading; nothing is built yet.
+
+- **`specs/moa-m11.json` is `full`.** Module FDAT 55 has only its every-tick hook `0x800A1FB8` (the six others
+  are stubs), two AC type handlers and the breakable-structure code. The hook: both ACs are made at once and
+  stand still (their routines are cleared) while cutscene 0 shows the two pilots' lines 95 and 96; then their
+  handlers are run again; Lana's lines 55–58 come 9, 129, 249 and 369 ticks after control; the win is both ACs
+  destroyed, and **only then** are the two Ravens marked beaten, together.
+- **Who is who:** placement 4 = **Goldy** (pilot Ideal, arena rank **28**), placement 5 = **Super Bow** (pilot
+  Superb Hunter, rank **24**). The ranks were the other way round in `missions.md` and the outline. Settled from
+  the arena roster and from each record's weapons (`enemy-ac.md` §12.4).
+- **The 13 structures on the map are breakables** (5,000 each): the module's section handler is the same code as
+  mission 12's, compared instruction for instruction (`mission-spec.md` §5).
+- **Every mission shot is one of the player's weapon shots** (`enemy-ac.md` §12.1). The missions engine carries
+  the VS engine's weapon tables byte for byte and its shot spawners 0x1408 higher. An enemy AC's "shot code" is a
+  player weapon's model number (gun: 20 + row = B, 40 + row = C, 60 + row = D; launcher row; cannon number). This
+  closes `enemy-ac.md`'s "shot tables" gap, and names the shot kinds `enemy-units.md` §10 had as not decoded
+  (class 2 = B, class 7 = the timed shell, `0x8008E794` = the mine).
+- **The lead** is the main program's aim-ahead `0x800155DC`, the one the player's lock uses, with the weapon's
+  lead value as its number of passes (`enemy-ac.md` §12.2). **No wall test** for an enemy AC's gun or launcher.
+- `enemy-ac.md` §12.5: the library routine by routine, with offsets that hold in every module.
+- `engine-routines.md`: `0x80079508` / `0x80079528` are the clock (now / time since), not "object matrix setup".
+- **Not read:** the four-legs state routine (878 instructions) and the movement routines, line by line. That is
+  the next chat's reading, done while it builds the player.
+- Live tests 113–116 in `../../mapping/ROUND1.md`.
+
 ## Chat 4i (2026-12-02): mission 1's spec finished for ACR; four rules read after flying the real map
 
 `specs/moa-m01.json` now carries the keys ACR's runner reads, and ACR flew the mission on its real map for the

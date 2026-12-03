@@ -63,6 +63,7 @@ type decides what the thing *is* in this mission. `units` maps each used type to
 | `role` | `enemy` (fights, counts for "everything destroyed"), `target` (the objective), `ally`, `prop` (no weapons), `vehicle` (drives a route), `cutscene` (only made by a cutscene / the ending) |
 | `brain` | enemy ACs only: module address of the brain data (object +0x110) for chat 2's decoder |
 | `name` | who it is when the briefings / radio say (Raven names) |
+| `pilot` | the pilot's name where the radio speaks with it (m11: the cutscene's two lines are the pilots') |
 | `wreck` | `"placement"`: destroyed, the unit makes the placement that its disc word +0x20 names (object +0x106; 255 = none) on its own spot, with its own angles. m1's cannons and launcher: `0x800A3220` / `0x800A3744` → `0x8007ECEC`, then the copy of object +8…+0x12. The wreck placements carry flag 0x40 (chat 4h) |
 
 Per-placement numbers (position, facing, AP, attack, impact, energy class, map section, trigger zone, flags)
@@ -336,7 +337,7 @@ names `guess`. Angles in 4,096ths of a turn, ranges in world units. "Read" = the
 | `drone-missile` (was `gun-fixed`) | 10,000; −512…+128; ±512 against the body | — | **read (§8b): it moves** (the `mt-short` frame, 30 a tick). After 20 ticks with the target in the box it faces it for 10 ticks and fires 2 seeking missiles (type 9) | 5:3 |
 | `turret-b` | range = object +0x104 (per placement); −708…+1,024; ±2,048 | 32 / 16 | **checked line by line (§8a)**: line of sight every 10 ticks, 1 shot then 30 ticks, first shot after 20 ticks | 8:2, 10:2 |
 | `flyer-indoor` (was `walker-10000`) | 10,000; ±512; ±512 (both weapons) | 32 | **read (§8d): it flies** 128–384 above the floor, 60 a tick. Every 100 ticks a coin flip swaps gun mode (5 shots one every 2 ticks) and energy mode (faces the player, 3 shots one every 2 ticks, 30 ticks) | 9:2, 10:1 |
-| `enemy-ac` | from its weapon table | — | **read (chat 2): `enemy-ac.md`**. No bytecode: a 1,348-byte parameter record at object +0x110 played by a shared library that is in every module: every 16 ticks dice for mode → move set → action (command codes: walk / boost / fly in 8 directions, jump), weapon dice, per-tick aim and fire with lead | see §4.1 |
+| `enemy-ac` | from its weapon table | — | **read (chat 2): `enemy-ac.md`**. No bytecode: a 1,348-byte parameter record at object +0x110 played by a shared library that is in every module: every 16 ticks dice for mode → move set → action (command codes: walk / boost / fly in 8 directions, jump), weapon dice, per-tick aim and fire with lead. **Its weapons fire the player's weapon shots**: the record's shot code is a player weapon's model number (chat 4j, `enemy-ac.md` §12) | see §4.1 |
 | `vehicle` | — | 96 a tick | drives a route of event points (m7, m13), see `missions.md` "Routes" | 7:3, 13:2 |
 | `aim-marker` | — | — | **read (chat 4g)**: no model, no routines, the player's team: what mission 1's picker aims at besides the player (the submarine) | 1:6 |
 | `prop` | — | — | no weapons; may be a one-hit target (AP 1) or scenery | 0:1, 0:3, 1:4, 1:5, 3:1, 3:2, 5:4, 6:4, 7:1, 8:4, 10:3, 13:4, 16:4, 17:3 |
@@ -361,7 +362,7 @@ and, for some, +0x104 = fly-height range (3,000 in m3). The brain code is the sa
 | 8 Cavern Invasion | 1, 3 | `0x800A7C4C`, `0x800A81D4` | Evil Kiss (placement 4, rank 17) and one more |
 | 9 Enter Abandoned Mine | 3 | `0x800AB594` | The Wolf (placement 4, rank 14) |
 | 10 Board Spaceship | 4 | `0x800A96A4` | William (placement 5, rank 15) |
-| 11 Attack Terrorists | 1, 2 | `0x800A87D8`, `0x800A8D1C` | Goldy (4, rank 24), Super Bow (5, rank 28) |
+| 11 Attack Terrorists | 1, 2 | `0x800A87D8`, `0x800A8D1C` | Goldy (placement 4, rank **28**), Super Bow (placement 5, rank **24**). Corrected in chat 4j: the ranks were the other way round; settled by the arena roster and each record's weapons (`enemy-ac.md` §12.4) |
 | 14 Attack Chrome HQ | 1 | `0x800A8018` | Hercules (placement 4, rank 21) |
 | 16 Eliminate Intruders | 1, 3 | `0x800A9408`, `0x800A99F8` | Nine-Ball (placement 30) and the intruders |
 | 17 Defend Laboratory | 1, 2 | `0x800A7CC0`, `0x800A8204` | Hustler One (placement 10) and the waves |
@@ -383,11 +384,11 @@ Grouped by identical code across the 20 modules (signature of the handler and th
 | Kind | Where (mission:handler) | What it does (`code` where read) |
 |---|---|---|
 | `door` | 0:0, 1:0, 2:0, 5:0, 6:0, 7:0, 9:0, 14:0, 16:0, 18:0, 19:0 | sliding door. Params (bytes): +6 locked COM line (0 = unlocked), +8 / +9 open / close sound, +0x0A stays open, **+0x0B = 1 automatic** (opens when the player's box overlaps the door's, exe `0x80012BAC`), else opens on "use" (message 0x8100). Opening clears section flag 0x100 (solid). Controller state 1 = opening. Commands 0x8200 + 0 open / 1 open and unlock / 2 close state |
-| `breakable` | 0:1; 2:1, 12:0 (same code as each other, close to 0:1) | breakable structure: param u16 +0 = HP; shots (message 0x8000) take the hit's damage; at 0 it explodes and is either swapped for a wreck (param +0x10) or removed; then runs the stored event at param +6 (kind, a, u16 b, c, d) through the dispatcher (§3.7). **Kind 1 only unlocks** (`0x80090990`: shows line c, clears the locked line of a doors from b; it sends no door command, so the doors stay shut until used): m0's device (a 2, b 153, c 160), m2's gate locks 69 → 141 and 70 → 72. **Kind 9 calls the mission's hook with b**: m2's production line 143 (b 0). `code` (m0, m2; chat 4b) |
+| `breakable` | 0:1; 2:1, 12:0, **11:0** (same code as each other, close to 0:1; 11:0 compared instruction for instruction in chat 4j: 13 structures of 5,000, no event, no wreck) | breakable structure: param u16 +0 = HP; shots (message 0x8000) take the hit's damage; at 0 it explodes and is either swapped for a wreck (param +0x10) or removed; then runs the stored event at param +6 (kind, a, u16 b, c, d) through the dispatcher (§3.7). **Kind 1 only unlocks** (`0x80090990`: shows line c, clears the locked line of a doors from b; it sends no door command, so the doors stay shut until used): m0's device (a 2, b 153, c 160), m2's gate locks 69 → 141 and 70 → 72. **Kind 9 calls the mission's hook with b**: m2's production line 143 (b 0). `code` (m0, m2; chat 4b) |
 | `lift` | 1:1, 5:1, 7:1, 9:1, 16:1, 18:1, 19:1 | elevator: a section that moves between two heights in steps when used (0x8100) or commanded (0x8200), carrying what stands on it; plays its sound at the ends `code` (m1, shape) |
 | `lift-call` | 7:2, 16:2, 18:2 | switch: when the player uses it, calls the lift in its first linked section `code` (m7) |
 | `sub-hull` | 1:3 (sections 54, 55, 56) | the submarine's hull in three pieces, 30,000 each (handler `0x800A51B8`): a hit takes its damage off data word +0; at 0 or less the word becomes 0xFFFF and the piece is swapped for its wreck record, which is itself: **it stays, solid** (`"broken": "stays"`, §2.2). Section type 0x30, so sight lines pass it (§3.10). Mission 1's hook then makes the explosions and smoke; only the loss of 56 fails the mission `code` (chats 4g, 4i) |
-| one-off | 1:2 (the two ships; mission 1's hook steers them, §2.2 `"steer"`; the handler itself is read only in ACR's notes), 3:0, 4:0, 6:1, 6:2 (the deck nodes 132 / 133), 7:3, 10:0, 11:0, 16:3 | not read |
+| one-off | 1:2 (the two ships; mission 1's hook steers them, §2.2 `"steer"`; the handler itself is read only in ACR's notes), 3:0, 4:0, 6:1, 6:2 (the deck nodes 132 / 133), 7:3, 10:0, 16:3 | not read |
 
 ## 6. Map file chunks (MoA mission maps, FDAT 5n + 4) — leftovers settled
 
