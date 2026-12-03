@@ -292,7 +292,7 @@ from engine tables (addresses in §3) that this chat did not dump.
   spawners, byte for byte; `../../weapon-map.md` §2 describes every field.
 - ~~The lead formula (`0x800155DC`).~~ **Chat 4j (§12):** the main program's aim-ahead routine, the one the
   player's own lock uses; the weapon's lead value is its number of passes.
-- Open after chat 4j: ~~the think and the issuer line by line~~ (**chat 4l, §12.7**); ~~the four-legs state routine and the movement routines, line by line~~ (**read in chat 4k,
+- Open after chat 4j: ~~the think and the issuer line by line~~ (**chat 4l, §12.7**); ~~the weapon routines~~ (**chat 4m, §12.8**); ~~the four-legs state routine and the movement routines, line by line~~ (**read in chat 4k,
   §12.6**; the blade movers `0x800A31E4` / `0x800A33A4` and the biped's are still unread);
   cannon numbers 1 and 2 against the player's list; the C spawner's extra argument 0x31 on cannon 6.
 - Mission 19's own routines; glider commands 0x49 / 0x4A; which leg type is class 1 / 2 / 3; flag 0x100 in the team
@@ -518,6 +518,48 @@ Read in module 11 for Armored-CoreR's enemy-AC player (its #257): the think `0x8
 - **Air mover** (`0x800A2914`), signs: climb while the goal offset y ≤ 0 (y down: the goal at or above); the climb
   cap (record +0x18) applies after either branch; the fall cap 9,600 only while falling. No command 0x41 – 0x48:
   brake by record +0x1A ÷ 4 with the cap at +0x1C (`0x80014790`: cap the length, then take the step off).
+
+### 12.8 Chat 4m (2026-12-03): the weapons, line by line `code` + `data`
+
+Read in module 11 for Armored-CoreR's enemy-AC player (its #258): the per tick `0x800A5A70` (+0x3864), the aim
+`0x800A4770` (+0x2564), the gun `0x800A51D4` (+0x2FC8), the launcher `0x800A5578` (+0x336C) and the cannon
+`0x800A49F8` (+0x27EC). Object fields: +0x47 shots left in the burst / missiles left in the salvo, +0x48 the wait,
++0x6D the fire animation (0xFF none), +0x139 the weapon held, +0x13A the one the think wants. Adds to §4 and §12.2:
+
+- **Swap** (`0x800A5C1C`): only with the wait (+0x48) at 0 and held ≠ wanted: held = wanted; a biped kneeling
+  (command 0x22, legs class 0) is sent 0x23 (stand); the lock counter, locks and +0x47 are cleared. Then +0x84 =
+  −1, nothing more while swinging (0x20 / 0x21), the blade's wait, and the held weapon by its kind (0 / 0x80 gun,
+  1 launcher, 2 cannon; none with record +0x4C = 0).
+- **Aim:** the lock counter (+0x13B) counts while on aim up to the weapon's ticks per lock (+0x1E); there, **only
+  a launcher** gains a lock (up to +0x1C) and the counter restarts; other kinds leave it at the top. Off aim (not
+  seen, or outside the box) both are cleared; a missing muzzle joint returns 0 without clearing them. The
+  target's movement for the lead is its position now less the one stored at +0x114 on the last on-aim call with a
+  lead (stored then). Arm angles are cleared off aim.
+- **Gun:** lead speed = the row's (A +8; B / C / D +0; 600 for 0x7…). The fire animation running → nothing (the
+  wait does not count down then). A wait → wait − 1, nothing more. No burst: needs on aim, then
+  (BIOS rand() & 0xFF) ≤ the fire byte (+0x0F), burst = +0x10. Then one shot (bit 0x10: all left), each: +0x47 − 1,
+  and with bit 0x40 the first pair when what is left is odd, else the second; without 0x40 always the first.
+  **A running burst does not check the aim again.** After the last: +0x6D = the fire animation (+0x0C), wait =
+  +0x20. Every shot also lights the muzzle flash (+0x150 |= 0xF0, colour bytes +0x156..+0x158 = 180 / 160 / 140).
+- **Launcher:** arm angles cleared, +0x84 = the pose. A wait → wait − 1. No salvo: aim (speed 0); needs locks,
+  the dice, and with bit 0x20 all of them; salvo (+0x47) = the locks, then locks and counter = 0. **The aim is not
+  called while a salvo runs.** A target with bit 8 in its +0x38 makes each launch tick fail on rand < 0x4000. Each
+  missile: +0x47 − 1, the pair as the gun's, fan index (bit 0x80) = what is left × 2 (with 0x40: & ~1), random
+  start turn rand(table +4) − half and rand(table +6) − half, target = +0x50. After the last: wait = +0x20.
+- **Cannon:** aim with the cannon table's +0 as the speed. A biped (legs class 0) fires only kneeling (0x22) with
+  the kneel animation's last frame shown (`0x800A4A70`-`0x800A4A8C`); otherwise, on aim, not airborne and not
+  already kneeling, it is sent 0x22 (`0x800A514C`). An arm-pose animation still moving (the pose's frame flag bit
+  4, `0x800A4AA4`-`0x800A4B34`) holds the shot. A wait → wait − 1. No burst: on aim and the dice, +0x47 = +0x10. The
+  pair by the parity of +0x47 **before** it is lowered. Push back: record +0x24 × table +2 >> 8 along the unit
+  muzzle vector, >> 6, off the speed (+0xD4..); on the ground states 2 / 3 it restarts the walk with the ground
+  mover. Then the shot, +0x47 − 1, +0x6D = the fire animation, **wait = the cannon table's +5**, and the wait is
+  lowered once more on the same tick (`0x800A5194`).
+- **Cannon table `0x800968B8`** (data): +0 speed, +2 kick, +5 the enemy cannon's wait. Rows 0, 1, 2, 4, 5, 6: 500
+  / 32 (6: 256) / 2; row 3 (the timed shell): 600 / 256 / 36; row 7: 800 / 256 / 2. So every enemy cannon but the
+  grenade type may fire again 2 ticks after a shot (mission 11's Super Bow: chance 121/256 a tick).
+- **Gun shot direction:** the spawner `0x8007D774` takes the shot's way from the muzzle pair (toward − from),
+  i.e. along the arm the aim has bent; with record bit 15 (code bit 0x20) another branch (not followed).
+
 
 ## How we know
 
