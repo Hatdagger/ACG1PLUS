@@ -116,7 +116,7 @@ A condition is one object; several keys in one object must **all** hold. Combine
 | `{"section_gone": s}` | map section s was removed (broken) | section +0x06 = −1 |
 | `{"point_gone": p}` | event point p removed itself (watchers, pickups) | point +0x06 = −1 |
 | `{"point_used": p}` | the player used event point p this tick (the blade button with the point in reach, §3.7) | `0x80090E30` |
-| `{"player_in_box": {"point": p}}` | the player is inside point p's box (centre ± signed bytes × 256) | missions 8, 10 |
+| `{"player_in_box": {"point": p}}` | the player is strictly inside point p's box (centre ± signed bytes × 256; low < p < high on each axis: m8 `0x800A235C`, m10 `0x800A3CBC`) | missions 8, 10 |
 | `{"player_in_section": [s…]}` | the floor under the player AC belongs to one of these map sections (standing on it or in the air above it; §3.10) | player obj +0x30 |
 | `{"player_on_floor": n}` | the player's feet are less than n from the floor under them, either way (§3.10) | player obj +0x0A against +0x2C; m1 `0x800A6720` |
 | `{"player_below_y": y}` | player y (down is +) is greater than y (fell into the sea) | m1 |

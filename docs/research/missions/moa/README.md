@@ -8,7 +8,7 @@ Chat 1 of 4 of the plan in Project doc `claude/moa-missions-acr-plan.md` (2026-1
 | File | What |
 |---|---|
 | `mission-spec.md` | the spec format (`acg1-mission-spec/1`), the rules every mission shares, the unit-kind catalogue, section gimmicks, map-chunk leftovers |
-| `specs/moa-m00.json` … `moa-m19.json` | the logic half of all 20 missions: **m00, m01, m02, m11, m12, m14 and m15 are full** (every hook read; see the chat sections below); the other 13 are **outlines** (objectives, failures, spawns and steps from `../../mapping/missions.md`, units from the survey) |
+| `specs/moa-m00.json` … `moa-m19.json` | the logic half of all 20 missions: **m00, m01, m02, m08, m11, m12, m14 and m15 are full** (every hook read; see the chat sections below); the other 12 are **outlines** (objectives, failures, spawns and steps from `../../mapping/missions.md`, units from the survey) |
 | `engine-routines.md` | the 127 engine / exe routines MoA missions call, with plain names (121 named, 6 `?`) |
 | `../../../tools/mapping/missions/moa_mission_data.py` | makes the data half on the player's PC (positions, AP, texts, cutscene headers); never commit its output |
 | `../../../tools/mapping/missions/moa_spec_check.py` | checks every spec against the data half (all 20 pass) |
@@ -216,4 +216,19 @@ does anything; event, results, on-destroy and map set-up are stubs). What change
 
 Not settled (in the spec's `unsure`): that the lift has arrived when the intro ends, what the markers' +0x32 = 1
 does, who sets the 0x100 bit for message 8, the reach of the hull blast.
+
+## Chat 4r (2026-12-03): Cavern Invasion (m8) read in full
+
+- **`specs/moa-m08.json` is `full`.** The module's own code (`0x800A1550`–`0x800A259F`, before the shared enemy-AC
+  library at `0x800A25A0`) is small: the every-tick hook `0x800A2300`, a live init `0x800A21C4`, four type handlers
+  and three point handlers. The point handlers are the same code as mission 1's (area boxes, sound box) and
+  mission 2's (the WX-ED2 pickup); compared with `cmpfn.py`.
+- **Init** builds two boxes from points 3 and 4 (centre ± signed bytes × 256). The hook tests the player strictly
+  inside them.
+- **Radio:** lines 41, 42 and 43 are not tied to Evil Kiss's death: they come 19, 139 and 259 ticks after the
+  player first enters point 3's box (near Evil Kiss's ledge), and are dropped if line 44 comes first.
+- **Evil Kiss down:** the arena rank call (17) comes on the kill tick; line 44 ("evacuate") 19 ticks later (the
+  outline had it at once), and only from then does the exit box (point 4) win: COM 153, code 0x80.
+- No clock and no failure of its own (only AC destroyed and out of area). Placement 21 (flag 0x40, no model) is
+  never made. Turret range 8,000 (placement disc +0x1E).
 
