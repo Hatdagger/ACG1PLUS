@@ -89,8 +89,8 @@ Enemy ACs on the disc (record address from the tool): mission 3 type 4 (Toll-Kee
   step and to exactly one other pool slot, slot = step counter `0x801EA9D4` mod 16 (`0x8007F5F0`). An enemy in slot
   5 thinks on steps 5, 21, 37… So 16 enemies never think on the same step.
 - **Per-tick routine every step** for every object (`0x8007E6A8` → object +0x60).
-- Other messages the think routine handles: **1–3** (senders not traced; the argument is another object, so
-  probably "hit by / bumped by" `guess`): target = that object, then 30% chance (rand < 9,831) to re-pick the move
+- Other messages the think routine handles: **1–3** (senders: §12.9: "the player fired at you", the
+  argument is the player): target = that object, then 30% chance (rand < 9,831) to re-pick the move
   set at once; **4** = landed (clears
   vertical speed and the air flag, re-picks the move set); **8** = blocked by a stage box (argument = the box): go
   to the box centre using the record's obstacle command; **9** = reached the current waypoint (§6).
@@ -215,7 +215,7 @@ not read** (test 89).
 | 0x20 / 0x21 | blade swing on the ground / in the air | air swing flies at the target (4 × lift) |
 | 0x22 / 0x23 | kneel for a cannon / stand up | biped only |
 | 0x60 / 0x61 | stagger / knock-down | from hits |
-| 0x80 / 0x81 | hit recoil on the ground / in the air | from hits with impact |
+| 0x80 / 0x81 | hit recoil on the ground / in the air | from hits with impact (§12.9) |
 
 Speeds are in 64ths of a world unit per tick (the movement step shifts by 6). Example: max boost 7,680 = 120 units
 a tick = about 2,640 units a second at full frame rate.
@@ -245,7 +245,7 @@ two linked points, **+0x2B = the mode to use while heading there**, +0x2C = goal
 - Damage: engine hit routine `0x8007AF00`: AP (object +0x168, plain points from the placement) −= attack, or
   attack × (8 − energy class) ÷ 8 + 1 for energy hits. Same as every non-player object.
 - A hit with impact: kneeling ACs keep kneeling; otherwise recoil command 0x80 (ground) or 0x81 (airborne, or a
-  strong hit when lift ≠ 0), pushed by the hit.
+  hit pushing it up at all, when lift ≠ 0), pushed by the hit. Line by line: §12.9.
 - AP 0: death sequence with the record's explosion set, then the object is removed (placement state 3).
 - Hit flag 0x40 makes the target smoke; 0x80 sets it burning: damage ÷ 16 per tick for 100 ticks (engine, any object).
 
@@ -560,6 +560,64 @@ Read in module 11 for Armored-CoreR's enemy-AC player (its #258): the per tick `
 - **Gun shot direction:** the spawner `0x8007D774` takes the shot's way from the muzzle pair (toward − from),
   i.e. along the arm the aim has bent; with record bit 15 (code bit 0x20) another branch (not followed).
 
+
+### 12.9 Chat 4n (2026-12-03): being hit, and being shot at `code` + `data`
+
+Read in module 11 for Armored-CoreR's enemy-AC player (its piece 4): the hit routine `0x800A5ECC` (+0x3CC0) line by
+line, with the engine's `0x8007B38C` (push), `0x8007B354` (level), `0x8007D50C` (ground knock), `0x8007D4BC` (air
+knock), `0x8007C088` (the ground knock's per tick) and the air mover's hit part `0x800A2940`-`0x800A2974`.
+Corrects and adds to §5 and §7:
+
+- **Order:** the damage routine `0x8007AF00` takes the AP, then calls the object's hit routine (+0x64,
+  `0x8007B000`). In the hit routine: AP 0 → start dying (`0x8007B024`, with a byte from {0x3C, 0x78} by record
+  +0x4B); then, **dead or not**, a hit whose impact (hit record +4) is 0 ends here.
+- **The push** (`0x8007B38C`, called with 0xCCC): k = impact × 0xCCC × 8 >> 12 (6.4 a point). The direction is the
+  shot's (made 4,096 long) plus a sixteenth of the flat line from the hit point to the AC. Flat parts × k >> 13
+  (3.2 world units a tick per point of impact), up / down × k >> 12. Each part is then held to the object's size:
+  ±+0x28 on x and z, ±(+0x2A ÷ 2) on y, measured from +0x20 … +0x24 (`guess`: its position, so the push is at most
+  the body's size). The caller multiplies by 64 (speed units). The routine also returns the push's angle against
+  the facing.
+- **Quarter:** ((that angle − 0x200) & 0xFFF) >> 10 picks the hit animation: ground 0x25 / 0x27 / 0x26 / 0x28, air
+  0x29 / 0x2B / 0x2A / 0x2C (quarters 0-3; quarter 3 is the front by Armored-CoreR's angle convention, the two side
+  ones' left / right is `guess`).
+- **Level** `0x8007B354`: impact × 256 ÷ object +0x16C, held to 0-5. +0x16C is the placement's AP (+0x1A, copied by
+  the spawn `0x8007EB64`) × 4, stored in 16 bits by the set-up (`0x800A6228`-`0x800A6230`): 13,000 → 52,000;
+  19,000 → 76,000 → 10,464. So an enemy AC's level is 0 for any ordinary impact. (Settles the `guess` in §12.3.)
+- **Kneeling** (running command +0x45 = 0x22, bipeds): the push becomes its speed and the engine's stepper c
+  (`0x8007CD04`) runs the library's `0x800A3684` (not read); nothing else.
+- **Air (state 0x81)** when the AC is airborne (+0x46 = 0xC0) or the push points up at all ((push y × 64) as 16 bits
+  < −0x1D), **and** record lift (+0x16) is not 0. +0x164 and +0x150 cleared (flame, sound); +0x36 bit 0x10 set;
+  speed += push (y halved); the air knock `0x8007D4BC` → stepper a (`0x8007D160`: +0x46 = 0xC0) with the hit
+  animation, the air mover `0x800A2914`, and +0xDA = level. In the air mover, while +0x45 = 0x81: with +0xDA above 0
+  it counts down and skips the turn and the climb test (straight to the fall branch, gravity); at 0 it clears +0x36
+  bit 0x10 and flies as usual, except that sideways it only brakes (0x81 is not an air command). When the animation
+  ends (`0x80055190` returns 0) the state routine runs with the waiting command +0x4A. Landing is the usual
+  landing (§12.6: an animation not in the air table goes on as command 0).
+- **Ground (state 0x80)** otherwise: +0x6C = 0xFF, +0x36 bit 0x10; the ground knock `0x8007D50C` with speed + push:
+  speed = that, y = 0, flat speed − 128 once (0 under 128); the hit animation; +0xDA = the smaller of level and the
+  animation's frames; then it works out the whole slide (speed × frames) and shortens the speed if a wall is in the
+  way (`0x800541C0`, `0x8007A580`). Each tick (`0x8007C088`): turn toward the goal, count +0xDA down (at 0 clear bit
+  0x10), step the animation; at its end the state routine runs with +0x4A. No floor or ledge check meanwhile.
+- **Commands meanwhile:** the command setters (`0x8007B598` …) only store +0x4A and the goal; nothing starts it
+  until the hit animation ends. Every hit with impact starts the hit state again.
+- **Map 11's hit animations** (the import's motion set for both handlers): 0x25-0x28 are 16 frames each; 0x29-0x2C
+  have length 0 (an air hit is over at once: only the push stays).
+
+**Messages 1-3 = "you are being shot at"** (§2 had "senders not traced"). The missions engine's generic sender
+`0x80090808` (a0 = object, a1 = message, a2 = argument; it checks the object lies in the object array) is called
+with the object in the player's first lock entry (`0x80045214`, 8 entries of 0x30 bytes, cleared at `0x800819D8`)
+and the player object as the argument: message **1** after a gun trigger's shots (`0x80082D54`), **2** after a
+missile launch (`0x80083338`), **3** after a model shot (shot C, `0x80083AB4`). A seeking missile also sends message
+1 to its own target every 8 refreshes, with its position | 0x80000000 as the argument (`0x8008AC14`). No other
+code (engine, FDAT 207, any of the 20 modules) sends 1-3. The think stores the argument as its target (+0x50, the
+field the command setters copy to the goal object, `0x8007B598`) and with rand() < 0x2667 (30 %) takes the landing
+path: a new move set at once, an action, the weapon check (`0x800A42E4`-`0x800A42F4`). Mission 12's MT (RUNNER a7,
+`0x800A237C`) is told by the same calls.
+
+**Blades on the disc's enemy ACs** (dump tool, every record): neither of mission 11's swings (Goldy has no blade
+attack; Super Bow's reach is 0). Swinging ACs: m4, m6 (Barrel, the only four-legged one), m8 (both types; type 1
+an "area" blade), m14, m16 (both), m17 type 2, m18, m19 (area). The blade movers `0x800A31E4` / `0x800A33A4` are
+still unread.
 
 ## How we know
 
