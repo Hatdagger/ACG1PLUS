@@ -389,12 +389,12 @@
    "when": {
     "ticks_after": {
      "event": "hull_broken",
-     "ticks": 41
+     "ticks": 40
     }
    },
    "once": true,
    "src": "code",
-   "note": "0x800A6764: piece 56's state reaches 2 when its 41 ticks of explosions are over (see gimmicks), and the fall has not been asked for. Cutscene 1 shows COM 158 itself (its tick 170); its hook 0x800A5E04 adds explosions on the three pieces and fades to white near the end. After it: failed, and the end countdown M+0x10 is set to 1 (0x800A67B0), so the mission leaves at once instead of after 100 ticks",
+   "note": "0x800A6764: piece 56's state reaches 2 when its 41 ticks of explosions are over (see gimmicks), and the fall has not been asked for. The counter starts on the pass that sees the piece broken and the 41st pass is the last (0x800A6270: counter >= 41), so this is 40 passes after hull_broken. Cutscene 1 shows COM 158 itself (its tick 170); its hook 0x800A5E04 adds explosions on the three pieces and fades to white near the end. After it: failed, and the end countdown M+0x10 is set to 1 (0x800A67B0), so the mission leaves at once instead of after 100 ticks",
    "do": [
     {
      "cutscene": 1,
