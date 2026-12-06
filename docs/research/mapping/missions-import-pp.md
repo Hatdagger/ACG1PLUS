@@ -393,8 +393,9 @@ that is not one of these ends the header and is the first character of the text.
   [stage byte] to `0x800893EA` in its effect-pool reset `0x8007FCF8` (+0x36C28). (`0x8008DE76` is the target, not a
   reader, as §10 had it.)
 - Both targets are **record 40, +2, of the sprite table** (missions `0x8008DC94`, +0x44BC4; VS `0x80089208`,
-  +0x40138): 12-byte records (u16 CLUT, u16 texture page, u8 u, u8 v, …, u8 w, u8 h) used by the effect pool's
-  draw kinds (VS `0x8005CA70`: record = table + 12 × pool record +0xC4). Record 40 is a 64 × 64 picture.
+  +0x40138): 12-byte records used by the effect pool's draw kinds (VS `0x8005CA70`: record = table + 12 × pool record
+  +0xC4) `code`. Field names `guess` from the values: u16 CLUT, **u16 texture page (+2)**, u8 u, u8 v, …, u8 w,
+  u8 h; record 40 would be a 64 × 64 picture.
 - **24 and 56 differ only in the PSX blend bits** (texture page bits 5–6): both are page x 512, y 256; **56 = mode 1
   (adds: glows)**, **24 = mode 0 (half see-through)**. `code` for the copy and the record, `data` for the values.
 - PP: 24 on maps 0, 1, 3, 8, 11, 13; 56 everywhere else, all fight stages included. MoA-US (`0x80098C9C`, 41 entries):
