@@ -35,6 +35,12 @@ disc (`feel-diff.md` §11).
 AC surface mask: flag-2 surfaces exist only on seven MoA mission maps, so it matters only for the MoA missions import
 (`stages.md` §5a).
 
+## Direct starts (ladder 0.3, 2026-12-01)
+
+`direct-starts.md`: what the game side must do for the launcher's NEW GAME (to the name entry), LOAD GAME (to
+the hub), VERSUS (to the VS menu) and LAUNCH (logos skipped). Static read, not tested; builds on `boot-loads.md`
+PP-4 … PP-12.
+
 ## Round 3 (2026-11-26, one mapping chat, topics in order; `PLAN-ROUND3.md`)
 
 | # | Topic | Doc | Status |

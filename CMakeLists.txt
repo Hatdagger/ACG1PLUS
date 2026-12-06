@@ -121,13 +121,14 @@ endforeach()
 target_sources(psx-runtime PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/launcher/moa_update.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/launcher/moa_ui_sound.cpp")
-# Game-side code: the START GAME choices. Phantasma has no quick-start hooks
-# yet (ladder 0.3), so game/acg_start_none.c makes every start a normal boot.
-# The Master of Arena version is kept for reference in reference/moa-build/.
+# Game-side code: the launcher's direct starts (ladder 0.3): NEW GAME to the
+# name entry, LOAD GAME to the hub, VERSUS to the VS menu, LAUNCH without the
+# logos (game/acg_quick_start.c; docs/research/mapping/direct-starts.md).
+# Project Phantasma USA addresses; it checks its code words before acting.
 # game/acg_portable.c keeps every cache and launcher file inside the game
 # folder (portable install; runs before the game's main()).
 target_sources(psx-runtime PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_start_none.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_quick_start.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_portable.c")
 # Game-side code: Esc during play goes back to the launcher (game/acg_escape.c,
 # registered as the title's in-game menu provider).
