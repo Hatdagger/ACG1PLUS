@@ -512,6 +512,50 @@ are module 10's.
   - Both shots take attack and impact from its placement record (RAM +0x1C u16, +0x20 byte = disc +0x18, +0x1C).
   - The wait then loses 1 every step, so it counts 2 a step while aimed and 1 while not.
 
+### 8f. `hover-gun-shell` read line by line (mission 4, chat 4u)
+
+Module 4, type 1 (model 161; placements 5-9, AP 1,600). Most of it is the helicopter's frame (§8d) with its own
+numbers; `cmpfn.py` says which parts are the same code.
+
+- **Set-up** `0x800A294C`: state `0x800A1E08` (+0x58), think `0x800A25A8` (+0x5C), per step `0x800A2228` (+0x60),
+  hit `0x800A2818` (+0x64, = mission 1's `0x800A2BEC`); counter +0x47 = 20, wait +0x48 = 2, +0x36 = 2, shell
+  flag +0x110 = 0, +0x16C × 4; then the think with message 0 and the state with its command.
+- **Think** `0x800A25B4`: the engine's picker (`0x8007931C`) at any distance (limit 0x7FFFFFFF), which returns
+  twice the flat distance. 10,000 or more → command 2. Else on `rand & 0x20` = 0 it keeps its command; else over
+  5,000 → 2, under 1,000 → 3, between → a weighted pick by command (tables `0x800A96F4`…`0x800A9743` through the
+  jump table `0x800A0F10`): **the same weights and commands as the helicopter's**. So in flat distance: 5,000 /
+  2,500 / 500, as the table in §8d. Messages 1 and 2 do nothing (a `rand & 0xF` that always passes), 4 clears
+  +0x49 (if not 255) and bit 0x10 of +0x36, 5 and 0x8100 do nothing, anything else (8 included) is a think.
+  Every new command rolls a goal (`0x800A2464`, = the helicopter's): the target plus x, z −4,000…+3,999 and
+  0…1,999 above.
+- **State** `0x800A1E08` → stepper `0x800A15C8` (= mission 1's `0x800A15D8`) with the mover `0x800A1B8C`.
+- **Mover** `0x800A1B8C`, each step: an effect under it (`0x8007E19C(obj, 400, 300, 500)`: its spray, `guess`);
+  the heavy-hit count (command 0x81, +0xDA); turn toward the goal (`0x8007BBAC`; type 1's entry word 2 = 64,
+  taken as the turn speed, `guess` on the word as in §8e). **Height**: the floor under it is +0x2E, or +0x2C when
+  +0x2E is 0x7FFF; with neither (both 0x7FFF) its vertical speed +0xD6 is 0, else **+0xD6 = floor − y − 200**. It is
+  in 64ths, so the unit closes 1/64 of the gap to 200 above the floor each step: it eases there and follows the
+  ground's shape. Flat (jump table `0x800A0EF0`): commands 2-9 add half a unit vector (2,048 64ths) along its
+  facing + 0, 0x800, +0x200, −0x200, +0x400, −0x400, +0x600, −0x600 and **cap the flat speed at 7,680** (120 a
+  step); anything else brakes by 128 (`0x80014790`, top 7,680).
+- **Per step** `0x800A2228`: gun box first (`0x800A1FD4`); the ground query (`0x8007E238`); sound 188 by
+  distance (`0x80052D88`, 10,000 / 11,000); dying (+0x49 ≠ 255) → the death routine `0x800A18AC` (= mission 1's
+  `0x800A1ACC`) and, when it says so, destroyed.
+  - Gun box `0x800A1FD4` (the helicopter's `0x800A2314` but for 5 words): joint 0, sight test `0x80079828`
+    **4,000; pitch 0…+512; yaw ±1,024**; gun pitch and yaw turn 32 a step; aimed when both end within 32; out of
+    the box both go back toward 0.
+  - Shell not armed (+0x110 = 0), +0x84 = 0 and aimed: wait +0x48 > 0 → it loses 1; else counter +0x47 = 0 → 20
+    (no shot); else **a gun shot** (record `0x800A96B4`: joint 1, class 0 sub-kind 0, speed 900, **range 4,000**;
+    attack and impact = the placement's first pair), a muzzle light, the counter loses 1 and at 0 the wait is 2.
+    So 20 shots, one a step, then 2 aimed steps.
+  - Shell armed: +0x114 > 0 → it loses 1; at 0 **the shell** (record `0x800A96D4`: joint 0, class 0 sub-kind 0, a
+    plain shot with its own look words, speed 900, range 4,000; attack and impact = the placement's **second**
+    pair) and disarmed. No gun shot while armed, and it does not turn to the target (no attack run).
+  - Then, not armed: shell box `0x800A2170`: **10,000; pitch 0…+512; yaw ±256** (joint 0 / 1). In it: counter 0 →
+    armed (+0x110 = 1, +0x114 = 1) and the counter back to 20; else the counter loses 1. So the shell leaves 2 steps
+    after the box arms it.
+  - +0x84: the think clears it each time; what sets it was not followed (a gun pause, `guess`).
+- Not followed: the hit routine's heavy-hit fall (§8d), the death routine's fall and blast, the spray effect.
+
 ## 9. Shot records and seeking missiles (code)
 
 Every unit passes the shot spawner `0x8007D774` a small record that sits in its module:
