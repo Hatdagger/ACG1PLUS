@@ -50,7 +50,7 @@ they are set at run time). Addresses `0x801Dxxxx` are run-time RAM only.
 | `0x80042890` | 936 | **Player block P2** (= P1 + 0x3A8) | `0x80045538` | code |
 | `0x8003BD00` | u32 | **Current player block** pointer (set before each per-player routine) | `0x8003EAA0` | code |
 | `0x8003BD04` / `0x8003BD08` | u32 | Pointers to P1 / P2 player block (set by VS load) | `0x8003EAA4` / `A8` | code (`0x8004DECC`) |
-| `0x8003BCF1` | u8 | Set to 1 just before the main loop starts `?` | `0x8003EA91` | code, meaning guess |
+| `0x8003BCF1` | u8 | **Fight graphics already loaded**: set just before the main loop (VS `0x8004A428`, arena `0x8004A830`, missions `0x8004A7D8`, FDAT 203 `0x8004A594`); the VS load (`0x8004DF74`) and arena load (`0x8004E76C`) read **RTIM entry 60** and send its pictures to VRAM only while it is 0, so that happens once per power-on. No code in the main program or modules 201–205 clears it (night run 2026-12-06) | `0x8003EA91` | code |
 | `0x8003BCF2` | u8 | **Replay flag** (VS: 1 = START at CONTINUE?, replay next; arena: 2 = this fight is a replay, see Arena) | `0x8003EA92` | code |
 | `0x8003BCF4` | u8 | **Round number** (+1 per decided round; its low bit picks whose stage is used) | `0x8003EA94` | code |
 | `0x8003BD10` / `12` / `14` / `16` | u16 ×4 | **VS win/loss counters**: 1P wins, 1P losses, 2P wins, 2P losses (cap 999) | `0x8003EAB0` … `B6` | code |
@@ -59,7 +59,7 @@ they are set at run time). Addresses `0x801Dxxxx` are run-time RAM only.
 | `0x801D80E0` / `0x801D8250` | 368 ×2 | **VS AC objects** P1 / P2 | `0x801D4BC0` / `0x801D4D38` (376) | code (VS load, hit routine) |
 | `0x801D8088` / `0x801D80B4` | 44 ×2 | Object-type records passed to AC setup for P1 / P2 | MoA "44-byte object-type record" | code (address), moved (meaning) |
 | `0x801DA408` / `0x801DA440` | 56 ×2 | VS camera records P1 / P2 (player block +0x3A4 points to them) | `0x801D6EF8` / `0x801D6F30` | code |
-| `0x801DA3E0` | 0x10 ×2 | Two records set up by `0x800756C0` at match start, reset by `0x80075730` before a rematch / replay `?` | `0x801D6ED0` | code, meaning guess |
+| `0x801DA3E0` | 0x10 ×2 | **Replay input recorders**, P1 then P2: +0 buffer (P1 `0x801F5000`, P2 `0x801F2000`, 0x3000 bytes each), +4 write position, +8 repeat count (−1 = nothing yet), +0xC pad bits being counted. Set up by `0x800756C0` (count −1 unless the replay flag `0x8003BCF2` is set); each step `0x800757BC` stores the pad bits (player block +8, START / SELECT / bit 8 masked off, `& ~0x901`) as 3-byte runs {pad low, pad high, repeats ≤ 255}, skipped while match flag 0x400 is set (`0x80075A00`); `0x80075730` closes the log (end mark 0xFF, 0) at CONTINUE?; `0x80075848` reads it back; `0x8005FD5C` works out the space left (night run 2026-12-06) | `0x801D6ED0` | code |
 | `0x801DA47C` | 256 × **224** | **Object pool** (shots, missiles, effects) | `0x801D6F6C` (256 × 228) | code (`0x8007FCF8`) |
 
 ### VS match struct `0x8008F5B0` (PP)
@@ -70,11 +70,11 @@ they are set at run time). Addresses `0x801Dxxxx` are run-time RAM only.
 | +0x04 | u32 | Stage code table pointer = `0x8008F5D0` (+0 = per-step routine, +4 = init) | code |
 | +0x08 | u32 | Load buffer pointer, starts `0x800A2C88`, moved along as the fight data is unpacked | code |
 | +0x0C | u32 | Flags: 0x40 = time up, 0x80 = draw, 0x30 = result shown, **0x400 = inputs ignored and hits undo their damage** (pad reader writes 0; on-hit adds the damage back) | code |
-| +0x10 | u16 | **End countdown** (0 = fighting; 30 at time up, +90 when the result is decided; waits at 30 for CONTINUE?) | code |
+| +0x10 | u16 | **End countdown** (0 = fighting; 30 at time up, +90 when the result is decided). −1 a step; **holds at 30 until ✕, START or ○** (P1's pad, then P2's; a block whose +4 is not 0 is skipped), below 20 the music level `0x80041573` drops by 6 a step, at 0 the engine exits (`0x8004A480`…`0x8004A658`) (night run 2026-12-06) | code |
 | +0x12 | u16 | Steps elapsed (capped 0x4000); the clock only runs once it is ≥ 16 | code |
 | +0x14 | u16 | **Time left in steps** = the larger of the two players' time setting (player block +0x258) × 22 | code |
-| +0x16 / +0x1A | u16 | Set to 0x80 / 0x40 at load (`0x8004DF60`); +0x16 … +0x1D (with +0x18 = 0) is an **8-byte template**: the per-frame AC routine passes `&match+0x16` (`0x8007A52C`) to the effect spawner `0x80083738`, which copies it into the new pool object's +0x20 … +0x27 (topic 5). What the values mean in the effect (size, colour, speed) `?` | code, meaning guess |
-| +0x18 | u16 | Cleared at load `?` | code |
+| +0x16 / +0x1A | u16 | Set to 0x80 / 0x40 at load (`0x8004DF60`); +0x16 … +0x1D (with +0x18 = 0) is an **8-byte template**: the per-frame AC routine passes `&match+0x16` (`0x8007A52C`) to the effect spawner `0x80083738`, which copies it into the new pool object's +0x20 … +0x27 (topic 5). **They are the effect's start velocity**: pool record +0x20 / +0x22 / +0x24 is velocity (table "Weapons in flight"), so x = 0x80, y = 0, z = 0x40 (+0x1C … +0x1D go to pool +0x26, not read). The call (`0x8007A540`…`0x8007A584`) makes **2 particles** a frame when `0x80053854(AC +0x60, …)` says so: kind 0x29, size 0x14, life 80 (+0x12), sprite 3 or 4 at random, hit-record words from `0x800890F4`. Which effect (low-AP smoke `guess`) and whether the stage code changes the template (a wind `guess`): test 354 (night run 2026-12-06) | code, effect name guess |
+| +0x18 | u16 | Cleared at load; the middle half-word of the +0x16 template, i.e. the effect's start **y velocity** (below) (night run 2026-12-06) | code |
 | +0x20 … | | Stage code loaded here (see "Stage area boxes") | code |
 
 ### Player block (PP, 936 bytes, `0x800424E8` / `0x80042890`)
@@ -103,7 +103,7 @@ Fields read on PP itself (`code`):
 | +0x208 … +0x21E | u16 | Movement values scaled in at match start (`0x8007AFD0`, same formulas as MoA: rise, boost, turn, friction) | +0x200 … +0x216 |
 | +0x220 | u16 | Missile cursor rest pitch (copied to the AC on a non-locking shot) | +0x218 |
 | +0x254 | u16 | "HIT" blink, 40 when this player lands a hit | +0x24C |
-| +0x256 | u16 | Set to 40 when this player is hit (damage indicator `?`) | +0x24E |
+| +0x256 | u16 | **Hit warning timer**: 40 on a hit, −1 a frame in the HUD's gauge routine (`0x8004EFFC`…`0x8004F058`), which draws an extra HUD piece (`0x8005D924`, records `0x80087570` / `0x80087564` / `0x800875E4`) on frames where (timer ÷ 4) & 3 ≠ 0: a blink for about 2 s. What the piece looks like: test 352 (night run 2026-12-06) | +0x24E |
 | +0x258 … +0x39B | 324 | **Compiled stat block** — Lane 5's. Readers named in this file | +0x250 … +0x393 |
 | +0x25D | u8 | VS stage choice (compiled +5) | +0x255 |
 | +0x27A / +0x27B | u8 | Shell / energy **damage factor** (×/64) | +0x272 / +0x273 |
@@ -161,7 +161,7 @@ MoA added them.
 | +0xCC / +0xCE / +0xD0 | s16 | **Velocity x / y / z** (1/64 units per step) | +0xD4 … +0xD8 | code (on-hit knock-back) |
 | +0x110 | | Missile interceptor burst counter (0 at match start) | +0x118 | code (value), moved |
 | +0x148 | u16 | Cleared on stagger; gun fire clears bits 4–7 | +0x150 | code |
-| +0x15C | u32 | Cleared on stagger; gun fire sets / clears one bit per weapon side (slot +0x03 / +0x05) — likely muzzle-flash or arm-pose bits `?` | +0x164 | code, meaning guess |
+| +0x15C | u32 | **Lit joints**: one bit per model joint number. Gun fire sets the bit of the weapon's muzzle joint (slot +0x03 / +0x05, `0x80076510`…), the blade toggles the bit of joint +0x2B1 (`0x800764C0`); `0x8007644C` turns the light on (+0x148 low bits = 15, colour +0x14A…+0x14C = 180 / 160 / 140, or 60 / 40 / 20 when the joint was already lit). Mission enemies use the same field (`stage-enemies.md` §4b: 2 = joint 1, 6 = joints 1–2, 0xC0 = joints 6–7). The reader (the draw) was not found by offset: test 353 (night run 2026-12-06) | +0x164 | code (writers), reader `?` |
 | +0x160 | u16 | **AP × 4** | +0x168 | code |
 | +0x162 | u16 | Max AP × 4 | +0x16A | code |
 | +0x164 | u16 | **Stability** = stat +0x27C × 25 ÷ 4 | +0x16C | code |
@@ -285,7 +285,7 @@ Fight stage code is loaded at `0x8008F5D0`. In **FDAT 100** (the first fight sta
   (+0x22 … +0x27), bit number from the record — the same scheme as MoA.
 - Box test **`0x8008FF2C(player block, box, bit)`** (FDAT 100 +0x95C): if the AC (player block +0x3A0) is
   inside min/max on all three axes, player block **+0x10 |= 1 << bit**. For bits 1 and 2 it also copies the
-  box (16 bytes) to player block **+0x226** / **+0x236** (likely for the area display / radar `?`).
+  box (16 bytes) to player block **+0x226** / **+0x236**: the radar draws them, bit 1 yellow and bit 2 red (`radar.md` §4, `0x8004E85C`; noted here in the night run 2026-12-06).
 - Other stage files carry the same routine at other offsets (found by code shape: its final store is at
   +0x9F0 in FDAT 100–103, +0x774 in FDAT 110–111, …).
 
@@ -436,7 +436,7 @@ Same player blocks and globals as VS. Arena-specific:
 | Shared fight code | damage formula `0x800733C4`, on-hit `0x8007BC08`, gun `0x8007A7BC`, missile `0x8007B074`, cannon `0x8007B304`, AC update `0x8007C09C`, match start `0x8007CBE0`, AC setup `0x80076C4C`, blade swing `0x80078684` | code (pairing: byte-identical or numbers only) |
 
 In the arena the main loop runs a separate update set when the replay flag `0x8003BCF2` = 2 (`0x800774CC`
-instead of the normal AI / AC / object updates) `?`. After a result the arena asks CONTINUE? only of player 1.
+instead of the normal AI / AC / object updates) `?`. `0x800774CC` itself is only **player 1's pad read** (both ports through `0x800175AC`; held / previous / new presses into P1's block +0 / +4 / +8 / +0xC, new presses dropped while match flag 0x400 is set; night run 2026-12-06), so what plays the fight back in that mode is still open. After a result the arena asks CONTINUE? only of player 1.
 
 ### Field shift list (PP vs MoA)
 
@@ -458,7 +458,13 @@ Not run yet. Each is one value to watch in a debug build (or an emulator's memor
 ### Open
 
 - ~~The meaning of AC +0x3A (7), +0x60, +0x7C; match struct +0x16 / +0x1A~~ (round 2 topic 5, tables above);
-  still open: `0x8003BCF1`; the two `0x801DA3E0` records; what the match +0x16 template does in the effect.
+  ~~`0x8003BCF1`; the two `0x801DA3E0` records; what the match +0x16 template does in the effect~~ (night run
+  2026-12-06: fight-graphics flag, replay input recorders, effect start velocity; tables above). Still open: which
+  effect that is (test 354), who draws the lit joints of AC +0x15C (test 353), what the arena runs in replay mode.
+- Night run 2026-12-06, not settled by a static read (left as `?`, needs a live test or a longer read): AC +0x36's
+  VS value 1 / 2 (it is the team number the missions engine's sight test reads as +0x36 & 7, `stage-enemies.md`
+  §1; that the VS engine uses it the same way is `guess`), AC +0x68 = 2, `0x800873F0` start / end texts, flight
+  table +0x16 (missiles: left to the lock-on / missiles chat).
 - The wreck sequence (`0x800719DC`) and the stagger installers (`0x80073E6C`, `0x80073EBC`) not read in full.
 - The arena's extra hit calls (`0x80083988`, `0x80083810`) update a 20 × 28-byte table at `0x8008F014`
   (+0x16): handed to Lane 6.

@@ -68,8 +68,11 @@ Object fields used by the enemy code (PP; MoA is +9 for +0x3A…+0x41 and +8 fro
 | +0x3F | wait between bursts / shots | +0x48 |
 | +0x40 | 255 = alive; anything else = dying | +0x49 |
 | +0x48 | current target object | +0x50 |
-| +0x58 | per-frame routine (gun) | +0x60 |
-| +0x5C | hit / message routine | +0x64 |
+| +0x4C | movement routine, run every step before +0x58 (engine `0x800766EC`) — night run 2026-12-06 | +0x54 |
+| +0x50 | state routine (turns a command into an animation + mover) — night run | +0x58 |
+| +0x54 | **message routine**; message 0 = think (§4c) — night run, corrects the old "+0x5C message" | +0x5C |
+| +0x58 | per-step routine (guns, death) | +0x60 |
+| +0x5C | hit routine | +0x64 |
 | +0x76 / +0x78 | gun pitch / yaw (yaw stored negated) | +0x7E / +0x80 |
 | +0x108 | muzzle number (flips with ^2) / AC brain data pointer | +0x110 |
 | +0x148, +0x14A…+0x14C | muzzle light time 15, colour 180 / 160 / 140 | +0x150 … |
@@ -159,15 +162,14 @@ Each family = the same code and numbers found in several modules. Angles in 4,09
 | C | **fixed gun** (no turning) | 8,000 | ±800 | ±1,100 | — | needs line of sight; **6 shots, one a tick**, then wait **15 + rand(0…15)** ticks | 3:1, 11:1, 16:1 |
 | D | **mobile gun** (turns 32) | 12,000 | −128 … +192 | ±1,024 | 32 | 1 shot, then wait **30 + rand(0…7)**; second shot path with wait 40 `?` | 1:2, 4:3, 5:3 |
 | E | **long-range cannon** (narrow cone, turns body) | 20,000 | −256 … +576 | ±64 | 16 | needs line of sight; 1 shot then wait **5 ticks** while on aim; a 17 / 32,768 a tick roll elsewhere (movement `?`) | 0:4, 6:1, 12:3, 15:2 |
-| F | **two-gun vehicle** (two sight calls) | 10,000 / 20,000 | −128 … +512 and −384 … +576 | ±512 / ±832 | 32 / 16 | three shot sites; 17 / 32,768 roll `?` | 4:4, 5:4, 7:5, 9:1, 13:4, 16:2, 8:3, 10:1 |
-| G | **multi-mode** (many shot sites) | 7,000 | `?` | `?` | 32 / 64 / 4 | 7 shot sites, not read | 6:5, 11:2, 14:2 |
-| H | **fast turner** | 8,000 | `?` | `?` | 64 | 1,639 / 32,768 roll, three shot sites; burst with wait 6 (PP mission 8 `0x80099B5C`) | 8:2, 12:2 |
-| I | **close + far modes** | 1,000 / 2,000 / 7,000 / 10,000 | ±1,024 / ±1,408 | ±512 | 32 | rolls 656, 6,554, 328 / 32,768 | 5:1, 15:4 |
-| J | **enemy AC** (own brain, §5) | weapon +0x42 & 0xFFF | weapon +0x14 / +0x16 | weapon +0x18 / +0x1A | `?` | scripted; rolls 9,831 / 32,768 (30%); random spread | 1:1, 2:1, 3:5, 4:1, 6:2, 6:4, 7:3, 8:1, 9:4, 9:6, 12:1, 12:4, 13:1, 14:1, 14:3, 15:1, 15:3, 19:1 |
+| F | **gun + missile volley** (wanders to random points; 4 sub-kinds, §4b) | 10,000 (F1, F3, F4) / 20,000 (F2) | gun 0 … +320 (F1/F3), −384 … +576 (F2); volley box −128 … +512 | gun ±512 (F1/F3), ±832 (F2); volley ±512 | gun 32 | gun: **1 shot every 3 ticks** while on aim; volley: after 20 counts, a pause of 100 (F3: 50) ticks, then 2 seeking shots (F3: 8 over 32 ticks). The "17 / 32,768 roll" was `(rand & 15) < 17`: always true, does nothing | F1 4:4, 5:4, 13:4; F2 7:5, 9:1, 16:2; F3 8:3; F4 10:1 |
+| G | **three-mode gun platform** (§4b) | box passed per call (the survey's "7,000" was a misread) | −960 … +256 (twin guns) | ±640 | twin guns 64, body 4 | mode 0: 2 shots every 21 ticks; mode 1: 1 energy shot when you're dead ahead (±30) and in sight; mode 2: 5 salvos of 4 energy shots 7 ticks apart, then 80 ticks rest; modes re-rolled every tick | 6:5, 11:2, 14:2 |
+| H | **front + rear gun and missile pod** (§4b) | 8,000 | front −300 … +300, rear ±600 | front ±640, rear ±1,200 (rear box faces backwards) | 64 | front: 1 shot then 15–22 ticks; rear: 3 shots of attack 50 over 6 ticks then 8–15; pod: **1,639 / 32,768 a tick (5%)** → 4 seeking shots 8 ticks apart, then 88–187 ticks | 8:2, 12:2 |
+| I | **twin energy gun + close attack** (§4b) | gun 7,000; close 1,000 → 2,000 | gun ±1,408; close ±1,024 | ±512 | 32 | gun: **6,554 / 32,768 (20%) a tick** starts a burst of 6 pairs, one pair a tick (needs line of sight except 328 / 32,768); close: **656 / 32,768 (2%) a tick** within 1,000 → stop, 30-tick wind-up, 2 shots if you're still within 2,000 and in sight | 5:1, 15:4 |
+| J | **enemy AC** (own brain: `../missions/moa/enemy-ac.md`, confirmed on PP in §4c) | weapon +0x12 | weapon +0x14 / +0x16 | weapon +0x18 / +0x1A | record +0x22 | weighted dice every 16 ticks; message 1–3 re-pick 9,831 / 32,768 (30%); lead per weapon, missiles get a random start direction | 1:1, 2:1, 3:5, 4:1, 6:2, 6:4, 7:3, 8:1, 9:4, 9:6, 12:1, 12:4, 13:1, 14:1, 14:3, 15:1, 15:3, 19:1 |
 
 Read in full: A (`0x80099650` / `0x800994B0`, PP mission 0), B (`0x80098A04` / `0x80098874`), C (`0x80098430`, mission
-11), D (`0x80099208`, mission 5), E (`0x8009A914`, mission 0) `code`. F–I: numbers from the survey only (call
-arguments and compare constants), behaviour not read `code` (numbers) / `guess` (meaning). Types not listed have no
+11), D (`0x80099208`, mission 5), E (`0x8009A914`, mission 0) `code`. F–I: **read in the night run of 2026-12-06** (§4b) `code`; the numbers in the table are from that read, not the survey. Types not listed have no
 sight test (doors, generators, trucks, scenery) `code`.
 
 **Movement** (A, from the MoA read in Armored-CoreR `gen1-stages.md`, PP code same shape): a decision on events
@@ -175,6 +177,114 @@ sight test (doors, generators, trucks, scenery) `code`.
 for its opposite. Uses the unit's own walk animations for speed. Other families' movement not read.
 
 **Every-tick muzzle light:** after each shot +0x148 = 15 ticks, colour 180 / 160 / 140 (same in A–E) `code`.
+
+### 4b. Families F–I, read (night run 2026-12-06) `code`
+
+Static read of PP mission modules (FDAT 5n, loaded at `0x80097A38`; file offset = address − `0x80097A38`). Nothing
+run. Each family was read once in full and the copies in the other missions compared by instruction shape
+(every copy below is 1.000 alike unless a sub-kind is named). "Tick" = one game step (§4c). Distances the target
+picker returns are **doubled** (as on MoA, `../missions/moa/enemy-units.md` §2); they are halved below. Machine
+names stay `guess`.
+
+**Shared by F–I:** the per-step routine (object +0x58) also starts a looping engine sound on itself every step
+(`0x8004B010`, sound 0x83 / 0x9F, falloff 8,000 `guess` on the meaning of the numbers), plays the explosion and
+removes the object once +0x40 ≠ 255. Shots use flags 0x17 (solid) unless said; attack / impact = placement +0x18 /
++0x1C ("weapon 1"), or +0x1A / +0x1D ("weapon 2": RAM record +0x1E / +0x21, read only by F3, G, H, I).
+
+**F — gun and missile volley** (think `0x8009BA88` in mission 5; the same think in all eight copies)
+- *Think* (message 0, every 16 ticks): target farther than **10,000** → command 2; else a coin flip (`rand & 0x20`)
+  does nothing half the time; else farther than **4,000** → command 2, nearer than **1,000** → command 3, else a
+  weighted pick of the next command from a per-command table (module data, e.g. mission 5 `0x8009EAE0`…`0x8009EB2C`:
+  after command 0/1 → 2, 4, 6, 7, 5 with weights 15, 10, 10, 10, 10). Commands 1–9 = movement animations 0–8 toward
+  a **random point** (x and z ±15,000, height up to 2,000 above; ±4,000 when the unit is "armed", below), set by
+  `0x8009B614` → engine set-state. So F roams; what each command looks like on screen: not read.
+- *Messages 1 and 2* (shot at): `(rand & 15) < 17` → always "do nothing". This is the "17 / 32,768 roll" of the old
+  table: dead code, no roll.
+- **F1 (missions 4, 5, 13): placements start unarmed.** The handler arms (+0x108 = 1) only the placements in a
+  per-mission list (mission 5: placements 19, 21, 22, list at `0x80097D5C`); unarmed units roam with no weapons and a
+  plain think (`0x8009B7E8`). When one is shot at (message 1–3) it arms a second list (mission 5: placements 15 and 18,
+  `0x8009EA28`) and calls the mission's event hook with 3 (the mission script's alarm `guess`).
+- *Gun* (all F): gun joint turns 32 a tick toward you inside its box; on aim (both turns under 32 last tick) → one
+  shot, wait 2 → **one shot every 3 ticks** while you stay in the box. F2 also turns its body toward you, 32 a tick.
+- *Volley:* a counter (object +0x3E, starts at 20) goes down by one each tick you're inside the volley box (F1),
+  inside it on a coin flip (F2), or on a coin flip anywhere (F3). At 0: the unit faces you and waits **100 ticks**
+  (F3: 50), then fires **two seeking shots** at once (shot table entry +0x20 / +0x40 later, target passed;
+  muzzles 1→… and 2→3), counter back to 20. F3 fires **8** instead: a pair every 8 ticks for 32 ticks, with
+  weapon 2's attack. F2 (missions 7, 9, 16) and F3 call the mission event hook with 1 when they die.
+- **F4 = the boss of The Final Battle (10:1, AP 60,000):** same think, its own 598-instruction per-step routine.
+  Read only in outline: after its counter it picks one of three attacks with `rand & 0x64` split at 35 / 75
+  (weights 3 : 3 : 2 of 8), with waits of 20, 30 and 500 ticks; one attack uses a sweep routine `0x80054F8C`
+  (a beam `guess`). Left for a later read.
+
+**G — three-mode gun platform** (per step `0x8009A1DC` in mission 11; 6:5 and 14:2 identical)
+- Line of sight re-checked every 10 ticks (cached in +0x120). Mode in +0x108, re-rolled **every tick** with
+  rand(100): mode 0 → 0–30 mode 3, 31–50 mode 2; mode 3 → 0–40 mode 2; mode 2, only during its rest → 0–30 mode 3,
+  31–60 mode 0. Before that, if you're within ±30 of dead ahead (box helper `0x8009A0DC`) it goes to mode 1.
+- **Mode 0:** two gun parts turn 64 a tick toward you (pitch kept to −960 … +256); every **21 ticks**, if you're in
+  the box (yaw ±640, pitch up to 256) → **2 shots** (weapon 1), muzzles alternate by tick parity.
+- **Mode 1:** the body turns toward you at only **4 a tick**; when its wait is over and you're still dead ahead and
+  in sight → **1 energy shot (flags 0x21) with weapon 2**; else back to mode 2.
+- **Mode 2:** **5 salvos**, 7 ticks apart, each **4 energy shots** (weapon 1) if you're in the box (yaw ±640, pitch
+  ±384); then **80 ticks** of rest.
+- Mode 3: no firing (moves `guess`; its mover not read).
+- Because the dice run every tick, mode 0 rarely lasts more than a few ticks: in practice G mostly fires mode-2
+  salvos with rests between (test 343).
+
+**H — front and rear gun and missile pod** (per step `0x80098F4C` in mission 12; 8:2 identical)
+- Think (`0x800992D8`): target picked; fixed commands by distance (thresholds 10,000, 2,500 and 1,000; which command goes
+  with which band not noted), else a weighted pick; 50% (rand < 16,384) picks command 7 or 8; a line-of-sight test sets
+  +0x108 (gun allowed) and +0x109 (pod allowed `guess`); +0x7C = which gun (0 front, 1 rear) from the bearing
+  (`0x800152D4`). Movement target = a random point ±50 around it (`0x80099278`).
+- **Front gun** (+0x7C = 0; box yaw ±640, pitch −300 … +300): on aim, in sight and wait over → **1 shot** (weapon
+  1), then **15–22 ticks** (15 + rand & 7).
+- **Rear gun** (+0x7C = 1; box turned half a turn, 2,048: yaw ±1,200, pitch ±600): burst of 6 counts, a shot on
+  every other one = **3 shots with a fixed attack of 50, impact 0** (not the placement's), then **8–15 ticks**.
+- **Pod:** when its cooldown (+0x10B) is 0 and +0x109 is set, **1,639 / 32,768 (5%) a tick** starts a volley of 32
+  ticks: **one seeking shot every 8 ticks = 4** (weapon 2, target passed), then a cooldown of **88–187 ticks**
+  (88 + rand(100)). This is the old "1,639 roll" and "burst with wait 6".
+
+**I — twin energy gun and close attack** (per step `0x80098660` in mission 5; 15:4 identical)
+- **Gun** (aim helper `0x800984DC`: 7,000, pitch ±1,408, yaw ±512): when its wait is over, **6,554 / 32,768 (20%)
+  a tick** → needs line of sight, except **328 / 32,768 (1%)** that skip the test → burst of 6: **a pair of energy
+  shots (flags 0x21, weapon 1) every tick for 6 ticks**. The 10-tick wait after a burst is set only when the counter
+  wraps below 0, which never happens (as in family A): the next roll is the tick after the last pair.
+- **Close attack:** while unarmed (+0x108 = 0) and you're within **1,000** (pitch ±1,024, yaw ±512): **656 / 32,768
+  (2%) a tick** → you must also be in the 10,000 box from joint 3→6 and in sight → it stops (stand animation),
+  +0x108 = 1, **30-tick wind-up**; then if you're within **2,000** and in sight → **2 shots (flags 0x11, weapon 2)**.
+  Either way it goes back to unarmed.
+- Think: rolls 16,384 (50%) between two commands; movement not read.
+
+What is still open for F–I: their movers and what each command looks like (needs the model / animation read or a
+live look), F4's three attacks in detail, the shot table entries (their first word does not decode with MoA's
+class / sub-kind rule, so PP's shot spawner `0x800758A0`, "changed" against MoA, has its own layout: not read).
+
+### 4c. Tick rate and think cadence on PP (night run 2026-12-06) `code`
+
+- **One logic step per frame, at most 22 a second**, in every PP fight engine: the frame end waits 715 scanlines
+  (`slti 0x2CB`: missions `0x80055644`, arena `0x800566C4`, VS `0x80054564`; `performance.md`). Re-checked here for
+  the missions engine at `0x80055630`…`0x80055648`. Every count in this doc ("ticks") is one such step.
+- **Missions engine (FDAT 202), per step** (`0x800772C0`, called with the step counter bump at `0x80077428`):
+  message 0 (think) to the player object every step, then to **one other pool slot, slot = step counter mod 16**
+  (object size 0x170; counter `0x801E64EC`, +1 a step at `0x80077448`); then the per-step update `0x800766EC`
+  for all 16 slots: movement routine (+0x4C), facing clamp, then the per-step routine (+0x58). **Same scheme as
+  MoA** (`enemy-units.md` §1): an enemy thinks once every 16 steps (about 0.73 s at full speed), aims and fires
+  every step.
+- **PP has no smoke / burn upkeep** in that per-step update (MoA's `0x8007E6A8` has it): on PP nothing smokes or
+  burns from hit flags 0x40 / 0x80. Fits the owner's plan to bring MoA's smoke and burn over.
+- **Arena (FDAT 205) and VS (FDAT 204):** no stage enemies (decision of the stage-enemies lane, above); the only
+  opponents are ACs. The arena AI runs every frame and re-scores its behaviours every 8 frames (`ai.md`), so the
+  arena's "enemy tick" is the same one step per frame, ≤ 22 a second.
+- **Enemy ACs in missions** time their modes, move sets and weapon keeps in 60-a-second refreshes, not steps
+  (`enemy-ac.md` §2; PP's "now" / "since" routines `0x800716AC` / `0x800716CC` are identical to MoA's).
+
+**Enemy-AC brain on PP (confirm of `../missions/moa/enemy-ac.md`):** the think, per-step and biped state routines of
+PP's copies (missions 3 and 19: think `0x8009D3C8` / `0x8009A424`, per step `0x8009EBDC` / `0x8009BC38`, state
+`0x8009F674` / `0x8009C6D0`) have the **same instruction shape as MoA mission 6's** (343, 279 and 1,241
+instructions, 1.000 alike; only numbers and field offsets differ: record pointer at object **+0x108**, MoA +0x110).
+`tools/mapping/enemies/enemy_ac_dump.py --disc pp` decodes a record for **every** family-J type above (18 types, plus
+second records swapped in by the mission code in missions 1, 3, 8, 9 and 13). **All PP enemy ACs are legs class 0
+(bipeds)**: PP has no glider ACs. So the MoA write-up applies to PP as it stands, with the PP offsets; the
+mission-specific layers (MoA §9) were not compared. `code` (shape) / `data` (records).
 
 ## 5. Damage to the player (code, all three discs)
 
@@ -198,6 +308,9 @@ No difficulty or mission-number scaling of enemy attack was found in the engine 
 placement's attack straight into the hit record) `code` for the path, `guess` for "nowhere else".
 
 ## 6. Mission enemy ACs (code)
+
+> **Superseded:** the "bytecode script" below was a misread; it is a 1,348-byte parameter record. Read
+> `../missions/moa/enemy-ac.md` (MoA, in full) and §4c here (same code on PP). Kept for history.
 
 - The type handler (PP mission 19, `0x800981B8`) sets team 2 and **+0x108 = a pointer into the module's own data**
   (`0x80099A80`), then runs the brain's set-up `0x8009DA34`. That data is a **bytecode script** (16-bit words, 9999
@@ -244,10 +357,14 @@ line-of-sight test is skipped, so units fire through walls. The MT numbers it us
 
 ## 9. Open
 
-- Families F–I: movement and the meaning of their rolls (17, 1,639, 656, 6,554 / 32,768).
-- The enemy-AC script: opcodes, per-AC weapons and spread values; which PP placement is which named Raven.
+- ~~Families F–I: movement and the meaning of their rolls~~ **fire rules and rolls read (§4b, night run
+  2026-12-06)**; still open: their movers / what each command looks like, F4 (final boss) in detail, family E's
+  "17 / 32,768" roll (probably the same dead `(rand & 15) < 17` as F: not checked).
+- ~~The enemy-AC script~~ **no script: a parameter record, `../missions/moa/enemy-ac.md`; same code on PP (§4c)**.
+  Still open: which PP placement is which named Raven.
 - The player's +0x5C hit routine in missions (stagger, like VS?) not re-read.
-- The missions engine's tick rate (ticks a second) not read here.
+- ~~The missions engine's tick rate~~ **§4c**.
+- PP's shot spawner `0x800758A0` record layout (MoA's class / sub-kind rule does not fit PP's shot table words).
 - Kinds by model (helicopter, tank, drone): would need the type table's model / animation data (map block 11).
 
 ## How we know
