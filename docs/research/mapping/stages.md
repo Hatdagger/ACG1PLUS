@@ -162,21 +162,117 @@ MoA *fight* stages feel the same). It matters only for **imported MoA missions**
 surfaces MoA built to stop it. Simplest fix in the import: rewrite flag 2 → 0 in those polygons of our converted
 map (data only; no other reader of bit 2 found so far `?`), instead of patching the engine's masks.
 
+## 5b. Round 3 topic 5: fight-stage leftovers, object classes, stage numbers 40 and up (2026-12-06)
+
+Overnight static read, nothing run. Disc **PP** unless a line says MoA-US. Module addresses: disc offset = address −
+`0x800490D0` inside the named FDAT entry. Stage-code addresses: VS files load at `0x8008F5D0`, arena `0x800956F0`, link
+`0x800904B0` (§1). Tool: `tools/mapping/stages/stage_extras.py` (prints counts only).
+
+**In plain words.** MoA's extra chunk on a fight stage is an empty list and can simply be dropped. PP's fight stages
+still carry a few mission-style cutscene scripts in chunk 4 that no fight engine ever plays. Chunk 12 holds the two
+players' start spots, chunk 10 small decorations on 9 stages. The object "class" numbers are labels from the level
+editor; what an object does comes from its draw flags and the stage code. **Stage numbers 40 and up do not work on
+PP without help**: the file number is 5 × stage + k, so stage 40 would load the shared stage file and the engine
+modules as if they were stage files.
+
+### (a) MoA's extra chunk on fight stages (data; loader code in `mission-spec.md` §6)
+On every MoA fight stage (20–39) it is the same 80 bytes: count 19, then 19 empty entries (size 4). It feeds model
+slots 72 + n, which no fight stage uses. **Drop it** when converting a MoA fight stage (what `stage_survey.py`
+already does). `data`
+
+### (b) Chunks 4, 10, 12 on fight stages
+- **Chunk 4 = leftover cutscene scripts (data + code).** On PP fight stages it is 0–176 bytes in the mission
+  cutscene format (`../missions/moa/mission-spec.md` §3.8: u16 offsets, then per cutscene mode, track count, length,
+  track offsets; tracks of `1003 n` "take placement n", `0310`, `FFFF`). Every fight engine stores the pointer and
+  nothing reads it: VS `0x801E84A0` (written `0x8004E144`), arena `0x801E9B18` (`0x8004E940`), link `0x801D91C0`
+  (`0x8004E6E8`), VS replay `0x801E8538` (`0x8004E06C`). The only player of the format is the missions engine's
+  `0x8008A3E8` (reads its pointer at `0x801F4588` + 0x20 = `0x801F45A8`, FDAT 202 +0x41318), and it has no copy in
+  FDAT 203–206. MoA emptied chunk 4 on all its fight stages. So: **dead data on fight stages; drop it or keep it,
+  nothing changes** `code` (searched by address and by the player's instruction pattern; a fully indirect read is not
+  ruled out, unverified).
+- **Chunk 10 = decoration records** (14 bytes on the disc, s16 x, y, z, u16 kind, 3 bytes). VS copies them to
+  16-byte records at `0x801A1394` (`0x80053E0C`) and the per-view draw step `0x8005EA2C` reads them (row
+  `vs_cone_setup`, corrected below). **9 PP fight stages fill it**: 20 (243 records, kind 0), 23 (101), 28 (258,
+  kind 2), 29 (185), 30 (32), 31 (175), 33 (256), 34 (51), 35 (179); the rest are all kind 0xFFFF (empty). Stage 20
+  is the forest and 33 the snowy forest, so **plant / ground sprites** `guess` (the same table only Eliminate
+  Fugitive fills on MoA; MoA's fight stages have none). `data`; what each kind looks like: test 302.
+- **Chunk 12 = placements; on fight stages exactly 3 records** (40 bytes, +6 = type, 0xFFFF = empty). VS
+  `0x8007046C` skips record 0 and copies records **1 and 2** (20 halfwords each) to `0x801D8088` + 4 and + 0x30, the
+  two players' records (`vs_loaded_files` 2 / 3). They sit facing each other (stage 20: z +2,200 and −2,200; stage
+  28: (−3,750, −3,750) and (3,750, −3,750)), so they are **the two start spots** `guess` (what reads the copies is
+  not read). Record 0 is mostly the stage centre. `code` for the copy, `data` for the values.
+
+### (b2) Object classes (type record +6) on PP fight stages
+**No engine code reads the class halfword**: the VS type loader `0x8006FF68` keeps it in the type table
+(`0x801D1318`), objects copy only type halfwords 0–2, and no read of type +6 was found in FDAT 204 or the stage code
+files `code` (unverified for indirect reads). So the class is an editor label; behaviour comes from **the draw
+flags (type +0, object RAM +0x1C) and the stage code's per-type init** (§3). Read per class:
+
+| Class | Stages | Flags | Init in stage code | What it is |
+|---|---|---|---|---|
+| 250 | 12 stages | `0x4007` | none | **Sky gradient**: flag bit 0 = drawn only while the camera is inside its box (stage-size box), bit 1 = draw path `0x8005BAE0`, which fills the background from three colours at disc +0x17 … +0x1F (object RAM +0x29 …) with a horizon from the camera's pitch. Stage 20: blue, blue, grey-green; stage 35: pale snow colours. `code` (path), `guess` (colour order top → bottom) |
+| 241 | 10 stages | `0x400D` | none | camera-in-box model, drawn by `0x8005B49C` with the area's light (flag bit 3): a **backdrop model** around the stage `guess` |
+| 242, 240 | 22, 33, 36 / 39 | `0x4005` | none | camera-in-box model drawn by `0x8005B3D0`: backdrop `guess` |
+| 249 | all but 21, 25, 34, 39 | `0xE004` (not drawn) | yes | area box (§3) `code` |
+| 248 | 23, 29, 32 | `0xC044` (not drawn) | none | AI marker (§3) `code` |
+| **247** | 13 stages | `0xC004` (not drawn) | yes | **Sound box**: its handler builds the box and calls `0x8004BD44` (`ambient-sound.md` §1; the wind and hum boxes are these) `code` |
+| 246, 245 | 27, 28 / 37 | `0xC000` / `0xC004` | yes | **timed effect emitter**: init sets a random countdown from byte +0x28, then a kind byte (+0x22, 0–6) picks an effect spawned through `0x80082DF4` (VS stage 28 `0x8008F70C`). Stage 28's one has kind 7, outside the switch, so it does nothing in VS `code`; which effects `?` |
+| 0 | 30, 32 | `0x0000` (type hw 1 / 2 = 200 / 550) | arena / link only | **spinning prop**: per frame +0xA (a rotation) += 32 (arena stage 30 `0x800958F0`) `code` |
+| 230, 40, 34 | many | `0xC004` / `0x2000` | some | scenery pieces (§3) |
+
+**Draw flag bits** (stage object draw loop `0x8005E2C8`, VS, `code`): bit 15 = not drawn; **bit 0 = draw only while
+the camera is inside the object's box**, then bit 1 → `0x8005BAE0` (sky), bit 3 → `0x8005B49C`, bit 5 → the normal
+model path, else `0x8005B3D0`; without bit 0 the object is drawn when its area is in view and passes the cone test.
+
+### (c) Stage numbers 40 and up (code + data)
+- Each engine keeps the stage as **one byte** in its own file state (missions `0x80097A18`, link `0x80090490`, VS
+  `0x8008F5B0`, arena `0x800956D0`, replay `0x8008F808`), copied from player block +0x25D. The byte itself allows
+  0–255.
+- **File numbers break at 40.** All five loaders ask for FDAT **5 × stage + k** (VS `0x8004E0B4` / `0x8004E0D4`,
+  arena `0x8004E8B0` / `0x8004E8D0`, link `0x8004E658` / `0x8004E678`, missions `0x8004DD20` / `0x8004DD40`, replay
+  `0x8004DFDC` / `0x8004DFFC`). FDAT.T has 207 entries (0–206): stage 40 would load **FDAT 200** (the shared stage
+  file) as its code and **FDAT 204** (the VS engine) as its data; stage 41 lands on FDAT 205 / beyond the end. `code`
+- **Textures**: RTIM entry = stage byte (`0x8004DFB0` VS, same in every engine). RTIM.T has 63 entries; 40–59 are
+  not stage textures (20 small files, 14 / 26 KB), 60 is the shared fight set, 61 NOW LOADING, 62 mission results.
+  So RTIM 40+ is taken too. `data`
+- **Per-stage tables with 40 entries**: the sprite-page table (VS `0x8008ADE8`, missions `0x8008F874`; topic 7,
+  `missions-import-pp.md` §11b) — stage 40 would read the junk value 74 behind it. The arena's own stage list
+  `0x800BD6D4` and the menu's stage pictures (MENU_TIM 52 + (stage − 20)) are per-list, not a limit.
+- **How MoA did it**: MoA moved the shared stage file to FDAT 205 and the modules to 206–211 to free FDAT
+  200–204 for **stage 40 = its test map** (a missions-engine map: FDAT 200 code, 204 data, RTIM 40; MoA-US), and
+  its sprite-page table has 41 entries. PP keeps the old layout.
+- **What this means for 0.7 (MoA arena stages):** MoA's 11 own fight stages need new numbers, and PP has only
+  mission slots 17 and 18 free below 40. Options: (1) the recomp's file loader serves FDAT / RTIM for stage ≥ 40
+  from our own pack (one hook on the loader call `0x800171B4` for archive 1 / 2, or on the five loaders) plus 40+
+  entries for the sprite-page table; (2) extend FDAT.T on a patched disc (needs the same shift MoA did, much larger);
+  (3) replace PP stages. **Default taken: (1), host-side redirect** (no disc change, nothing to undo); listed for the
+  owner in the PR.
+
+### (d) Flags 1 and 2
+- **Flag 1 = water surface** (`ambient-sound.md` §3: footsteps below the flag-1 height splash; the ground query with
+  mask 1 is the water-height lookup). This answers §6's "what flag 1 is" `code`.
+- **Flag 2** (only on 7 MoA mission maps): what it is in the level is still not read (it needs a view of the
+  polygons); the import rule in §5a stands. Test 303 asks for a look.
+
+### Row corrections (copied rows, fixed in place under the copied-rows rule)
+- `vs_cone_setup` (`0x801A1394`): really the chunk-10 decoration records, 1,024 × 16 bytes (size 16,384).
+
 ## 6. Open
 
-- ~~What chunk 4, 10 and 12 hold~~ (2026-11-30, `../missions/moa/mission-spec.md` §6: 4 = mission cutscenes, 10 = a
-  1,024-record table only Eliminate Fugitive fills, 12 = the mission placements; MoA's extra chunk = extra models
-  72+). What classes 250, 241, 247 … are.
+- ~~What chunk 4, 10 and 12 hold~~ (2026-11-30, `../missions/moa/mission-spec.md` §6; fight stages §5b).
+  ~~What classes 250, 241, 247 … are~~ (§5b; 241 / 242 / 240 backdrop `guess`, 246 / 245 effect kinds `?`).
 - The extra data after the 512 area records (neighbour lists) and the area finder's bit format (the collision
-  blocks behind it are read, §5a); what MoA's flag-2 surfaces are in the level; what flag 1 is.
+  blocks behind it are read, §5a); what MoA's flag-2 surfaces are in the level (test 303). ~~What flag 1 is~~ (water).
 - ~~The 80-byte chunk MoA added~~ (see above).
-- Whether the engines accept stage numbers ≥ 40 (table sizes, RTIM index = stage).
+- ~~Whether the engines accept stage numbers ≥ 40~~ (no: §5b (c); default = host-side redirect).
+- What reads the start-spot copies at `0x801D8088`; what the chunk-10 kinds 0 / 2 look like (test 302).
 - Mission maps (0–19) follow the same chunk scheme with more chunks (16 on PP) — topic 4.
 
 ## Tests (added to `ROUND1.md`)
 
 - **#10** AI marker check: arena on stage 23 or 29 vs stage 20, opponent with any AI: on 23 / 29 the AI should
   sometimes run to a ledge and boost up; never on 20.
+- **#300–303, 308** (round 3 topic 5, §5b): start spots, sky gradient poke, chunk-10 decorations, flag-2 surfaces, dead chunk 4.
 
 ## Handed over to the build chat (routine starts for PP module seeds; all `code`)
 

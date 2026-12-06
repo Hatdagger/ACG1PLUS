@@ -43,9 +43,9 @@ AC surface mask: flag-2 surfaces exist only on seven MoA mission maps, so it mat
 | 2 | The 60 "MoA 0x…" rows in `ram-map.toml` | `ram-map.toml`, `moa-rows-pp.md` | done 2026-11-26 (static; 46 of 59 matched, 13 have no PP counterpart; 16 of 17 "(likely)" confirmed; test 34 in `ROUND1.md`). Copied rows free again |
 | 3 | Parts batch: part model archives, shop stock, bytes after the weapon-name table | `parts-pp.md` | done 2026-11-26 (static; tests 35–36 in `ROUND1.md`) |
 | 4 | Opponents: AI record per arena rank | `ai.md` §3a | done 2026-11-27 (static; record n = opponent number n = starting rank − 1; test 37 in `ROUND1.md`) |
-| 5 | Stages batch: MoA's extra chunk, chunks 4 / 10 / 12, stage numbers ≥ 40, flags 1 / 2 | `stages.md` | open |
-| 6 | Paint / emblem layout | `content-data.md`, `menus-screens.md` | open |
-| 7 | Missions batch: PP message codes, per-mission u16 table | `missions-import-pp.md` | open |
+| 5 | Stages batch: MoA's extra chunk, chunks 4 / 10 / 12, stage numbers ≥ 40, flags 1 / 2 | `stages.md` §5b | done 2026-12-06, overnight PR (static; stage ≥ 40 needs a loader redirect; tests 300–303, 308 in `ROUND1.md`) |
+| 6 | Paint / emblem layout | `paint-emblem-pp.md` | done 2026-12-06, overnight PR (static; PP colour sets MENU_TIM 68 + 4v + scheme; tests 304–307) |
+| 7 | Missions batch: PP message codes, per-mission u16 table | `missions-import-pp.md` §11 | done 2026-12-06, overnight PR (static; same parser on both discs; the table = sprite 40's blend mode; tests 309–310) |
 | 8 | The 57 animation names (if room) | `pa-archives.md` | open |
 
 ## Stage enemies (2026-11-28, one chat)
