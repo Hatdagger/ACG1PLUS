@@ -235,7 +235,7 @@ copies (code, every loop bound read):
 | +572 / +573 | 1 + 1 | 0x8003BCCE / 0x8003BCCF | paint pattern / variant (MoA 0x8003EA72/73) |
 | +574 | 2 | 0x8003BCCC | option parts (MoA 0x8003EA70) |
 | +576 | 4 | 0x8003BCD0 | credits |
-| +580 | 32 | 0x800344F0 | AC name and pilot name, 16 bytes each (`0x80058F08` resets them to two ">" placeholders from 0x800B4604; the VS menu copies them) |
+| +580 | 36 | 0x800344F0 | AC name and pilot name, 18 bytes each `guess` on the split (36 copied: a 32-byte loop and 4 more at 0x80067148; corrected 2026-12-01) (`0x80058F08` resets them to two ">" placeholders from 0x800B4604; the VS menu copies them) |
 | +616 | 96 | 0x800439E0 | owned-part bitmasks (the card finish rebuilds them) |
 | +712 | 48 | 0x800342C0 | paint |
 | +760 | 256 | 0x800342F0 | owned parts |
@@ -245,8 +245,8 @@ copies (code, every loop bound read):
 | +3352 | 120 | 0x80043108 | scenario / mission progress (the mission return reads +0, +4, +0x38, +0x42) |
 | +3472 | 56 | 0x80043A40 | settings record (56 bytes, as MoA) |
 | +3528 | 64 | 0x80043A78 | **arena**: u32 player rank (new game 50, −1 for each new opponent beaten, `0x800AE59C`), then 15 u32 from 0x800BD6F0 (PP-5b) |
-| +3596 … +3598 | 3 | 0x8003BD28 … 0x8003BD2A | extras (Human PLUS …) |
-| +3599 | 192 | 0x80043AB8 | saved copy of the menu table at 0x8018D5D0: `0x80093830` (LOAD, NEW GAME) copies it in, `0x80093634` copies it back. The table is used by the routines around the mail and mission screens (`0x80095F9C`, `0x80096DEC`), so **mail state** `guess`; Lane 8 |
+| +3592 … +3598 | 7 | 0x8003BD24 … 0x8003BD2A | extras (Human PLUS …): 4 bytes at 0x80067234, then 3 single bytes (corrected 2026-12-01: was listed as 3 from +3596) |
+| +3599 | 196 | 0x80043AB8 | saved copy of the menu table at 0x8018D5D0: `0x80093830` (LOAD, NEW GAME) copies it in, `0x80093634` copies it back. The table is used by the routines around the mail and mission screens (`0x80095F9C`, `0x80096DEC`), so **mail state** `guess`; Lane 8 |
 | +3795 | 52 | 0x80042E60 | **arena "beaten" flags**, one byte per opponent number (50 used; cleared by the arena reset). After a won arena fight, if the opponent's byte (opponent 0x8003BD2E) is not yet 1 it becomes 1 and the rank goes up by one |
 
 Then: DrawSync, **apply settings `0x800AA4B8`**, `0x8008A9B0`, `0x80085B50`, **`0x80085750`** (mission

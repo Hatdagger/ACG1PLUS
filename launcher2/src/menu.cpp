@@ -22,6 +22,10 @@
  *     GitHub token rows are gone (the repo is public); the hidden TEST
  *     channel is shown by pressing Y five times on the page.
  *   - 0.2.5: SETTINGS opens the settings pages (settings.cpp).
+ *   - 0.2.5.3: the direct starts (ladder 0.3) (game/acg_quick_start.c): NEW GAME to the name
+ *     entry, LOAD GAME (a list of memory card 1's saves, saves.cpp) to the
+ *     hub, VERSUS MENU on the VERSUS page to the game's VS menu; FULL BOOT
+ *     now also decides the game's own logos and intro movie.
  */
 #include "menu.h"
 
@@ -39,6 +43,7 @@
 #include <vector>
 
 #include "platform.h"
+#include "saves.h"
 
 namespace menu {
 
@@ -46,12 +51,17 @@ using namespace ui;
 
 namespace {
 
-enum Page { PAGE_MAIN = 0, PAGE_VERSUS, PAGE_START, PAGE_RUNNING, PAGE_CLOSED, PAGE_UPDATES, PAGE__COUNT };
+enum Page { PAGE_MAIN = 0, PAGE_VERSUS, PAGE_START, PAGE_LOAD, PAGE_RUNNING, PAGE_CLOSED, PAGE_UPDATES, PAGE__COUNT };
 
 struct State {
     Page page = PAGE_MAIN;
     int  cursor[PAGE__COUNT] = {0};
     bool launch_after_disc = false;   /* the disc page was opened to start the game */
+    play::How how;                    /* where the game starts: title, NEW GAME, LOAD GAME, VS menu */
+    /* PAGE_LOAD: the saves on memory card 1, read when the page opens. */
+    std::vector<saves::Save> saves;
+    bool card_ok = false;
+    int  load_top = 0;                /* first row shown */
     /* PAGE_CLOSED: why the game couldn't start, or how it closed. */
     std::string closed_title, closed_text;
     play::Result closed;
@@ -90,9 +100,10 @@ const Entry kMain[] = {
     { MAIN_START, "START GAME", nullptr, nullptr,
       "Play Project Phantasma. The first time it finds your disc and builds the game from it "
       "(PREPARING GAME). START on the controller starts the game straight away." },
-    { MAIN_VERSUS, "VERSUS", "COMING", nullptr,
-      "Two-player and computer-player fights: local link on two monitors, network, "
-      "player vs AI and AI vs AI. Not ready yet; see what's coming." },
+    { MAIN_VERSUS, "VERSUS", nullptr, nullptr,
+      "Two-player fights. VERSUS MENU starts straight in the game's own versus menu "
+      "(two controllers, one screen). Local link on two monitors, network, player vs AI "
+      "and AI vs AI are coming." },
     { MAIN_SETTINGS, "SETTINGS", nullptr, nullptr,
       "The game's display, picture, sound and system settings, and its button layout. "
       "Changes apply the next time the game starts. (This menu's own window: F11, "
@@ -122,7 +133,10 @@ void show_closed(const std::string& title, const std::string& text) {
 }
 
 /* Start the game with the disc chosen last time; if it isn't there any more,
- * the disc page first (and then this again). */
+ * the disc page first (and then this again). Where it starts: g_state.how. */
+void launch(Requests& req);
+void launch(Requests& req, const play::How& how) { g_state.how = how; launch(req); }
+
 void launch(Requests& req) {
     clear_note();
     const std::filesystem::path cue = firstrun::chosen_disc();
@@ -134,7 +148,7 @@ void launch(Requests& req) {
     /* 0.2.5.1: a new game being swapped in (a few seconds) can't be started from. */
     if (!setup::begin_game()) { note("THE NEW GAME IS BEING PUT IN PLACE. TRY AGAIN IN A MOMENT"); return; }
     std::string err;
-    if (play::start(cue, &err)) {
+    if (play::start(cue, g_state.how, &err)) {
         req.game_started = true;
         g_state.page = PAGE_RUNNING;
         g_state.cursor[PAGE_RUNNING] = 0;
@@ -234,7 +248,7 @@ void draw_main(const Gfx& g, const Input& in, Requests& req) {
 
     footer(g, "A / ENTER  SELECT      D-PAD  MOVE      VIEW / F11  FULL SCREEN");
 
-    if (start_now) { cur = MAIN_START; launch(req); return; }
+    if (start_now) { cur = MAIN_START; launch(req, play::How()); return; }
     if (activate < 0) return;
     cur = activate;
     const Entry& e = kMain[activate];
@@ -244,6 +258,7 @@ void draw_main(const Gfx& g, const Input& in, Requests& req) {
             else { g_state.page = PAGE_START; g_state.cursor[PAGE_START] = 0; clear_note(); }
             break;
         case MAIN_VERSUS:
+            if (!built) { firstrun::open(); break; }
             g_state.page = PAGE_VERSUS;
             clear_note();
             break;
@@ -269,9 +284,14 @@ void draw_main(const Gfx& g, const Input& in, Requests& req) {
 
 /* ---- the VERSUS page ------------------------------------------------------- */
 
-struct ComingMode { const char* label; const char* when; const char* info; };
+/* Row 0 starts the game in its own VS menu (ladder 0.3); the rest are coming. */
+struct VersusMode { const char* label; const char* when; const char* info; };
 
-const ComingMode kVersusModes[] = {
+const VersusMode kVersusModes[] = {
+    { "VERSUS MENU", nullptr,
+      "Start straight in the game's versus menu, without the title screen: two controllers, "
+      "one screen, each player sets up an AC and picks a stage. Leaving the versus menu goes to "
+      "the game's title. To come back here, press Esc, or hold SELECT and START for two seconds." },
     { "LOCAL LINK", "0.5",
       "Two players on one PC, one monitor each: two copies of the game joined the way "
       "the PlayStation's link cable joined two consoles. Each player sets up their own "
@@ -286,24 +306,24 @@ const ComingMode kVersusModes[] = {
 };
 const int kVersusCount = (int)(sizeof kVersusModes / sizeof kVersusModes[0]);
 
-void draw_versus(const Gfx& g, const Input& in) {
+void draw_versus(const Gfx& g, const Input& in, Requests& req) {
     move_cursor(PAGE_VERSUS, kVersusCount, in);
     int& cur = g_state.cursor[PAGE_VERSUS];
     header(g, "VERSUS", "PROJECT PHANTASMA");
-    panel(g, 24.0f, 76.0f, 592.0f, 124.0f, "SELECT");
+    panel(g, 24.0f, 76.0f, 592.0f, 162.0f, "SELECT");
     int activate = -1;
     for (int i = 0; i < kVersusCount; ++i) {
-        char when[24];
-        std::snprintf(when, sizeof when, "COMING IN %s", kVersusModes[i].when);
+        char when[24] = "";
+        if (kVersusModes[i].when) std::snprintf(when, sizeof when, "COMING IN %s", kVersusModes[i].when);
         bool hovered = false;
-        if (row(g, 25.0f, 90.0f + (kRowH + 2.0f) * i, 590.0f, i == cur, false,
-                kVersusModes[i].label, when, kOff, &hovered))
+        if (row(g, 25.0f, 90.0f + (kRowH + 2.0f) * i, 590.0f, i == cur, kVersusModes[i].when == nullptr,
+                kVersusModes[i].label, when[0] ? when : nullptr, kOff, &hovered))
             activate = i;
         if (hovered && mouse_moved()) cur = i;
     }
-    panel(g, 24.0f, 218.0f, 592.0f, 120.0f, "INFO");
-    text(g, 38.0f, 234.0f, 11.0f, kHi, kVersusModes[cur].label);
-    text(g, 38.0f, 256.0f, 11.0f, kText, kVersusModes[cur].info, 560.0f);
+    panel(g, 24.0f, 254.0f, 592.0f, 120.0f, "INFO");
+    text(g, 38.0f, 270.0f, 11.0f, kHi, kVersusModes[cur].label);
+    text(g, 38.0f, 292.0f, 11.0f, kText, kVersusModes[cur].info, 560.0f);
     footer(g, "A / ENTER  SELECT      D-PAD  MOVE      B / ESC  BACK");
 
     if (in.back) {
@@ -314,6 +334,12 @@ void draw_versus(const Gfx& g, const Input& in) {
     if (in.confirm || in.start) activate = cur;
     if (activate < 0) return;
     cur = activate;
+    if (!kVersusModes[activate].when) {
+        play::How how;
+        how.kind = play::How::Versus;
+        launch(req, how);
+        return;
+    }
     char buf[80];
     std::snprintf(buf, sizeof buf, "NOT READY YET. COMING IN VERSION %s", kVersusModes[activate].when);
     note(buf);
@@ -333,8 +359,8 @@ void draw_start(const Gfx& g, const Input& in, Requests& req) {
     const R rows[START__COUNT] = {
         { "LAUNCH GAME", nullptr, kDim, true },
         { "FULL BOOT", fb ? "ON" : "OFF", fb ? kOn : kOff, true },
-        { "LOAD GAME", "COMING IN 0.3", kOff, false },
-        { "NEW GAME", "COMING IN 0.3", kOff, false },
+        { "LOAD GAME", nullptr, kDim, true },
+        { "NEW GAME", nullptr, kDim, true },
     };
     int activate = -1;
     for (int i = 0; i < START__COUNT; ++i) {
@@ -361,11 +387,11 @@ void draw_start(const Gfx& g, const Input& in, Requests& req) {
     static const char* kInfo[START__COUNT] = {
         "Start the game at its title screen. To come back here, press Esc, or hold SELECT and START "
         "together for two seconds. Progress since your last save in the game is not kept.",
-        "ON: the PlayStation start-up screen plays before the game, as on the console. OFF: it is "
-        "skipped. (Skipping the game's own logos and intro movie comes with 0.3.)",
-        "Pick your data on memory card 1 and start straight in the garage, without the title and "
-        "memory card screens. Coming in version 0.3.",
-        "Start a new game straight away, without the title screen. Coming in version 0.3.",
+        "For LAUNCH GAME. ON: the PlayStation start-up screen, the game's logos and its intro movie "
+        "play first, as on the console. OFF: straight to the title screen.",
+        "Pick your data on memory card 1 and start straight in the Raven's Nest with it loaded, "
+        "without the title and memory card screens.",
+        "Start a new game straight at the name entry, without the title screen.",
     };
     panel(g, 24.0f, 216.0f, 592.0f, 120.0f, "INFO");
     text(g, 38.0f, 232.0f, 11.0f, kHi, rows[cur].label);
@@ -374,15 +400,75 @@ void draw_start(const Gfx& g, const Input& in, Requests& req) {
 
     if (in.back) { g_state.page = PAGE_MAIN; clear_note(); return; }
     if (cur == START_FULL_BOOT && (in.left || in.right)) { play::set_full_boot(!fb); return; }
-    if (in.start) { launch(req); return; }
+    if (in.start) { launch(req, play::How()); return; }
     if (in.confirm) activate = cur;
     if (activate < 0) return;
     cur = activate;
     switch (activate) {
-        case START_LAUNCH:    launch(req); break;
+        case START_LAUNCH:    launch(req, play::How()); break;
         case START_FULL_BOOT: play::set_full_boot(!fb); break;
-        default:              note("NOT READY YET. COMING IN VERSION 0.3"); break;
+        case START_LOAD:
+            g_state.saves = saves::list(&g_state.card_ok);
+            g_state.cursor[PAGE_LOAD] = 0;
+            g_state.load_top = 0;
+            g_state.page = PAGE_LOAD;
+            clear_note();
+            break;
+        case START_NEW: {
+            play::How how;
+            how.kind = play::How::NewGame;
+            launch(req, how);
+            break;
+        }
+        default: break;
     }
+}
+
+/* ---- LOAD GAME: the saves on memory card 1 ---------------------------------- */
+
+void draw_load(const Gfx& g, const Input& in, Requests& req) {
+    const int count = (int)g_state.saves.size();
+    const int visible = 10;
+    move_cursor(PAGE_LOAD, count, in);
+    int& cur = g_state.cursor[PAGE_LOAD];
+    int& top = g_state.load_top;
+    if (cur < top) top = cur;
+    if (cur >= top + visible) top = cur - visible + 1;
+    header(g, "LOAD GAME", "MEMORY CARD 1");
+    panel(g, 24.0f, 76.0f, 592.0f, 290.0f, "SELECT DATA");
+    int activate = -1;
+    if (count == 0)
+        text(g, 38.0f, 100.0f, 11.0f, kDim,
+             g_state.card_ok ? "No Project Phantasma data on memory card 1 yet. Save in the game first "
+                               "(SYSTEM, DATA SAVE), or choose NEW GAME."
+                             : "Memory card 1 isn't there yet. It is made the first time the game starts: "
+                               "choose NEW GAME, and save in the game (SYSTEM, DATA SAVE).", 560.0f);
+    for (int i = top; i < count && i < top + visible; ++i) {
+        const saves::Save& s = g_state.saves[(size_t)i];
+        char credits[24];
+        std::snprintf(credits, sizeof credits, "%u C", s.credits);
+        const std::string label = upper(s.ac.empty() ? std::string("(NO NAME)") : s.ac);
+        bool hovered = false;
+        if (row(g, 25.0f, 90.0f + kRowH * (i - top), 590.0f, i == cur, true, label.c_str(), credits, kText, &hovered))
+            activate = i;
+        if (hovered && mouse_moved()) cur = i;
+    }
+    if (count > 0) {
+        const saves::Save& s = g_state.saves[(size_t)cur];
+        panel(g, 24.0f, 374.0f, 592.0f, 44.0f, "DATA");
+        const std::string line = "PILOT " + upper(s.pilot) + "      FILE " + s.file;
+        text(g, 38.0f, 390.0f, 11.0f, kText, fit(g, 11.0f, line, 560.0f).c_str());
+    }
+    footer(g, "A / ENTER  LOAD      D-PAD  MOVE      B / ESC  BACK");
+    if (in.back) { g_state.page = PAGE_START; clear_note(); return; }
+    if ((in.confirm || in.start) && count > 0) activate = cur;
+    if (activate < 0) return;
+    play::How how;
+    how.kind = play::How::LoadGame;
+    how.card = saves::card_file();
+    how.save = g_state.saves[(size_t)activate].file;
+    g_state.page = PAGE_START;   /* where B leads once the game has closed */
+    launch(req, how);
 }
 
 /* ---- the UPDATES page (0.2.4) ----------------------------------------------
@@ -718,15 +804,16 @@ void draw(const Host& host, Requests& req) {
     /* The disc page was opened by START GAME (the disc had moved), or START
      * GAME was chosen on the "ready" page: carry on starting the game. */
     if (firstrun::take_disc_ready() && g_state.launch_after_disc) { g_state.launch_after_disc = false; launch(req); }
-    if (firstrun::take_start_now()) launch(req);
+    if (firstrun::take_start_now()) launch(req, play::How());
     if (firstrun::active()) { firstrun::draw(g, in, req); return; }
     firstrun::take_ready_note();
     if (settings::active() && !play::running()) { settings::draw(g, in); return; }
     g_state.launch_after_disc = false;
     if (play::running() && g_state.page != PAGE_RUNNING) g_state.page = PAGE_RUNNING;
     switch (g_state.page) {
-        case PAGE_VERSUS:  draw_versus(g, in); break;
+        case PAGE_VERSUS:  draw_versus(g, in, req); break;
         case PAGE_START:   draw_start(g, in, req); break;
+        case PAGE_LOAD:    draw_load(g, in, req); break;
         case PAGE_RUNNING: draw_running(g, in); break;
         case PAGE_CLOSED:  draw_closed(g, in, req); break;
         case PAGE_UPDATES: draw_updates(g, in, req); break;

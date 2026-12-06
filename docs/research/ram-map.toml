@@ -4247,13 +4247,13 @@ moa = 0x801A9A84
 
 [[var]]
 addr = 0x801A1394
-size = 30
+size = 16384
 type = "struct"
 name = "vs_cone_setup"
 disc = "PP"
-what = "[VS] Record built by 0x80053E0C (halfwords and bytes at +0 … +0x0D) and read by 0x8005EA2C, the view-cone test step in the per-view draw"
+what = "[VS] Stage chunk-10 decoration records: 1,024 × 16 bytes (s16 x, y, z, u16 kind at +6 (0xFFFF = none), 3 bytes), copied from the stage file by 0x80053E0C and read by 0x8005EA2C in the per-view draw. Filled on 9 PP fight stages (20, 23, 28–31, 33–35); plant / ground sprites (guess)"
 status = "code"
-src = "ram-map.md (VS module read 2026-11-21), mapping/renderer.md; PP address from xdisc/globals.tsv (exact, high); text addresses put into PP terms 2026-11-26 (MoA where marked)"
+src = "ram-map.md (VS module read 2026-11-21), mapping/renderer.md; PP address from xdisc/globals.tsv (exact, high); text addresses put into PP terms 2026-11-26 (MoA where marked); mapping/stages.md §5b (round 3 topic 5, 2026-12-06)"
 moa = 0x801A9C70
 
 [[var]]
@@ -5351,9 +5351,9 @@ type = "u16[40]"
 name = "mission_number_table"
 disc = "PP"
 moa = 0x80098C9C
-what = "[missions] One u16 per mission number 0–39 (24 or 56), copied to 0x8008DE76 by 0x800810A4; meaning not read yet. FDAT 202 +0x467A4"
+what = "[missions] One u16 per mission number 0–39 (24 or 56), copied to 0x8008DE76 = sprite record 40 +2 (its texture page) by 0x800810A4: 56 = additive blend, 24 = half see-through (the values differ only in the blend bits). FDAT 202 +0x467A4"
 status = "code"
-src = "mapping/missions-import-pp.md §1c"
+src = "mapping/missions-import-pp.md §1c, §11b"
 
 [[var]]
 addr = 0x8008D42C
@@ -6156,10 +6156,10 @@ src = "missions/moa/enemy-units.md §8d"
 addr = 0x801DFAC0
 size = 4
 type = "ptr"
-name = "mission_current_section_ptr"
+name = "mission_last_hit_section_ptr"
 disc = "MoA-US"
-what = "[missions] Pointer the mission 1 cannon compares with map sections 59 and 60 (0x801CFAB0 + 64 × n) to count line of sight as clear; taken as the player's / camera's current section"
-status = "guess"
+what = "[missions] The map section (pointer, 0x801CFAB0 + 64 × n) of the polygon the engine's hit routine last recorded: written at 0x80076690 (the hit's record goes to 0x801DFABC). Mission 1's cannon reads it after a blocked sight test and counts sections 59 and 60, its own ship, as clear (0x800A31C4)"
+status = "code"
 src = "missions/moa/enemy-units.md §8a"
 
 [[var]]
@@ -6181,3 +6181,103 @@ disc = "MoA-US"
 what = "[missions, module 3 only] Flying unit's movement routine (type 3): speed +0xD4 / +0xD8 (cap 7,680), vertical speed +0xD6, height band 1,000–12,000, commands 2–9 = eight directions, 0x81 = knocked (+0xDA steps). Think 0x800A34EC, per step 0x800A30BC, hit 0x800A3784, stepper 0x800A235C. Twins: mission 13 type 1 (same code), 4:1 0x800A1B8C, 1:1 0x800A1DAC, 9:2 0x800A2A40"
 status = "code"
 src = "missions/moa/enemy-units.md §8d"
+
+[[var]]
+addr = 0x8008ADE8
+size = 80
+type = "u16[40]"
+name = "vs_stage_sprite40_page"
+disc = "PP"
+what = "[VS] Per-stage u16 (stage 0–39, same 40 values as the missions table 0x8008F874), copied by the effect-pool reset 0x8007FCF8 to 0x800893EA = sprite record 40's texture page: 56 additive, 24 half see-through. Stage 40 would read the next table's 74. FDAT 204 +0x41D18"
+status = "code"
+src = "mapping/missions-import-pp.md §11b, mapping/stages.md §5b"
+
+[[var]]
+addr = 0x80089208
+size = 492
+type = "struct"
+name = "vs_sprite_table"
+disc = "PP"
+what = "[VS] Effect sprite records (at least 41; size = records 0–40), 12 bytes each (u16 CLUT, u16 texture page, u8 u, v, …, u8 w, h), indexed by the effect pool's draw kinds (0x8005CA70: table + 12 × pool record +0xC4). Record 40 +2 is rewritten per stage (vs_stage_sprite40_page). FDAT 204 +0x40138"
+status = "code"
+src = "mapping/missions-import-pp.md §11b"
+
+[[var]]
+addr = 0x8008DC94
+size = 492
+type = "struct"
+name = "mission_sprite_table"
+disc = "PP"
+what = "[missions] The missions engine's copy of vs_sprite_table; record 40 +2 (0x8008DE76) set from mission_number_table. FDAT 202 +0x44BC4"
+status = "code"
+src = "mapping/missions-import-pp.md §11b"
+
+[[var]]
+addr = 0x801E84A0
+size = 4
+type = "ptr"
+name = "vs_stage_chunk4_ptr"
+disc = "PP"
+what = "[VS] Pointer to the stage file's chunk 4 (leftover cutscene scripts on fight stages); written at 0x8004E144, never read. Arena keeps its copy at 0x801E9B18, link 0x801D91C0, VS replay 0x801E8538, all unread"
+status = "code"
+src = "mapping/stages.md §5b"
+
+[[var]]
+addr = 0x801F45A8
+size = 4
+type = "ptr"
+name = "mission_cutscene_ptr"
+disc = "PP"
+what = "[missions] Map chunk 4 (the cutscene list) = cutscene player state 0x801F4588 + 0x20; written by the map loader 0x8004DDB0, read by the cutscene start 0x8008A3E8"
+status = "code"
+src = "mapping/stages.md §5b"
+
+[[var]]
+addr = 0x801D8088
+size = 88
+type = "struct"
+name = "vs_start_spots"
+disc = "PP"
+what = "[VS] Copies of stage placement records 1 and 2 (chunk 12; 20 halfwords each at +4 and +0x30, 44-byte slots) made by 0x8007046C: the two players' start spots (guess)"
+status = "guess"
+src = "mapping/stages.md §5b"
+
+[[var]]
+addr = 0x800490F8
+size = 292
+type = "u32[73]"
+name = "msg_header_codes"
+disc = "PP"
+what = "[missions] Message header jump table for characters 0x2F–0x77 (0x80050C5C): / stop, C colour, L x,y, M lines, P param, W w,h; anything else starts the text. Same set on MoA. FDAT 202 +0x28"
+status = "code"
+src = "mapping/missions-import-pp.md §11a"
+
+[[var]]
+addr = 0x80049220
+size = 440
+type = "u32[110]"
+name = "msg_body_codes"
+disc = "PP"
+what = "[missions] Message body jump table for bytes 0x0A–0x77 (drawer 0x80051000): newline, space, C colour, W wait, F next box, K symbol, T / H sounds; other bytes below 0x80 are skipped. 0x80–0xEF small glyphs, 0xF0–0xFF + byte wide glyphs. Same set on MoA and in the arena engine (0x8004922C). FDAT 202 +0x150"
+status = "code"
+src = "mapping/missions-import-pp.md §11a"
+
+[[var]]
+addr = 0x800342C0
+size = 48
+type = "u8[48]"
+name = "garage_paint"
+disc = "PP"
+what = "Garage AC paint: head, core, arms, legs × BASE, OPTIONAL, DETAIL, JOINT × R, G, B, each 0–64; built into palette rows 490, 486, 489, 488 by the menu's 0x80073324 (row table 0x800B5868). Save +712; first part of save_block_main. Default (32,36,28 / 16,20,12 / 18,24,12 / 12,18,12) also at menu 0x8004A8A4"
+status = "code"
+src = "mapping/paint-emblem-pp.md §1"
+
+[[var]]
+addr = 0x800B5868
+size = 32
+type = "struct"
+name = "menu_paint_rows"
+disc = "PP"
+what = "[menu] Four RECTs (x 0, y, 256 × 1) for the paint builder 0x80073324, in paint order: head 490, core 486, arms 489, legs 488. FDAT 201 +0x6C798"
+status = "code"
+src = "mapping/paint-emblem-pp.md §1"

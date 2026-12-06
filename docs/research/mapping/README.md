@@ -35,6 +35,12 @@ disc (`feel-diff.md` §11).
 AC surface mask: flag-2 surfaces exist only on seven MoA mission maps, so it matters only for the MoA missions import
 (`stages.md` §5a).
 
+## Direct starts (ladder 0.3, 2026-12-01)
+
+`direct-starts.md`: what the game side must do for the launcher's NEW GAME (to the name entry), LOAD GAME (to
+the hub), VERSUS (to the VS menu) and LAUNCH (logos skipped). Static read, not tested; builds on `boot-loads.md`
+PP-4 … PP-12.
+
 ## Round 3 (2026-11-26, one mapping chat, topics in order; `PLAN-ROUND3.md`)
 
 | # | Topic | Doc | Status |
@@ -43,9 +49,9 @@ AC surface mask: flag-2 surfaces exist only on seven MoA mission maps, so it mat
 | 2 | The 60 "MoA 0x…" rows in `ram-map.toml` | `ram-map.toml`, `moa-rows-pp.md` | done 2026-11-26 (static; 46 of 59 matched, 13 have no PP counterpart; 16 of 17 "(likely)" confirmed; test 34 in `ROUND1.md`). Copied rows free again |
 | 3 | Parts batch: part model archives, shop stock, bytes after the weapon-name table | `parts-pp.md` | done 2026-11-26 (static; tests 35–36 in `ROUND1.md`) |
 | 4 | Opponents: AI record per arena rank | `ai.md` §3a | done 2026-11-27 (static; record n = opponent number n = starting rank − 1; test 37 in `ROUND1.md`) |
-| 5 | Stages batch: MoA's extra chunk, chunks 4 / 10 / 12, stage numbers ≥ 40, flags 1 / 2 | `stages.md` | open |
-| 6 | Paint / emblem layout | `content-data.md`, `menus-screens.md` | open |
-| 7 | Missions batch: PP message codes, per-mission u16 table | `missions-import-pp.md` | open |
+| 5 | Stages batch: MoA's extra chunk, chunks 4 / 10 / 12, stage numbers ≥ 40, flags 1 / 2 | `stages.md` §5b | done 2026-12-06, overnight PR (static; stage ≥ 40 needs a loader redirect; tests 300–303, 308 in `ROUND1.md`) |
+| 6 | Paint / emblem layout | `paint-emblem-pp.md` | done 2026-12-06, overnight PR (static; PP colour sets MENU_TIM 68 + 4v + scheme; tests 304–307) |
+| 7 | Missions batch: PP message codes, per-mission u16 table | `missions-import-pp.md` §11 | done 2026-12-06, overnight PR (static; same parser on both discs; the table = sprite 40's blend mode; tests 309–310) |
 | 8 | The 57 animation names (if room) | `pa-archives.md` | open |
 
 ## Stage enemies (2026-11-28, one chat)
@@ -53,6 +59,7 @@ AC surface mask: flag-2 surfaces exist only on seven MoA mission maps, so it mat
 | # | Topic | Doc | Status |
 |---|---|---|---|
 | 1 | Stage and mission enemies: kinds, behaviour, aim and fire, damage, mission ACs | `stage-enemies.md` | done 2026-11-28, PR #39 (static; tests 38–42 in `ROUND1.md`) |
+| 2 | Enemies part 2 (audit step 5): families F–I, PP tick rate / think cadence, enemy-AC brain confirmed on PP; plus audit step 6 static marks in `battle-system.md` / `renderer.md` | `stage-enemies.md` §4b–§4c | done 2026-12-06 night run, branch `research/night-enemies-marks` (static; tests 340–358) |
 ## Blade round (2026-11-28, one unattended chat, for ACR's blade feel)
 
 | # | Topic | Doc | Status |
@@ -65,9 +72,15 @@ static; tests R1–R8 in the doc, lunar map in VS).
 Extra topic (owner request 2026-12-01): **back cannons on quads and caterpillars** — mount joints and pieces, stowed
 and stance poses, the hidden deploy wait, aim limits, recoil layer, when the cannon folds → `back-cannons-quad-cat.md`
 (+ `tools/mapping/pa/cannon_mounts.py`; static; live checks in its §11).
+Extra topic (owner request 2026-12-01): **manual-aim reticle** — the rockets' aiming guide (sight bit 1), the
+straight-fire rule (bit 2), and every weapon that uses them → `manual-reticle.md` (+ `tools/mapping/sight_flags.py`;
+static; live checks in the doc's §7).
 Extra topic (owner request 2026-11-28, outside the round 3 order): **weapon effects** — 3D-model shots, dispensers,
 mines, timed shells, WG-HG770 split shot, debris chips, hit lighting and hit sounds → `weapon-effects.md` (static;
 tests 62–65 in `ROUND1.md`; tool `tools/mapping/weapon_fx.py`).
+Audit step 4 (night run 2026-12-06): **lock-on, missiles and energy re-read on PP** → `battle-system.md`
+("Lock-on, missiles and energy (PP, code)"); **blade / weapon-effect / quad-cat addresses in the arena and missions
+engines** → `engine-copies.md` (tool `tools/mapping/engine_copies.py`). Static; tests 320–332 in `ROUND1.md`.
 
 ## AC1 mapping (2026-11-26, one chat, topics in order; `PLAN-AC1.md`)
 

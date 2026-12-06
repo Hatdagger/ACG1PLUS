@@ -466,7 +466,7 @@ static void start_game(LauncherModel* m) {
  *
  * ACG_QUICK_START: LOAD GAME / NEW GAME / FULL BOOT need game-side hooks at
  * Phantasma's addresses (ladder 0.3). Until then (0) every start is a normal
- * boot (game/acg_start_none.c) and START GAME offers only LAUNCH GAME.
+ * boot here and START GAME offers only LAUNCH GAME (the direct starts live in launcher2 + game/acg_quick_start.c now).
  */
 #ifndef ACG_QUICK_START
 #define ACG_QUICK_START 0
@@ -665,7 +665,7 @@ static void draw_start_page(LauncherModel* m, const Gfx& g, const Input& in) {
         bool hovered = false;
         const float y = 90.0f + (kRowH + 2.0f) * i;
         /* Until Phantasma's quick-start hooks exist every start boots the
-         * normal way (game/acg_start_none.c): LOAD and NEW are dimmed, no FULL BOOT. */
+         * normal way from this old menu: LOAD and NEW are dimmed, no FULL BOOT. */
         const bool offered = ACG_QUICK_START || i == S_LAUNCH;
         if (row(g, 25.0f, y, 590.0f, i == cur, offered, kLabels[i],
                 offered ? nullptr : "LATER", i == S_LAUNCH && ACG_QUICK_START,

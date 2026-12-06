@@ -29,6 +29,8 @@ Units: a **step** = one game tick (about 22 a second). Angles 4096 = 360°.
 
 ## 1. Shot families on PP
 
+Arena (FDAT 205) and missions (FDAT 202) addresses for every address in this doc: `engine-copies.md`.
+
 Gun fire `0x80078B8C` (FDAT 204 + `0x2FABC`) picks the family by the weapon's model id (weapon detail +1):
 
 | Model id | Family | Spawner / update | Table (record) | Disc (FDAT 204 +) | Flash / debris word at |

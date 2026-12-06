@@ -129,6 +129,14 @@ channel**: files 0–3 BGM00–03 (ids 0–63), 4–10 TALK00–06 (64–175), 1
 15–18 CPU10–13 (240–303, type 1), 19–22 CPU20–23 (304–367, type 2). XA play (id; 0xFFFF stop): VS `0x80053C04`,
 arena `0x800540EC`, missions `0x80053CA0`, link `0x80053E18`, replay `0x80053B6C`. Stop on exit (`0x800526EC` VS).
 
+**The 16 u16 per record (chat 4f, missions engine):** one per channel. Low 12 bits = the clip's length in
+tenths of a second: × 6 vertical blanks, stored as its end time (`0x8004420C` = `0x800441D8` + 0x34) when the play starts
+(`0x80053C3C`–`0x80053C84`; the clock `0x80043C74` counts vertical blanks, handler `0x800166A0` on root counter 3).
+Bit 15 = plays once (set on every radio and COM voice): at its end the frame check `0x80053B28` marks it done
+(`0x8004420A` = 0xF0); without it (music) the clip starts again (loops). Bit 13: sets byte `0x80044205` to 0x7F (`0x80053DE0`; a volume, guess). The
+message box holds a line while a play-once clip plays (`engine-routines.md` `0x800592BC`). E.g. XA 64 (radio 3,
+Lana's first line) 45 = 4.5 s; XA 176 (COM 151) 23 = 2.3 s.
+
 ## 7. Music
 
 Fight music = byte **`0x8003EA29`** (XA id, 255 none), played at fight start (VS `0x8008FA80`, arena `0x800969B8`
@@ -166,4 +174,4 @@ V0, V2, V3, V16, V37, V38, V39, V43 are used (messages 151–158).
 - What `0x8005675C` plays ids 8, 9, 40, 41, 59 for; ids 54/55 in the VS loop.
 - Confirm nothing plays slot 2 or the unused COM / radio clips.
 - BGM00 and the other unreferenced songs; movie audio.
-- The 448 bytes before the id table (`0x80044598`); the u16 values in the XA file records.
+- The 448 bytes before the id table (`0x80044598`).
