@@ -25,7 +25,7 @@ same stage / AC / object-pool draw routines, same culling edges, same **~22 fps 
 for 715 scanlines). Most draw routines are byte-for-byte the same code at other addresses. The
 differences that matter: (1) **no VRAM read-back during a fight** (MoA reads VRAM every time a
 scrolling texture moves; PP reads it once at match start), which is good news for the render thread;
-(2) PP's scene render steps two pad-vibration timers `?` at its start (a render pass must not run that
+(2) PP's scene render steps the two pads' vibration timers at its start (night run 2026-12-06, PP 1) (a render pass must not run that
 twice); (3) PP has room for **512 stage objects** (MoA 128) and a 224-byte object-pool record (MoA 228);
 (4) MoA gives each AC a draw-order bias (AC +0x42) that PP does not have; (5) PP keeps a primitive
 high-water mark and prints "!!! WARNING PRIM OVER !!!" (a developer leftover).
@@ -62,7 +62,7 @@ call sites. `?` kept where the MoA name was a guess.
 | VBlank callback | `0x80016DF8` | | `0x800166A0` | `changed` (0.51): not read yet |
 | `malloc` / `free` wrappers | `0x80016D70` / `0x80016DB8` | | `0x80016610` / `0x80016658` | identical |
 | `memset` `?` | `0x80015ED8` | | `0x8001589C` | called (buffer, 0, 16) to clear the per-view area bitsets |
-| **pad vibration timers `?`** (PP only) | `0x80017A3C` | +0x723C | none | 22 instructions: for two records at `0x80040F48` +0x3E2 / +0x3E3, counts the byte down; at 0 clears +0x3C1/+0x3C3 (resp. +0x3C5/+0x3C7). Those look like the two pads' motor bytes `?`. **Called first thing in every fight engine's scene render** |
+| **pad vibration timers** (PP only) | `0x80017A3C` | +0x723C | none | 22 instructions: for two records at `0x80040F48` +0x3E2 / +0x3E3, counts the byte down; at 0 clears +0x3C1/+0x3C3 (resp. +0x3C5/+0x3C7). **Settled (night run 2026-12-06):** +0x3C0…+0x3C3 and +0x3C4…+0x3C7 are the two pads' 4-byte **motor buffers** (start {0x40, 0, 0x40, 0}), handed to the pad library's actuator call `0x800315B0(port 0x00 / 0x10, buffer, 4)` (PsyQ `PadSetAct` by its arguments) by pad set-up `0x80017904`; **`0x800179B0(port, strength, frames)`** starts vibration (n = port ÷ 16): only if the one byte +0x3E4 is not 0 (vibration on; the options setting `guess`), +0x3E2 + n = frames, small motor (buffer +1) on when pad byte +0x3DC + n is 1, big motor (buffer +3) = strength (capped at 255); strength ≤ 0 stops both. The fight engines call it with (0, 0, 0) and (0x10, 0, 0) at exit and in the missions engine's pause. So the timer counts **rendered frames**. **Called first thing in every fight engine's scene render** |
 
 ## PP 2. Frame anatomy (VS, `PP` FDAT 204)
 
@@ -87,7 +87,7 @@ last column):
 
 | Order | PP address | What | Differs from MoA |
 |---|---|---|---|
-| a | `0x8005F868` | **`0x80017A3C` pad vibration timers `?`** | **PP only** |
+| a | `0x8005F868` | **`0x80017A3C` pad vibration timers** (PP 1) | **PP only** |
 | b | `0x8005F870`–`0x8005F904` | camera P1 → `0x801A11AC`, P2 → `0x801A11C0` (16 bytes each, stride 0x14), skipped when the argument is 0 | addresses only |
 | c | `0x8005F918` / `0x8005F928` | `0x8006B0B8(previous area, camera)` → area words **`0x801A11A8`** (P1) / **`0x801A11BC`** (P2) | |
 | d | `0x8005F930` | colour pulse `0x8005F268` (identical to MoA `0x80066E34`) | |
@@ -115,7 +115,7 @@ Per-view draw **`0x8005F4FC`** (PP 204+0x1642C; same shape as MoA `0x800670C8`):
 
 ### Frame end `0x80054534` (PP 204+0xB464)
 
-`DrawSync(0)` → `0x8004BC00` (identical to MoA `0x800535F4`, sound-slot upkeep `?`) → **wait until 715
+`DrawSync(0)` → `0x8004BC00` (identical to MoA `0x800535F4`, **sound-slot upkeep**, night run 2026-12-06: for the 23 slots at `0x80041798` (+2 = voice, −1 free; +0 = word): a word with bit 15 set loses the bit; a non-zero word without it is keyed off through `0x8004B5F8` → `0x80023780` and cleared; then `0x8004B500`. So a looping sound stays on only while it is asked for again every frame) → **wait until 715
 scanlines** since frame start (`0x80054558`–`0x80054568`, **`slti 0x2CB` at `0x80054564`**, PP
 204+0xB494; frame start time at `0x801A0350`) → `PutDispEnv(R+0x11C)` → `PutDrawEnv(R+0x08)` →
 **`DrawOTag(OT A + 0x7FFC)`** (one call draws both views) → frame start = `GetRCnt(RCntCNT1)` →
@@ -161,7 +161,7 @@ DRAWENV offsets place them.
 | Flip mode | PENDING |
 | Logic tick | `0x8008F5B0` +0x12 (one step per frame, capped at 0x4000) |
 | Camera inputs | the render's two arguments (16 bytes each: eye x/y/z, pad, look-at x/y/z, pad), copied to `0x801A11AC` / `0x801A11C0` |
-| **Must not run twice in a pass** | `0x80017A3C` (pad vibration timers `?`, PP only, step state) and the sound upkeep `0x8004BC00` in the frame end; also check `0x8004C3DC` / `0x8004B8D0` (twins of MoA `0x80053DD0` / `0x80053284`, which the MoA plugin skipped) |
+| **Must not run twice in a pass** | `0x80017A3C` (pad vibration timers, PP only, step state) and the sound upkeep `0x8004BC00` in the frame end; also check `0x8004C3DC` / `0x8004B8D0` (twins of MoA `0x80053DD0` / `0x80053284`, which the MoA plugin skipped) |
 | Things the render steps itself | colour pulse (frame counter `0x801A035C`), scrolling textures (their own counters), the high-water mark (harmless) |
 
 ## PP 3. The other engines
@@ -183,7 +183,7 @@ main loop (and the match-end (0, 0) calls).
 **Arena (205), first cut:** single view, the per-view work is inline in the scene render. Order:
 `0x80017A3C`, camera matrix, `0x80061498` (colour pulse), swap `0x8005661C`, pose records `0x80054DCC`,
 AC pose `0x80053CC4`, HUD `0x80060FFC`, stage `0x8005C148`, objects `0x80060150`, high-water check
-(`0x8008DCCC`, limit 0x1E000), `0x80016E80` into `0x8009B3B0` (a scanline count, unused `?`),
+(`0x8008DCCC`, limit 0x1E000), `0x80016E80` into `0x8009B3B0` (a scanline count; its only two references are this read and write, `0x80061BCC` / `0x80061BDC`, so nothing uses it: night run 2026-12-06),
 **scrolling textures `0x8005629C` after the draw** (VS does them before the swap), frame end
 `0x80056694`, free `0x80054EBC`, frame counter. Buffer base **`0x80193A70`**, record stride 0x80, one OT
 each (`0x80183A68`, `0x8018BA68`), primitive buffers `0x80147A68` / `0x80165A68`, 0x1C000 = 114,688
@@ -277,7 +277,7 @@ arena, reset at match start by `0x80074CB4` / `0x80076828`).
 | Address | Disc | Size | Name | Status |
 |---|---|---|---|---|
 | `0x80199C90` | PP | 0x290 | VS buffer base (index, 2 records, current R, prim allocator, current OT) | code |
-| `0x80193A70` | PP | 0x110 `?` | arena buffer base | code |
+| `0x80193A70` | PP | ≥ 0x110 (highest field used +0x10C, `0x80193B7C`; night run 2026-12-06) | arena buffer base | code |
 | `0x801A11A8` / `0x801A11BC` | PP | 4 + 16 each | VS camera copies P1 / P2 (area word, eye, look-at) | code |
 | `0x801A11D0` / `0x801A11D4` | PP | 4 / 16 | VS per-view area / camera | code |
 | `0x801A11E4` / `0x801A11F0` | PP | 0x20 | VS view rotation / translation | code |
@@ -295,7 +295,7 @@ arena, reset at match start by `0x80074CB4` / `0x80076828`).
 | `0x800424E8` / `0x80042890` | PP | 0x3A8 each | VS player blocks P1 / P2 | code |
 | `0x8003BD00` | PP | 4 | current player block pointer (camera / draws) | code |
 | `0x8008F5B0` | PP | ? | VS match struct (+0x12 steps) | code |
-| `0x80040F48` +0x3C1…+0x3E3 | PP | bytes | pad motor bytes and their timers `?` | guess |
+| `0x80040F48` +0x3C0…+0x3E4 | PP | bytes | pad motor buffers (+0x3C0, +0x3C4), pad kind bytes (+0x3DC, +0x3DD), timers (+0x3E2, +0x3E3), vibration on (+0x3E4) (PP 1, night run 2026-12-06) | code |
 
 ## PP Handed over (to this lane)
 
@@ -319,7 +319,7 @@ edit the same file ends. Each lane: copy what you need into your own doc.
   fields the draws read: pose record +0x60, animation +0x64 / +0x65 / +0x6E / +0x72 / +0x74, aim +0x76,
   size +0x6A / +0x6C, hit flash +0x148, +0x15C (MoA +0x68, +0x6C / +0x6D / +0x76 / +0x7A / +0x7C, +0x7E,
   +0x72 / +0x74, +0x150, +0x164); cockpit-view flag player block +0x25A bit 0; camera record pointer
-  player block +0x3A4. `0x80017A3C` looks like pad vibration countdown `?`.
+  player block +0x3A4. `0x80017A3C` is the pad vibration countdown (PP 1).
 - **Lane 2 (feel):** MoA draws each AC with a depth bias from AC +0x42 (`4 ×` that byte added to both OT
   offsets); PP doesn't. Drawing only, but worth knowing if an MoA field at +0x42 is imported. The lock-box
   / sight routine differs (`0x8004FC6C` vs MoA `0x800576E0`, 0.79).
