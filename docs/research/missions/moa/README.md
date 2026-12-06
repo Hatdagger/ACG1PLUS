@@ -122,6 +122,25 @@ Tests **73–81** in `../../mapping/ROUND1.md` (pilot wins, radio timing, the ga
 smoke and missiles, the start sequence, the tick rate, the player drop, block 10). New RAM rows (MoA-US missions
 engine) are at the end of `../../ram-map.toml`.
 
+## Chat 4u (2026-12-06): Defend Laboratory (m17) read in full
+
+- **`specs/moa-m17.json` is `full`.** Module FDAT 85: the every-tick hook `0x800A1DAC`, the gate attackers'
+  handler and per-tick (m7's guard swap between a move and a hold record), Hustler One's handler, the props'.
+  Init, event, results, on-destroy and map set-up are stubs; no section or point handlers.
+- **Each wave goes to the gate its line names.** The handler gives placements 4-5 waypoint group 3, 6-7 group 1,
+  8-9 group 2 (Hustler 4); the map's four waypoints (points 4-7) are one per gate. Lines: 73 Gate Three, 71 Gate
+  One, 72 Gate Two, 74 Gate Four.
+- **Each wave's line plays twice**, 60 radio-idle passes apart (a counter of 2 per wave); Gate Four's once.
+- **The win:** his AP at 0 → kept alive, frozen, cutscene 0 (150 ticks: line 76 at tick 2, the player at point 0
+  and Hustler at point 1), COM 153, end 0x80. Line 75 on the first hit. No failure of its own.
+- Placements 11-13: no-model props on the player's team at gates 1-3 (aim targets, a guess). Live tests 117-118.
+
+- **Enter Abandoned Mine (m9) is `full` too** (module FDAT 45): Lana's line 45 at control + 19; entering point
+  3's box gives 46 and 47 (19 / 139 ticks later); The Wolf (glider, waypoint group 1) destroyed → arena rank 14
+  marked and door 169's lock ("Cannot unlock gate") cleared, no line; the door opening → line 48 19 ticks later;
+  the container (point 1, kind 5) is the win. The entrance door (section 0) stays locked ("Gate does not move").
+  Point 4's box is built and never read; the lift (section 142) is not read.
+
 ## Chat 4p (2026-12-03): Attack Chrome HQ (m14) read in full
 
 - **`specs/moa-m14.json` is `full`.** Module FDAT 70's own code (`0x800A1580`–`0x800A296B`, before the shared

@@ -154,6 +154,8 @@ seen running on PP yet. Lane write-ups: project docs `claude/mapping-<lane>.md`;
 | 114 | MoA missions (ACR) | **Attack Terrorists' timing** (spec `moa-m11.json`): in the opening both ACs stand still while Ideal's and Superb Hunter's lines (95, 96) show; Lana's four lines (55–58) come about 0.4, 5.9, 11.3 and 16.8 seconds after you get control (9, 129, 249, 369 ticks) | MoA disc |
 | 115 | MoA missions (ACR) | **Both Ravens are marked together** (m11 `0x800A2178`): destroy only one of the two, then fail or quit: neither Goldy nor Super Bow should be missing from the arena. Win: both are | MoA disc, arena list |
 | 116 | MoA enemies (ACR) | **No wall test for an enemy AC's gun or launcher** (`enemy-ac.md` §12.2): stand behind a solid wall in a mission with an enemy AC: it keeps firing at you into the wall. (Cannon 3, the grenade type, is the one weapon that tests a sight line first; what it does when the line is blocked isn't read) | MoA disc |
+| 117 | MoA missions (ACR) | **Defend Laboratory's gate lines play twice** (spec `moa-m17.json`, hook `0x800A1F0C`): each wave's "Enemy units detected near Gate …" line (Three, then One, then Two) shows twice, about 3 s of quiet radio apart; Gate Four's (Hustler One) only once. Each wave walks to the gate its line names | MoA disc |
+| 118 | MoA missions (ACR) | **Hustler One's ending** (m17 `0x800A2018`): when his AP reaches 0 he does not explode; the ending film puts you and him face to face, his line 76 shows right away, then "Battle over" and mission complete. His "Why are you here?" (75) comes on your first hit | MoA disc |
 
 ## Open questions left by the lanes
 - **Build chat (0.0.x), for the stages topic:** the arena stage code pieces FDAT 107, 112, 132, 137, 157 and 187 don't fit the
