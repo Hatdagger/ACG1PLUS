@@ -135,6 +135,12 @@ engine) are at the end of `../../ram-map.toml`.
   and Hustler at point 1), COM 153, end 0x80. Line 75 on the first hit. No failure of its own.
 - Placements 11-13: no-model props on the player's team at gates 1-3 (aim targets, a guess). Live tests 117-118.
 
+- **Enter Abandoned Mine (m9) is `full` too** (module FDAT 45): Lana's line 45 at control + 19; entering point
+  3's box gives 46 and 47 (19 / 139 ticks later); The Wolf (glider, waypoint group 1) destroyed → arena rank 14
+  marked and door 169's lock ("Cannot unlock gate") cleared, no line; the door opening → line 48 19 ticks later;
+  the container (point 1, kind 5) is the win. The entrance door (section 0) stays locked ("Gate does not move").
+  Point 4's box is built and never read; the lift (section 142) is not read.
+
 ## Chat 4p (2026-12-03): Attack Chrome HQ (m14) read in full
 
 - **`specs/moa-m14.json` is `full`.** Module FDAT 70's own code (`0x800A1580`–`0x800A296B`, before the shared
