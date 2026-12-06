@@ -269,7 +269,7 @@ fire button (+0x2A2) in the pad +0x008, and ammo (slot +0x10) > 0. Slot +0x09 bi
 | Table | VS (FDAT 204) | Arena (FDAT 205) | Notes |
 |---|---|---|---|
 | Launcher table, 8 bytes per model ID | `0x80088A9C` (FDAT 204 +0x3F9CC) | `0x8008DE0C` (FDAT 205 +0x44D3C) | models 0–10, **same values as MoA**; MoA adds model 11 |
-| Flight table, 40 bytes per kind | `0x8008A888` (FDAT 204 +0x417B8) | `0x800909A4` (FDAT 205 +0x478D4) | kinds 0–10 same as MoA except +0x16 (PP 1–3, MoA 0x3002–0x3004: extra flag bits `?`); MoA adds kinds 11 and 12 |
+| Flight table, 40 bytes per kind | `0x8008A888` (FDAT 204 +0x417B8) | `0x800909A4` (FDAT 205 +0x478D4) | kinds 0–10 same as MoA except the byte +0x17 (PP 0, MoA 48 = the value PP's spawner writes itself; settled 2026-12-06, see "Lock-on, missiles and energy"); MoA adds kinds 11 and 12 |
 
 ### Blade (VS engine, PP, code where marked)
 
@@ -297,6 +297,129 @@ recover turn `0x800762EC`, step-size cap `0x8004C730` (identical), animation ste
 AC update `0x8007A48C` (energy around `0x8007A960`, interceptor around `0x8007A5B4`, blade start around
 `0x8007ADF4`), weapon scale-in `0x8007A404`, lock drop `0x80077E28`, lock build-up `0x800783D0`, sight sweep
 `0x80070524`. Fields they use follow the +8 / −8 / −9 rules. What changed in their logic is Lane 2's.
+Lock-on, missile and energy code was re-read on PP itself on 2026-12-06: next section.
+
+### Lock-on, missiles and energy (PP, code, 2026-12-06)
+
+Re-read on Phantasma's own code (night run, mapping audit step 4). Before this they were only `moved` from the
+MoA reading in the second part of this file. Method: each PP routine disassembled and read, then diffed against
+its MoA twin (`tools/feeldiff/ld.py`), so every difference below is a real code difference, not a guess.
+Status words as at the top of this file; nothing was run. Arena and missions copies: `engine-copies.md` §1.
+Weapon slot offsets are hex here (`stat-block.md` uses decimal: +0x22 = +34). Step = one game step (~22 a second).
+
+**In plain words.** Lock-on, missile flight and energy work exactly as written for MoA, on PP's field positions.
+Five small differences: SP-JAM breaks a lock **twice as often** on PP (10 % a step, MoA 5 %); PP's "drop all locks"
+leaves each slot's flags (harmless as far as read); PP's △ weapon change **doesn't reset a running missile
+volley** (MoA does); MoA's extra missile kind 11 doesn't exist; and the blade's lunge does not send the "you are
+targeted" notice that MoA sends. The missile "notices" do nothing to a player-controlled AC.
+
+**Lock slots** (player block, code): 8 × 48 bytes from **+0x84** (+0x84 … +0x203; MoA +0x7C).
+
+| Slot off | Slot 0 at | Meaning | Status |
+|---|---|---|---|
+| +0x00 | +0x84 | Target object (0 = empty) | code |
+| +0x04 | +0x88 | Copied from the sight-sweep candidate with the target `?` | code (copy), meaning guess |
+| +0x08 | +0x8C | Lock timer (counts while the cursor sits on the target) | code (cleared on a new target), meaning moved |
+| +0x0A / +0x0C / +0x0E | +0x8E … | Cleared on a new target; +0x0C / +0x0E also by "drop all locks" `?` | code (writes), meaning open |
+| +0x10 … +0x17 | +0x94 … | Target position (+0x10 / +0x12 / +0x14) and **flags +0x16** (bit 1 lockable, bit 3 locked, bit 4 with 3), refreshed from the sweep each step; flags keep their bits 2+ and take bits 0–1 from the sweep | code |
+| +0x18 / +0x1A | +0x9C / +0x9E | Direction to the target (pitch / yaw), tested against the keep box | code |
+| +0x26 | +0xAA | **Locks on this target** | code |
+
+Other player-block fields (code, all MoA + 8): **+0x22** locks still free; **+0x24** last missile launched at the
+chosen target (cleared once its pool record is free); **+0x28 / +0x2A** cursor pitch / yaw (rest = **+0x220**);
++0x2C / +0x2E cleared with the cursor (+0x2E = cursor shown, moved); **+0x30 / +0x32 / +0x34** cursor point;
+**+0x80** slot being worked on, then the volley's chosen slot.
+
+**Lock build-up `0x800783D0`** (called by the missile fire routine each step; MoA `0x80080638`, logic identical):
+1. Sight sweep `0x80070524` from the joints in weapon slot +0x02 / +0x03 (position by `0x80070B7C`), lock range
+   slot +0x14, acquire box ± slot +0x1C / +0x1E, look pitch +0x220, stat flags +0x28C, AC +0x12 / +0x36. No joint
+   or no candidates → drop all locks (`0x80077E28`) and +0x22 = max locks.
+2. A slot whose direction leaves the keep box (± slot +0x18 pitch, ± slot +0x1A yaw) is emptied (target = 0).
+3. Slots whose target is still a candidate are refreshed; others are emptied. A lockable new candidate (flag bit 1)
+   goes into the first empty slot, which clears +0x08 … +0x0E and the lock count.
+4. **SP-JAM** (`0x80078708` loop): for each filled slot, `rand() < 0xCCD` (BIOS rand 0 … 32,767 → **10.0 % per
+   step**) **and** the target lies in the engine's AC range **and** the target AC's +0x38 has bit 3 → lock count 0,
+   bits 3+4 cleared. MoA: `< 0x667` (5 %). Locks held = sum of +0x26 over filled slots with bit 3.
+5. Stops gaining when locks held ≥ max locks (slot +0x22) or ≥ ammo (slot +0x10); else the cursor turns toward the
+   target by slot +0x20 × 3 ÷ 16 a step; the lock time (slot +0x09) and the sounds 0x2F / 0x2B / 0x2C as in MoA.
+
+**Drop all locks `0x80077E28`** (MoA `0x80080084`): each slot's target, +0x0C and +0x0E = 0; then +0x80, +0x24,
++0x2E, +0x2C, +0x2A = 0 and +0x28 = +0x220. **MoA also clears each slot's flags (+0x16); PP doesn't.** No effect
+found: the build-up, fire and volley loops all skip a slot whose target is 0, and a new target rewrites +0x16.
+
+**Missile fire `0x80079444`** (MoA `0x80081888`, logic identical; slot = weapon slot, pb = player block):
+- Each call: AC +0x76 … +0x7D from the 8-byte template `0x8003BCA4`, then AC +0x7C = slot +0x0A (firing animation);
+  launcher record = `0x80088A9C` + model (slot +0x01) × 8.
+- **Refire cooldown AC +0x3F ≠ 0** → −1, nothing else.
+- **Volley counter AC +0x3E = 0** (no volley running): build-up; then fire if the fire button is held
+  (pb +0x2A2 & pad pb +0x08) or (no locks free, pb +0x22 = 0, **and** slot +0x0C bit 7 = auto-fire). Firing:
+  locks = sum of +0x26 over filled, locked slots; the slot with the most locks (first one on a tie) → pb +0x80;
+  pb +0x24 = 0; **AC +0x3E = locks × 4**.
+- **AC +0x3E ≠ 0**: on steps where it is a multiple of 4, a volley from side A (launcher +0x02 missiles, joints slot
+  +0x02 / +0x03) and side B (launcher +0x03, joints +0x04 / +0x05) through `0x80079158`. If side A launched:
+  **notice code 2** to lock slot 0's target (`0x80086BA0`), and the used slot's count −1 (at 0 its bit 3 clears).
+  Then AC +0x3E −1; at 0 the cooldown AC +0x3F = slot +0x23. So *n* locks give *n* volleys, 4 steps apart.
+
+**Volley `0x80079158`** (one launcher side; MoA `0x800815A4`): takes the **first** slot in slot order that is filled,
+locked and has a count (not the +0x80 one). For each missile: skipped when ammo (slot +0x10) is 0, else −1; the joint position
+(`0x80070B7C`; if missing the volley stops and reports nothing launched); aims from the joint at the target point (`0x800154D8`), adds a quarter of the
+slot's stored direction (+0x18 / +0x1A; why a quarter `?`) and a random spread (rand % spread − spread ÷ 2, launcher +0x04 / +0x06; model 6 adds
+0xC0 pitch), then speed 100 along it (`0x80014D44`) plus the AC's own motion (position − AC +0x20 … +0x24, the
+height part ÷ 4; `?` that +0x20 is last step's position). Spawn `0x80082B6C`. The first missile of a volley from
+the +0x80 slot goes into pb +0x24. Returns the slot used.
+
+**Spawner `0x80082B6C`** (MoA `0x8008B070`, the pair tool had it "MoA only"): pool record (224 bytes) via
+`0x80086AFC`; record +0x12 life = flight +0x02; +0x14 update `0x80080BAC`; **+0x18 … +0x1D hit record = weapon
+slot +0x24 … +0x29**; +0x1E / +0x20 / +0x22 velocity; +0x34 target; +0x38 age; +0x3A ignition delay; +0x3C kind;
++0x3E flags; +0xB8 / +0xBA heading; **+0xC0 = 48**; +0xC6 = rand & 1. MoA writes its flight-table byte +0x17 where
+PP writes 48, and that byte **is 48 (0x30) for every MoA kind**, so the result is the same. That settles the
+"flight table +0x16: PP 1–3, MoA 0x3002–0x3004, extra flag bits `?`" note above: the low byte is the same, the
+high byte is this 48 (code + data).
+
+**Flight `0x80080BAC`** (MoA `0x8008907C`, same logic; record offsets = MoA − 4):
+- Kind 5 clears "gave up" (+0x3E bit 1) every step. MoA does the same for its kind 11 too; PP has no kind 11.
+- At age 10 the owner word (+0x08) loses its top bit `?` (guess: the missile can hit its own AC from then on).
+- Age ≥ fuel (flight +0x00): burn-out, nose eases 16 a step toward pitch 0x400 (`0x80013D28`).
+- Before ignition (age < +0x3A), every kind but 4, and after burn-out: vertical velocity +0x20 grows 8 a step up to
+  the top speed (flight +0x0E). Kind 4 instead plays sound 0x6E at age 0 (the 3-D sound `0x8004B164` on later steps) and already steers (`0x80080A90`). (The MoA
+  note's gravity from `0x8003EA48` was not seen in this routine; open.)
+- Ignition at age = +0x3A: sound 0x6E (or the 3-D sound `0x8004B164`). **Kind 3 splits at age = delay + 6** into
+  4 kind-0 missiles (model 48, delay 1, yaw ± 0x1C0, two with pitch − 0x200), same target; the parent ends.
+- Homing, cone, give-up, thrust and burn-out numbers: as MoA (`0x80080A90` direction, `0x80080728` thrust / move /
+  sweep, both identical to MoA). Every 8 steps without a hit: **notice code 1** to the target.
+
+**Tables** (data): launcher table `0x80088A9C` models 0–10 and flight table `0x8008A888` kinds 0–10 are
+byte-identical to MoA's except the flight +0x17 byte above (PP 0, MoA 48, unused by PP's code). Kinds 6 and 7 are
+empty rows. MoA's model 11 / kinds 11–12 rows are, on PP, the start of other data.
+
+**Notices `0x80086BA0(target, code, arg)`** (code): only for targets inside the engine's AC range (VS: the two AC
+objects); calls the target AC's **+0x54** routine, which is the pad decider (`0x8007CD10` bipeds, `0x8007E8C0`
+quads / cats). The biped decider **returns at once for any code ≠ 0**, so in VS the missile notices (1 = in flight,
+2 = volley launched) change nothing for a player's AC. The quad / cat decider handles code 4 (landing) and was not
+followed for 1 / 2 `?`. Whether the arena opponent's AI or mission enemies react to them: open (AI lane).
+MoA also sends a notice (code 10) when the blade picks its lunge target (MoA `0x800833C8`); PP doesn't.
+
+**△ weapon change** (AC update, `0x8007AC08`, MoA `0x80083038`): plays sound 0x2D and drops all locks. **MoA also
+zeroes the missile volley counter (MoA AC +0x47); PP leaves AC +0x3E as it is.** Only the missile fire routine
+counts it down (all readers of AC +0x3E in FDAT 204: AC setup clears it, missile fire uses it). Effect (`guess`,
+test 324): switching away during a volley and back to a missile weapon runs out the rest of the count without
+launching (no locked slot), then the cooldown; locking starts again that much later. Same in arena and missions.
+
+**Energy** (block `0x8007A960` … `0x8007AB38` inside the AC update; MoA `0x80082D90`; same rules in the same order,
+code). Player block: energy **+0x1E**, booster lock **+0x20 bit 0**, capacity **+0x26A**, rise cost **+0x26C**,
+refill standing **+0x26E**, red zone **+0x270**, refill moving **+0x272**, boost mask **+0x2A0**, body frame **+0x280**;
+AC: state +0x3C, movement class +0x3D, velocity +0xCC / +0xD0.
+
+| Rule | PP code |
+|---|---|
+| Refill amount: class 0 / 1 → standing; two-legged (frame 0 / 3) → moving in class 0x10 or 0xB0, else standing; caterpillar / four-legged (frame 1 / 2) → moving only in class 0xB0 with x or z velocity ≠ 0, else standing | `0x8007A960` … `0x8007AA34` |
+| Booster locked → refill ÷ 2 (no ÷ 4 even below the red zone), no cost | `0x8007AA40` |
+| Energy < red zone → refill ÷ 4 and cost ÷ 4 | `0x8007AA5C` |
+| Boost held, state ≠ 0x81 and class 0xC0 → cost +0x26C; class 0xB0 → half; any other class → refill instead | `0x8007AA7C` |
+| Cost **<** energy → energy − cost; otherwise (equal too) energy = 0 and booster lock on | `0x8007AACC` |
+| Refill: energy < capacity → + refill (may pass the capacity for one step); else energy = capacity and the lock clears | `0x8007AAFC` |
+
+What differs from MoA in feel is data (generators, `feel-diff.md`), not this code.
 
 ### Arena engine (PP, FDAT 205)
 
@@ -345,7 +468,9 @@ Not run yet. Each is one value to watch in a debug build (or an emulator's memor
 - The wreck sequence (`0x800719DC`) and the stagger installers (`0x80073E6C`, `0x80073EBC`) not read in full.
 - The arena's extra hit calls (`0x80083988`, `0x80083810`) update a 20 × 28-byte table at `0x8008F014`
   (+0x16): handed to Lane 6.
-- The lock slots, missile steering and energy rules are `moved` from MoA, not re-read on PP.
+- ~~The lock slots, missile steering and energy rules are `moved` from MoA, not re-read on PP.~~ Re-read 2026-12-06
+  ("Lock-on, missiles and energy (PP, code)"). Still open there: lock slot +0x04 / +0x0A … +0x0E, the owner top bit
+  at missile age 10, the MoA gravity value, and what the arena / mission AI does with missile notices.
 
 ### RAM-map rows (PP) for `ram-map.toml`
 

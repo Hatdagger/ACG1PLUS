@@ -104,7 +104,7 @@ PP's numbers (§5 lists every one MoA changed).
 | **Blade swing / lunge** | `0x8007EB48` | `0x80076A54` | **different** (§4.4) | code |
 | Lock-on, guns and cannons | `0x800800E4` | `0x80077E84` | MoA adds "no new lock while jammed" | code |
 | Lock-on, missiles (SP-JAM break) | `0x80080638` | `0x800783D0` | same logic, different chance (§4.5) | code |
-| Drop all locks | `0x80080084` | `0x80077E28` | same | code |
+| Drop all locks | `0x80080084` | `0x80077E28` | same effect; PP does not clear slot +0x16 (flags), MoA does. No reader of an empty slot looks at them (`battle-system.md`, 2026-12-06) | code |
 | Gun fire | `0x80080DF4` | `0x80078B8C` | MoA adds alternate-side fire and a burst-continue flag (AC +0x47) for its new weapons | code |
 | Missile fire / cannon fire | `0x80081888`, `0x80081B18` | `0x80079444`, `0x800796D4` | same | code |
 | Missile in flight | `0x8008907C` | `0x80080BAC` | same, plus MoA's new missile kind 11 | code |
