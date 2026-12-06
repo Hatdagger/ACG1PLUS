@@ -314,8 +314,9 @@ uses owned + 0x200 (`0x800344F0`) as MoA does (`0x800371EC`), so PP stock is mos
   slots and MENU_TMD's layout in `parts-pp.md` §1 (round 3 topic 3).
 - ~~PP shop stock address and new-game stock values~~: `0x800343F0` confirmed, values in `parts-pp.md` §2.
 - PP's 7-byte copy to `0x8003BD24` vs MoA's 8 bytes to `0x8003EAC8`: which byte MoA added.
-- Paint (48 bytes) and emblem formats: copied unchanged by the old importer, not mapped field by field here. Still open after round 2
-  (topic 5 ran out of room; next step: read the CHANGE COLOR page `0x8005DF7C` and the emblem editor `0x8006844C` …).
+- ~~Paint (48 bytes) and emblem formats~~: every byte in `paint-emblem-pp.md` (round 3 topic 6, 2026-12-06): 4 parts
+  (head, core, arms, legs) × 4 colours × RGB 0–64; emblem 2,048 + 32 bytes in VRAM; PP's colour sets are MENU_TIM
+  68 + 4v + scheme (MoA 26 + …).
 - Whether PP's fight code reads stability and damage factors the same way as MoA's (Lanes 2, 4).
 
 ## Handed over

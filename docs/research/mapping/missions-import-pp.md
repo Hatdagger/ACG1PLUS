@@ -176,6 +176,8 @@ common file, blocks 4 / 5 / 6 (one per COM voice), 250 entries on both.
 - **Text codes differ.** MoA brackets speaker names with `F0 81 … F0 82` (294 times in its common file, never on
   PP); PP uses `9A … 9B`. Header codes differ too (MoA `M4N0X0 C02`, PP `M3X2N0 C02`). The old import converted
   PP → MoA; the reverse needs PP's message parser read first (open, §10). Letters use the same code (A = 0xAA).
+  **Read 2026-12-06 (§11a):** the parser is the same code with the same code set on both discs; only the bracket
+  glyphs differ (convert `F0 81` → `9A`, `F0 82` → `9B`); the header letters N and X are ignored by both.
 
 ## 5. The mission screen and pages (data + code)
 
@@ -317,8 +319,10 @@ lists (missions 3 and 4 need the common-file models; 7 and 13 have route followe
 
 ## 10. Open
 
-- PP message parser: which codes PP understands (needed to convert MoA's `F0 81` / header codes).
-- Meaning of the per-mission u16 table (`0x8008F874` PP / `0x80098C9C` MoA) and its reader `0x8008DE76` users.
+- ~~PP message parser~~ (§11a). Left: whether PP's wide-glyph font holds MoA's glyphs 127 / 128 at all (test 309),
+  and the menu's mail text drawer (not read; the menu module has no copy of this parser).
+- ~~Meaning of the per-mission u16 table~~ (§11b: sprite 40's texture page, i.e. its blend mode). Left: which
+  effect draws sprite 40 (test 310; lead: the water splash, effect 40).
 - The 11 low-confidence engine twins (§7b), the 233 low/medium data pairs, the unpaired addresses (§7c), and what
   MoA `0x8008E794` does.
 - More typing rules (§7d) until the undecided count is near zero; then a per-site report for what is left.
@@ -326,6 +330,83 @@ lists (missions 3 and 4 need the common-file models; 7 and 13 have route followe
   topic 5 (sound).
 - Mail for MoA missions (mail kinds 1 / 2 = after a slot is completed / played, `missions.md`): later, with
   the mail work.
+
+## 11. Round 3 topic 7: message codes and the per-mission u16 table (2026-12-06)
+
+Overnight static read, nothing run. Disc **PP** unless a line says MoA-US; module addresses: disc offset = address −
+`0x800490D0` (PP) / − `0x80050DD8` (MoA-US) inside the named FDAT entry.
+
+**In plain words.** PP and MoA read message texts with the very same code and the same set of control codes, so a
+MoA mission text needs almost no conversion: only the two "speaker name" bracket characters are written with
+different character numbers. The per-mission number table (24 or 56) does not belong to the mission at all: it
+picks how one special-effect picture is blended (half see-through or glowing), per map.
+
+### 11a. Message codes (code; tables are data)
+
+Two routines, both **identical** to MoA's (`pp-disc/maps`: `0x80050C5C` = MoA `0x800588A8`, `0x80051000` = MoA
+`0x80058C4C`), and both jump tables hold the same letters on both discs. The arena engine (FDAT 205, body table
+`0x8004922C`, +0x15C) has a third copy with the same code set.
+
+**Header** (box setup `0x80050C5C`, FDAT 202 +0x7B8C; jump table `0x800490F8`, +0x28, characters 0x2F … 0x77).
+Read before the text; each letter takes a decimal number (`0x8005084C`); case does not matter. The first character
+that is not one of these ends the header and is the first character of the text.
+
+| Code | Does | Default |
+|---|---|---|
+| `/` | stop: no box, nothing shown | |
+| `M n` | n lines: box height 20 + 12 (n − 1), top moved up by the same (bottom stays at y 200) | 1 line |
+| `L x?y` | box position x, y (any one character between the two numbers) | 50, 180 |
+| `W w?h` | box width w and height h | 220, 20 |
+| `C n` | colour / style byte n for the box (stored, passed on) | 0 |
+| `P n` | the box's second parameter (stored, passed on; the caller's value otherwise) | caller |
+
+**Body** (drawer `0x80051000`, +0x7F30; jump table `0x80049220`, +0x150, characters 0x0A … 0x77):
+
+| Byte(s) | Does |
+|---|---|
+| `00` | end |
+| `0A` | new line (x back to the box's left, y + 12) |
+| `20` | space, 6 px |
+| `C n` | text colour n (palette for the following letters) |
+| `W n` | wait: the typewriter count drops by n, so the text pauses n letters' time |
+| `F` | **next page**: the rest of the string opens a new box (header read again) |
+| `K n` | draws symbol n from the icon table `0x8008C278` (12 bytes each), 6 px |
+| `T n` | when the typewriter reaches it: play sound n (`0x8004BA94(n, 120, 120, 0)`) |
+| `H n` | when reached: play sound 64 + n (mode 2) |
+| `80` … `EF` | one letter, 6 px wide: glyph (byte − 0x80) from the small font (`A` = 0xAA; PP's name brackets `9A` / `9B`) |
+| `F0` … `FF` `xx` | one wide letter, 12 px: glyph ((byte & 15) × 128 + xx − 2) from the wide font |
+| any other byte below 0x80 | skipped, draws nothing (digits, N, X …) |
+
+**What this means for MoA texts on PP:**
+- MoA's `F0 81` / `F0 82` are **wide glyphs 127 / 128**; PP brackets names with small glyphs `9A` / `9B`. Convert
+  `F0 81` → `9A`, `F0 82` → `9B` (each 2 bytes → 1 byte). Whether PP's wide font even has MoA's glyphs there is not
+  checked (test 309), so converting is the safe default.
+- MoA's header `M4N0X0 C02` works on PP as is: `M4` = 4 lines; `N`, `X` and their digits are not header codes on
+  either disc, so the header ends at `N` and the body skips `N0X0`; the space is a 6 px space on both; `C02` sets
+  colour 2. PP's own `M3X2N0 C02` is read the same way. No other code needs changing.
+- The 250-entry tables and fixed slots stay as §4 says.
+
+### 11b. The per-mission u16 table = sprite 40's texture page (code + data)
+
+- **Missions**: `0x800810A4` (FDAT 202 +0x37FD4) copies table `0x8008F874` [mission number] (+0x467A4, 40 × u16) to
+  `0x8008DE76`. **VS** has the same table at `0x8008ADE8` (FDAT 204 +0x41D18, the same 40 values) and copies
+  [stage byte] to `0x800893EA` in its effect-pool reset `0x8007FCF8` (+0x36C28). (`0x8008DE76` is the target, not a
+  reader, as §10 had it.)
+- Both targets are **record 40, +2, of the sprite table** (missions `0x8008DC94`, +0x44BC4; VS `0x80089208`,
+  +0x40138): 12-byte records used by the effect pool's draw kinds (VS `0x8005CA70`: record = table + 12 × pool record
+  +0xC4) `code`. Field names `guess` from the values: u16 CLUT, **u16 texture page (+2)**, u8 u, u8 v, …, u8 w,
+  u8 h; record 40 would be a 64 × 64 picture.
+- **24 and 56 differ only in the PSX blend bits** (texture page bits 5–6): both are page x 512, y 256; **56 = mode 1
+  (adds: glows)**, **24 = mode 0 (half see-through)**. `code` for the copy and the record, `data` for the values.
+- PP: 24 on maps 0, 1, 3, 8, 11, 13; 56 everywhere else, all fight stages included. MoA-US (`0x80098C9C`, 41 entries):
+  24 on 3, 4, 15 and 32, 56 elsewhere. Entry 40 (PP) is the next table's 74, junk (`stages.md` §5b (c)).
+- Which effect is sprite 40 is not read; lead `guess`: the water splash (effect 40 in `ambient-sound.md` §3) —
+  half see-through water on some maps, glowing on others. Test 310.
+- **For MoA missions on PP**: set entries 20–39 to MoA's values as §6 says (the value only changes the blend of one
+  effect, so a wrong value is cosmetic).
+
+### Row corrections (copied rows, fixed in place)
+- `mission_number_table` (`0x8008F874`): meaning filled in (§11b).
 
 ## How we know
 
