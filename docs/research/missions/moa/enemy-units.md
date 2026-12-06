@@ -245,7 +245,7 @@ Same code in several missions (routine fingerprints): 6:2 = 12:1 = 13:3 = 16:2 (
 | A light MT | **yes**: model 181 (and 182). Range 7,000, pitch ±256 (PP ±128), yaw ±1,024, gun 16 a step, line of sight; dice and burst as on PP (`stage-enemies.md` §7) |
 | B turret | **yes**: model 173. Pitch −708 … +1,024, yaw ±2,048, turns 32 / 16; MoA's copy adds a line-of-sight call (PP: none) |
 | C, D, E | no MoA type has their numbers |
-| F, G, H, I | Phantasma-only groupings; not re-read. Their open questions stay in `stage-enemies.md` §9 |
+| F, G, H, I | Phantasma-only groupings; **read on PP in the night run of 2026-12-06** (`../../mapping/stage-enemies.md` §4b). No MoA type has their code |
 | J enemy AC | yes, 19 types: `enemy-ac.md` |
 
 **Read since** (chat 2b): every armed kind, §8. What is left: §10.

@@ -53,6 +53,7 @@ AC surface mask: flag-2 surfaces exist only on seven MoA mission maps, so it mat
 | # | Topic | Doc | Status |
 |---|---|---|---|
 | 1 | Stage and mission enemies: kinds, behaviour, aim and fire, damage, mission ACs | `stage-enemies.md` | done 2026-11-28, PR #39 (static; tests 38–42 in `ROUND1.md`) |
+| 2 | Enemies part 2 (audit step 5): families F–I, PP tick rate / think cadence, enemy-AC brain confirmed on PP; plus audit step 6 static marks in `battle-system.md` / `renderer.md` | `stage-enemies.md` §4b–§4c | done 2026-12-06 night run, branch `research/night-enemies-marks` (static; tests 340–358) |
 ## Blade round (2026-11-28, one unattended chat, for ACR's blade feel)
 
 | # | Topic | Doc | Status |
