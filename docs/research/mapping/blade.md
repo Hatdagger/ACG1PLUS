@@ -60,6 +60,8 @@ object (368 bytes, `battle-system.md`).
 
 ## 2. Where the code is (PP VS engine)
 
+Arena (FDAT 205) and missions (FDAT 202) addresses for every row: `engine-copies.md` §2.
+
 | What | Address | Tag |
 |---|---|---|
 | Swing start (inside the AC update `0x8007A48C`) | `0x8007ADD8` … `0x8007AF9C` | code |
@@ -377,7 +379,7 @@ should change the feel; "PP" = this doc):
 | 2 | Ground lunge shape | per body set: root track of animation 56 to step 7, then the velocity (light legs hop early, reverse-joint only 187) (§4b) | one measured table for every body, from 330 ms | data |
 | 3 | **Ground steering** | turns toward the target **every step** of the swing at turn top | stops after tick 7 | code |
 | 4 | **Air slash attack** | PP × 4 (MoA × 3) | × 3 (MoA) | code |
-| 5 | Air slash energy | normal boost drain while ✕ is held (mode 0xC0); `0x8007E698` / `0x8007E540` are the booster sound / flame routines, **not** an energy cost | "rise energy cost not modelled" | code |
+| 5 | Air slash energy | normal boost drain while ✕ is held (mode 0xC0); `0x800765A4` / `0x8007644C` are the booster sound / flame routines (this row first gave MoA's `0x8007E698` / `0x8007E540`; corrected 2026-12-06), **not** an energy cost | "rise energy cost not modelled" | code |
 | 6 | Waves from an air slash | none on PP | `blade_wave` runs for air slashes too | code |
 | 7 | Wave arming | PP: any step with ✕ held disarms (press ✕ in steps 7–11); MoA: held ✕ works | MoA rule | code |
 | 8 | **Locks** | all locks wiped **at the press** (both discs); air slash also at its end | dropped at the swing's end only | code (end of ground swing: `conflict`, §9) |

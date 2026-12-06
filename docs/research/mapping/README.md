@@ -68,6 +68,9 @@ static; live checks in the doc's §7).
 Extra topic (owner request 2026-11-28, outside the round 3 order): **weapon effects** — 3D-model shots, dispensers,
 mines, timed shells, WG-HG770 split shot, debris chips, hit lighting and hit sounds → `weapon-effects.md` (static;
 tests 62–65 in `ROUND1.md`; tool `tools/mapping/weapon_fx.py`).
+Audit step 4 (night run 2026-12-06): **lock-on, missiles and energy re-read on PP** → `battle-system.md`
+("Lock-on, missiles and energy (PP, code)"); **blade / weapon-effect / quad-cat addresses in the arena and missions
+engines** → `engine-copies.md` (tool `tools/mapping/engine_copies.py`). Static; tests 320–332 in `ROUND1.md`.
 
 ## AC1 mapping (2026-11-26, one chat, topics in order; `PLAN-AC1.md`)
 
