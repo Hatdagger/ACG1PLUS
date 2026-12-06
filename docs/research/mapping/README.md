@@ -69,6 +69,9 @@ PP-4 … PP-12.
 Extra topic (owner request 2026-11-30): **radar** — blips and their height colours, range, rotation, missile dots,
 stage boundary lines (area boxes) and the out-of-area link → `radar.md` (+ `tools/mapping/radar/radar_map.py`;
 static; tests R1–R8 in the doc, lunar map in VS).
+Extra topic (owner request 2026-12-01): **back cannons on quads and caterpillars** — mount joints and pieces, stowed
+and stance poses, the hidden deploy wait, aim limits, recoil layer, when the cannon folds → `back-cannons-quad-cat.md`
+(+ `tools/mapping/pa/cannon_mounts.py`; static; live checks in its §11).
 Extra topic (owner request 2026-12-01): **manual-aim reticle** — the rockets' aiming guide (sight bit 1), the
 straight-fire rule (bit 2), and every weapon that uses them → `manual-reticle.md` (+ `tools/mapping/sight_flags.py`;
 static; live checks in the doc's §7).
