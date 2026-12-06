@@ -173,6 +173,8 @@ seen running on PP yet. Lane write-ups: project docs `claude/mapping-<lane>.md`;
 | 356 | PP renderer (night run) | **Vibration**: with a DualShock and vibration on, a hit or blast that rumbles sets `0x8004132A` (pad 1 timer) and it counts down once per drawn frame; the motors stop at 0 | PP disc, real pad or emulator with rumble |
 | 357 | PP renderer (night run) | **Sound slots**: a looping sound (boost) stops within 2 frames of the boost ending (slot word at `0x80041798` + 16n loses bit 15, then is cleared) | PP disc, memory view |
 | 358 | PP arena (night run) | **Arena replay mode**: with `0x8003BCF2` = 2 the arena runs `0x800774CC` (only P1's pad read) in place of the AI / AC updates: what does the screen show and what moves the ACs? | PP disc, debug build |
+| 117 | MoA missions (ACR) | **Defend Laboratory's gate lines play twice** (spec `moa-m17.json`, hook `0x800A1F0C`): each wave's "Enemy units detected near Gate …" line (Three, then One, then Two) shows twice, about 3 s of quiet radio apart; Gate Four's (Hustler One) only once. Each wave walks to the gate its line names | MoA disc |
+| 118 | MoA missions (ACR) | **Hustler One's ending** (m17 `0x800A2018`): when his AP reaches 0 he does not explode; the ending film puts you and him face to face, his line 76 shows right away, then "Battle over" and mission complete. His "Why are you here?" (75) comes on your first hit | MoA disc |
 
 ## Open questions left by the lanes
 - **Build chat (0.0.x), for the stages topic:** the arena stage code pieces FDAT 107, 112, 132, 137, 157 and 187 don't fit the
