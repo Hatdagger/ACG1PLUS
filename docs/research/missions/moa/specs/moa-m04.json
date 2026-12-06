@@ -12,7 +12,7 @@
   "results": "0x800A3A9C (stub)",
   "on_destroy": "0x800A3A9C (stub)",
   "map_setup": "0x800A3A9C (stub)",
-  "note": "Module header 0x800A0DD0 (chat 4u): type handlers 1 0x800A294C (hover craft), 2 0x800A29EC (Regulon); section type 0 0x800A2D3C (breakable); point types 1 0x800A2E54 (sound box), 2 0x800A31D8 (area boxes). Tables 0x800A0EF0-0x800A15C7, the module's own code 0x800A15C8-0x800A3FE3, the shared enemy-AC library from 0x800A3FE4 (enemy-ac.md table, row 4). The hover's code 0x800A15C8-0x800A2A2F: stepper 0x800A15C8 and death 0x800A18AC are mission 1's helicopter's 0x800A15D8 / 0x800A1ACC instruction for instruction, its hit routine 0x800A2818 is the helicopter's 0x800A2BEC (cmpfn.py). The intro film's own hook 0x800A3AB4 and the meteorite effect 0x800A3210-0x800A3A9B. State words (file values): 0x800A9CD8 0 (film clock), 0x800A9CDC 0 (intro clock), 0x800A9CE0 -1 (units-down counter), 0x800A9CE4 0 (win counter), 0x800A9CE8 -1 (line 8 counter), 0x800A9C8C 0 (pad shake flag, read by the film hook, set by nothing in the module). The init hook is a stub, so nothing resets them"
+  "note": "Module header 0x800A0DD0 (chat 4u): type handlers 1 0x800A294C (hover craft), 2 0x800A29EC (Regulon); section type 0 0x800A2D3C (breakable); point types 1 0x800A2E54 (sound box), 2 0x800A31D8 (area boxes). Tables 0x800A0EF0-0x800A15C7, the module's own code 0x800A15C8-0x800A3FE3, the shared enemy-AC library from 0x800A3FE4 (enemy-ac.md table, row 4). The hover's code 0x800A15C8-0x800A2A2F: stepper 0x800A15C8 and death 0x800A18AC are mission 1's helicopter's 0x800A15D8 / 0x800A1ACC instruction for instruction, its hit routine 0x800A2818 is the helicopter's 0x800A2BEC (cmpfn.py). The intro film's own hook 0x800A3AB4 and the meteorite effect 0x800A3210-0x800A3A9B: the map's extra models 72 (the meteorite, 0x800A39CC with 0x48), 73 and 75 (its debris, 0x800A35A8 / 0x800A3774; guess on which is which) are made only by them, so only in the film. State words (file values): 0x800A9CD8 0 (film clock), 0x800A9CDC 0 (intro clock), 0x800A9CE0 -1 (units-down counter), 0x800A9CE4 0 (win counter), 0x800A9CE8 -1 (line 8 counter), 0x800A9C8C 0 (pad shake flag, read by the film hook, set by nothing in the module). The init hook is a stub, so nothing resets them"
  },
  "player": {
   "start": {
@@ -249,7 +249,7 @@
    },
    "once": true,
    "src": "code",
-   "note": "0x800A3DE0-0x800A3E58: while the counter 0x800A9CE0 is -1, the five placements in table 0x800A9CA0 (5-9) are tested; when every record byte (0x801E65E8 + 44n + 0x160) is 3 the counter becomes 20. It loses 1 on that pass and every pass after; at 0 line 94 is shown and it becomes -2 (0x800A3E60-0x800A3E8C). The outline's line 6 here was wrong: 6 is the intro's (above)",
+   "note": "0x800A3DE0-0x800A3E58: while the counter 0x800A9CE0 is -1, the five placements in table 0x800A9CA0 (5-9) are tested; when every record byte (0x801E65E8 + 44n + 0x160) is 3 the counter becomes 20. It loses 1 on that same pass (0x800A3E60-0x800A3E8C) and every pass after; at 0 line 94 is shown and it becomes -2: 19 passes after the units-down pass. The outline's line 6 here was wrong: 6 is the intro's (above)",
    "do": []
   },
   {
@@ -257,7 +257,7 @@
    "when": {
     "ticks_after": {
      "event": "units_down",
-     "ticks": 20
+     "ticks": 19
     }
    },
    "once": true,
@@ -299,12 +299,12 @@
    "when": {
     "ticks_after": {
      "event": "regulon",
-     "ticks": 20
+     "ticks": 19
     }
    },
    "once": true,
    "src": "code",
-   "note": "0x800A3ED8-0x800A3F08: the counter loses 1 a pass; at 0 line 8, then -2. On the disc the hook does not run while film 1 plays (150 ticks), so line 8 comes 20 passes after the film; skipped, 20 after the spawn",
+   "note": "0x800A3ECC-0x800A3F08: set to 20 on the spawn pass, it loses 1 that same pass and each pass after; at 0 line 8, then -2: 19 passes after the spawn. On the disc the hook does not run while film 1 plays (150 ticks), so line 8 comes 19 passes after the film; skipped, 19 after the spawn",
    "do": [
     {
      "message": 8
@@ -320,7 +320,7 @@
    },
    "once": true,
    "src": "code",
-   "note": "0x800A3F10-0x800A3F3C: while the win counter 0x800A9CE4 is 0 and placement 4's record byte (0x801E67F8) is 3: counter 1 and Regulon marked beaten (0x800907D0(22)). Then on the same pass and each after it the counter goes up by 1 (0x800A3F74-0x800A3F7C)",
+   "note": "0x800A3F10-0x800A3F3C: while the win counter 0x800A9CE4 is 0 and placement 4's record byte (0x801E67F8) is 3: counter 1 and Regulon marked beaten (0x800907D0(22)). On the same pass (0x800A3F74-0x800A3F7C, the increment in the branch's delay slot) it becomes 2, and it goes up by 1 each pass after",
    "do": [
     {
      "raven_beaten": 22
@@ -332,12 +332,12 @@
    "when": {
     "ticks_after": {
      "event": "win",
-     "ticks": 8
+     "ticks": 9
     }
    },
    "once": true,
    "src": "code",
-   "note": "0x800A3F4C-0x800A3F6C: when the counter reads 10 (8 passes after the win pass) line 9, counter 11",
+   "note": "0x800A3F4C-0x800A3F6C: when the counter reads 10 at the test (9 passes after the win pass) line 9, counter 11",
    "do": [
     {
      "message": 9
@@ -403,12 +403,7 @@
    "note": "Map block 4, cutscene 1: mode 0, 4 tracks, 150 ticks. Objects track: 1005, take placement 4 (1003 4), then 1006 0 -8000 0 4000 0xC 0 0x800 ... (command 1006 is not decoded: whether it moves Regulon is not read; ACR leaves him at his placement). General track: wait 10, radio 7, wait 140. Commands no section"
   }
  ],
- "effects": [
-  {
-   "kind": "extra_models",
-   "note": "map extra chunk models 72, 73, 75: 72 is the meteorite launched by the intro film's hook (0x800A39CC with 0x48); 73 and 75 are made by 0x800A35A8 / 0x800A3774 (its debris, guess on which is which). Film only"
-  }
- ],
+ "effects": [],
  "raven": [
   {
    "placement": 4,
