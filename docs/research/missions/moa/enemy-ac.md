@@ -725,6 +725,15 @@ that box whenever it leaves.
 section is the one its position is in (the import doesn't carry +0x0E); the ledge check every tick; a walk off a
 ledge takes its root step a tick as its speed; the left / right of the offsets.
 
+## 13. Phantasma check (night run 2026-12-06) `code` + `data`
+
+The library's think, per-tick and biped state routines on PP (missions 3 and 19) have the same instruction shape as
+mission 6's here (1.000 alike, numbers and offsets aside); the record pointer is object **+0x108** on PP. The dump
+tool decodes a record for every PP enemy-AC type (18, plus second records in PP missions 1, 3, 8, 9, 13), and all of
+them are **legs class 0 (bipeds)**. So this doc holds for PP with PP offsets. Details: `../../mapping/stage-enemies.md`
+§4c. Not compared: the mission-specific layers (§9), the hit routine (PP's handlers set no +0x5C hit routine for these
+types `guess`: the survey lists none).
+
 ## How we know
 
 Disassembly of the work packs in the sandbox (capstone), a routine fingerprint over all 20 modules (the library

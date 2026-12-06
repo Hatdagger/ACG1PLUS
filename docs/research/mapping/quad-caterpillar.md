@@ -42,6 +42,8 @@ joint). Speeds are 1/64 world units per step; the fight runs ~22 steps a second.
 
 ## 2. Set-up at match start (code)
 
+Arena (FDAT 205) and missions (FDAT 202) addresses for every address in this doc: `engine-copies.md`.
+
 Match-start scale-in `0x8007AFD0` reads the body frame at `0x8007B224`:
 frames 0 / 3 → biped init `0x8007D200`; frames 1 / 2 → **quad / cat init `0x8007F13C`**.
 

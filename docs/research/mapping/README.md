@@ -53,6 +53,7 @@ AC surface mask: flag-2 surfaces exist only on seven MoA mission maps, so it mat
 | # | Topic | Doc | Status |
 |---|---|---|---|
 | 1 | Stage and mission enemies: kinds, behaviour, aim and fire, damage, mission ACs | `stage-enemies.md` | done 2026-11-28, PR #39 (static; tests 38–42 in `ROUND1.md`) |
+| 2 | Enemies part 2 (audit step 5): families F–I, PP tick rate / think cadence, enemy-AC brain confirmed on PP; plus audit step 6 static marks in `battle-system.md` / `renderer.md` | `stage-enemies.md` §4b–§4c | done 2026-12-06 night run, branch `research/night-enemies-marks` (static; tests 340–358) |
 ## Blade round (2026-11-28, one unattended chat, for ACR's blade feel)
 
 | # | Topic | Doc | Status |
@@ -68,6 +69,9 @@ static; live checks in the doc's §7).
 Extra topic (owner request 2026-11-28, outside the round 3 order): **weapon effects** — 3D-model shots, dispensers,
 mines, timed shells, WG-HG770 split shot, debris chips, hit lighting and hit sounds → `weapon-effects.md` (static;
 tests 62–65 in `ROUND1.md`; tool `tools/mapping/weapon_fx.py`).
+Audit step 4 (night run 2026-12-06): **lock-on, missiles and energy re-read on PP** → `battle-system.md`
+("Lock-on, missiles and energy (PP, code)"); **blade / weapon-effect / quad-cat addresses in the arena and missions
+engines** → `engine-copies.md` (tool `tools/mapping/engine_copies.py`). Static; tests 320–332 in `ROUND1.md`.
 
 ## AC1 mapping (2026-11-26, one chat, topics in order; `PLAN-AC1.md`)
 

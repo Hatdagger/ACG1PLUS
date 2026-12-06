@@ -125,6 +125,7 @@ A condition is one object; several keys in one object must **all** hold. Combine
 | `{"radio_idle": true}` | no radio / COM line is on screen | `0x80058480` |
 | `{"radio_showing": n}` | line n is on screen now | m0 |
 | `{"flag": "name"}` | a mission flag set by an action | |
+| `{"idle_ticks": {"after_event": "id", "ticks": n}}` | n passes on which no radio / COM line was on screen have gone by since event `id` fired (a counter the hook raises only when `0x80058480` says idle; m4's ending, `0x800A3F80`) | mission counter |
 | `{"every": {"after_event": "id", "first": f, "ticks": n}}` | f ticks after event `id` fired, then every n ticks (a counter the hook raises each pass and resets; m14's volleys, `0x800A28A4`) | mission counter |
 
 **Order.** Events are tested in the order they are listed, and once an `end` has been asked for no further event
@@ -151,7 +152,8 @@ them (m1: the fall, then the hull, then the win; `0x800A6764`–`0x800A6824`).
 | `{"give_part": i}` | add one of inventory part i | `0x8009090C` |
 | `{"raven_beaten": rank}` | mark arena-0 rank `rank` as beaten in a mission (owner rule: removed from the arena list until the game's end, not an arena win) | `0x800907D0` |
 | `{"hold_controls": t}` | ignore the pad for t ticks | m10 |
-| `{"fade": {"ticks": t, "to": "black" \| "white"}}` | screen fade | m18, m19 |
+| `{"fade": {"ticks": t, "to": "black" \| "white"}}` | screen fade (`"from": "black"`: from black to clear, m4's fade-in after its film) | m4, m18, m19 |
+| `{"break_sections": [s…]}` | send map sections s a hit of 10,000 (message 0x8000): breakables break (and become their wrecks, or go) | m4 `0x800A3C9C` |
 | `{"keep_alive": n}` | placement n's object stays at AP 0 without dying (+0x49 = 255) | m17 |
 | `{"freeze": [n…]}` | placement n's object stops for good: its five routines (object +0x54 … +0x64) are cleared, so it neither thinks, moves nor fires; a cutscene may still move it | m14 `0x800A24F4`; m11 `0x800A1ECC` does the same for its intro, then gives the routines back |
 | `{"streaks": {"from_points": [p…], "at": "player", "shot": "D", "row": r, "hit": {"flags", "attack", "impact"}, "reach": d}}` | one shot from each point toward the player's position: the engine's shot spawner of that family and table row (look, speed, spread), the given hit record, no owner | m14 `0x800A2564` → `0x8008ECD4` |
