@@ -192,6 +192,10 @@ them (m1: the fall, then the hull, then the win; `0x800A6764`–`0x800A6824`).
 **Not every hook calls it (chat 4p):** one call in each of modules 0–2, 4, 6–12 and 15–18, none in **3, 5, 13,
 14 and 19**, and line 151 is shown from nowhere else (`0x80091100`). Those five missions have no freeze, no
 line 151 and no sound 35; their specs say `"start_sequence": false` (§2.5).
+**Drop ships (2026-12-07):** in m3, m5 and m13 a drop ship does this job instead: it freezes the fight, shows
+its own lines (m3 / m5: 148 and 151; m13: 92 and 151) from a key table, lowers the player and lets go, writing
+M+0x12 = 0xFFFE; the hook turns that into control (M+0x12 = 0). m19 freezes and releases the fight from its own
+intro states. See those specs' `player.drop` and units.
 Tick 0: the fight is frozen (M+0x12 = 0xFFFF, M+0x0C |= 0x2400) and COM line **151** ("combat system engaged";
 152 on the test fight, mission number 40). Tick 22: sound **35**. Tick 36: unfrozen (M+0x12 = 0, bits cleared).
 "Control" in conditions = the first tick after this. A mission that opens with a cutscene plays it first, then
