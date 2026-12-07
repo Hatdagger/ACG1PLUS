@@ -15,7 +15,7 @@ import argparse, glob, json, os, sys
 CONDS = {'ticks_after_load', 'after_event', 'ticks_after_control', 'ticks_after', 'destroyed', 'all_destroyed',
          'left_below', 'ap_zero', 'section_state', 'section_gone', 'point_gone', 'point_used', 'player_in_box', 'player_in_section',
          'player_below_y', 'player_on_floor', 'hook_event', 'timer_left_le', 'radio_idle', 'radio_showing', 'flag',
-         'every', 'idle_ticks', 'all', 'any', 'not', 'note'}
+         'every', 'idle_ticks', 'all_destroyed_except', 'placement_below_y', 'all', 'any', 'not', 'note'}
 ACTS = {'message', 'box', 'spawn', 'cutscene', 'flags', 'hook', 'code', 'end', 'set_flag', 'clear_flag', 'start_timer',
         'stop_timer', 'music', 'sound', 'unlock', 'section_command', 'respawn_off', 'remove_point', 'give_part',
         'raven_beaten', 'hold_controls', 'fade', 'keep_alive', 'freeze', 'streaks', 'break_sections', 'note'}
