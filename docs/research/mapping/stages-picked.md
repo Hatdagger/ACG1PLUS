@@ -1,0 +1,176 @@
+# The owner's picked fight stages: disc layout and what loading them takes
+
+2026-12-10. Disc **PP** = Project Phantasma USA (SLUS-00670), **MoA** = Master of Arena USA disc 1 (SLUS-01030).
+Static read of the work packs, nothing run. Tool: `tools/mapping/stages/picked_stages.py` (prints numbers only;
+rerun, don't commit its output). Background: `stages.md` (chunk format §2, objects §3, MoA §5, numbers 40+ §5b (c)).
+Written for both this recomp and ACR, which already plays these stages from its own importer (ACR ids: PP stage + 50).
+
+## In plain words
+
+- The owner picked 17 fight stages: 8 from MoA (20, 21, 22, 24, 26, 28, 29, 32) and 9 from PP (25, 26, 27, 28,
+  29, 31, 32, 34, 35). PP 25–29 already play in PP's own versus; 25, 28, 29, 32, 34, 35 already in PP's arena.
+- **A stage needs three things from the disc**: its data file (models, areas, objects, sound, start spots), its
+  picture file (RTIM, the stage textures) and one small **code file per mode** (versus, arena, link, replay).
+  Many picked stages are missing the code file for a mode the owner wants (table 2). Those have to be written
+  fresh for PP, but they are small (4–6 KB) and almost empty: on the simple stages the only engine call is the one
+  that sets up the area boxes.
+- **MoA stages bring their own code files, but those call MoA's engine.** Every call in them has a PP match in
+  `maps/moa-to-pp-functions.tsv` except one on stage 29 (table 3). So a converter can retarget them; it still has to
+  move the file's own addresses (they load at a different place on PP) and any engine *data* addresses.
+- **Light:** PP and MoA share most of the 32 light sets, but sets **1, 14, 15, 16, 17, 25, 26** differ. MoA stages
+  **26, 29 and 32 use set 1**, so on PP's engine they would be lit with PP's set 1 unless the MoA set comes along.
+- **Start spots** for all 17 are in table 4 (chunk 12 records 1 and 2: position and facing).
+- **Stage numbers:** PP has no free fight numbers. MoA's stages need numbers 40+ and the host-side redirect chosen in
+  `stages.md` §5b (c). Plan for that hook: §5 below.
+
+## 1. Where the files are (data)
+
+Disc sector = archive start + entry sector. Archive starts: **PP** FDAT.T 71,793, RTIM.T 81,290, MENU_TIM.T 94,280;
+**MoA** FDAT.T 132,530, RTIM.T 141,180, MENU_TIM.T 153,834. Data file = FDAT 5 × stage + 4; code files FDAT
+5 × stage + k (k 0 link, 1 versus, 2 arena, 3 versus replay). RTIM entry = stage. Menu picture: PP MENU_TIM
+52 + (stage − 20), MoA MENU_TIM 10 + (stage − 20) (project note `pp-stages-grid.md`). sha256 = first 16
+hex digits of the whole data file (for a pack maker to check it read the right disc).
+
+| Disc | Stage | Owner's name | Data: FDAT / sector / sectors / bytes | sha256 (16) | RTIM sector / sectors | Picture: entry / sector |
+|---|---|---|---|---|---|---|
+| MoA | 20 | Lunar Base | 104 / 5,407 / 78 / 159,744 | 33cef2feb2227594 | 2,953 / 86 | 10 / 369 |
+| MoA | 21 | Space Ice Floes | 109 / 5,491 / 99 / 202,752 | 428cb8395d118228 | 3,039 / 59 | 11 / 375 |
+| MoA | 22 | Pillar Hall | 114 / 5,598 / 55 / 112,640 | 298ab1d7c4331d49 | 3,098 / 98 | 12 / 381 |
+| MoA | 24 | Scaffold Yard | 124 / 5,722 / 117 / 239,616 | 87b9aca1a96bef6c | 3,295 / 88 | 14 / 393 |
+| MoA | 26 | Dark Warehouse | 134 / 5,927 / 122 / 249,856 | bcd93e1bb54df959 | 3,471 / 49 | 16 / 405 |
+| MoA | 28 | Red Dusk Town | 144 / 6,159 / 86 / 176,128 | 6ff2ccbc86da565d | 3,561 / 106 | 18 / 417 |
+| MoA | 29 | Seabed | 149 / 6,251 / 80 / 163,840 | e1aea7080cbd07ce | 3,667 / 63 | 19 / 423 |
+| MoA | 32 | Snow Bunkers | 164 / 6,491 / 159 / 325,632 | a85c54950c85055c | 3,875 / 96 | 22 / 441 |
+| PP | 25 | Dark Cavern | 129 / 6,301 / 95 / 194,560 | 2221ca57e4767104 | 3,068 / 77 | 57 / 350 |
+| PP | 26 | Flooded City | 134 / 6,407 / 134 / 274,432 | eeb3a55e994e0ce9 | 3,145 / 97 | 58 / 356 |
+| PP | 27 | Castle Towers | 139 / 6,553 / 128 / 262,144 | e9423bfe22629603 | 3,242 / 122 | 59 / 362 |
+| PP | 28 | River Plains | 144 / 6,693 / 153 / 313,344 | 84cc396bdc9215d5 | 3,364 / 67 | 60 / 368 |
+| PP | 29 | Floating Islands | 149 / 6,858 / 104 / 212,992 | 09507cd56413ac5d | 3,431 / 67 | 61 / 374 |
+| PP | 31 | Sundown Desert | 159 / 7,080 / 144 / 294,912 | 36d6e5dc2458bf76 | 3,606 / 109 | 63 / 386 |
+| PP | 32 | Abandoned Factory | 164 / 7,228 / 102 / 208,896 | cf38ced290cb7c14 | 3,715 / 103 | 64 / 392 |
+| PP | 34 | Chrome Test Lab | 174 / 7,426 / 124 / 253,952 | ac109cb05630eecb | 3,922 / 110 | 66 / 404 |
+| PP | 35 | Snow Town | 179 / 7,554 / 159 / 325,632 | 585ce7c95630d000 | 4,032 / 106 | 67 / 410 |
+
+Names are the owner's (2026-12-02 / 12-03); MoA 22 / 26 / 29 / 32 are the 2026-12-02 picks. The disc has no names.
+
+## 2. Which modes each stage can already run, and what is missing (data + code)
+
+"Has" = the code file exists on that stage's own disc. **Owner wants**: A = arena (and Rogue Arena), V = versus.
+Link play uses k 0, which every picked stage has.
+
+| Stage | Has (k) | Owner wants | Missing for PP's engine |
+|---|---|---|---|
+| MoA 20 | 0 1 2 3 | A V | all four retargeted from MoA (table 3) |
+| MoA 21 | 0 1 3 | V | versus + replay retargeted; no arena file (not wanted) |
+| MoA 22 | 0 1 2 3 | A V | none of its files call the engine: only the load address moves |
+| MoA 24 | 0 2 | A V | **versus + replay written fresh** |
+| MoA 26 | 0 | A V | **arena, versus, replay written fresh** |
+| MoA 28 | 0 2 | A V | **versus + replay written fresh** |
+| MoA 29 | 0 2 | A V | **versus + replay written fresh**; its arena file has the most engine calls (table 3) |
+| MoA 32 | 0 | A V | **arena, versus, replay written fresh** |
+| PP 25 | 0 1 2 3 | A V | nothing (already in both) |
+| PP 26 | 0 1 2 3 | V | nothing (already in versus) |
+| PP 27 | 0 1 2 3 | V | nothing |
+| PP 28 | 0 1 2 3 | A V | nothing |
+| PP 29 | 0 1 2 3 | A V | nothing |
+| PP 31 | 0 2 | A V | **versus + replay written fresh; arena too**: its arena file is built for the wrong address (`stages.md` §1) |
+| PP 32 | 0 2 | A V | **versus + replay written fresh** |
+| PP 34 | 0 2 | A V | **versus + replay written fresh** |
+| PP 35 | 0 2 | A V | **versus + replay written fresh** |
+
+PP's versus engine also only offers stages 20–29 in its menu, and PP's arena list is the table at `0x800BD6D4`
+(`stages.md` §1), so new stages also need menu entries (the recomp's own stage picker, per the owner: pictures
+only, no names).
+
+## 3. Engine calls in MoA's stage code files (code)
+
+Every `jal` in each file that leaves the file, with its PP match from `maps/moa-to-pp-functions.tsv` (MoA address →
+PP module and address; "same" = identical, "≈" = same shape, numbers differ, a number = similarity):
+
+| MoA stage, k | Calls (MoA → PP) |
+|---|---|
+| 20 k0 / 21 k0 | `0x80078830` → FDAT 203 `0x80070AA8` (0.903) |
+| 20 k1 / 21 k1 | `0x80077F9C` → FDAT 204 `0x8007028C` (0.903) |
+| 20 k2 | `0x80079C2C` → FDAT 205 `0x80071E5C` (0.903) |
+| 20 k3 / 21 k3 | `0x80077F70` → FDAT 206 `0x80070230` (0.903) |
+| 22 all, 26 k0 | none |
+| 24 k0 | `0x8005394C` → 203 `0x8004BEF4` (same), `0x80078830` → 203 `0x80070AA8`, `0x800788D0` → 203 `0x80070B4C` (same) |
+| 24 k2 | `0x80053C20` → 205 `0x8004C1DC` (same), `0x80079C2C` → 205 `0x80071E5C`, `0x80079CCC` → 205 `0x80071F00` (same) |
+| 28 k0 / 32 k0 | `0x8005394C` → 203 `0x8004BEF4`, `0x80078830` → 203 `0x80070AA8` |
+| 28 k2 | `0x80053C20` → 205 `0x8004C1DC`, `0x80079C2C` → 205 `0x80071E5C` |
+| 29 k0 | 12 calls: exe `0x80028E74` → `0x80029760` (≈), `0x80014E9C` → `0x800154D8`, `0x800136E0` → `0x80013D28`, `0x80014714` → `0x80014D44` (same); 203 `0x8008C958` → `0x8008437C` (≈), `0x80072768` → `0x8006AAD0` (**0.571**), `0x80073A50` → `0x8006BC28`, `0x80078324` → `0x8007059C` (≈), `0x8008D4B0` → `0x80084ED4` (0.966), `0x8008D858` → `0x8008527C` (0.943), `0x80078830` → `0x80070AA8`; **exe `0x8002C0F4`: no PP match** |
+| 29 k2 | the same exe calls (incl. unmatched `0x8002C0F4`); 205 `0x80073B64` → `0x8006BE84` (**0.571**), `0x80074E4C` → `0x8006CFDC`, `0x80079720` → `0x80071950` (≈), `0x80079C2C` → `0x80071E5C` |
+
+The 0.903 target is the same routine on every engine (the area-box setup the class-249 init calls, `stages.md` §3).
+MoA 29 (Seabed) is the odd one: 40 class-248 markers with parameter 0 and a much busier stage file (moving water or
+sea life `guess`), so it is the hardest to bring over and the best one to leave for last. Not yet checked: `lui` /
+`addiu` pairs that point at engine data rather than routines (needed before a converter is trusted).
+
+## 4. Start spots, light sets, objects (data)
+
+Chunk 12 records 1 and 2 (`stages.md` §5b (b)): x, y, z (y down), facing in degrees (+0xA, 4,096 = a full turn),
+and halfword +0xE (an area number `guess`). Light sets = the distinct area-record bytes +0x28 (`renderer.md`; ACR
+`gen1-stages.md` "Stage lights"). Objects by class (`stages.md` §5b (b2)). VAB = sound bank size in bytes.
+
+| Stage | Start 1 (x, y, z, facing, +0xE) | Start 2 | Light sets | Object classes (count) | VAB |
+|---|---|---|---|---|---|
+| MoA 20 | −3000, −2000, −3000, 272°, 156 | 5000, −2000, −3000, 90°, 151 | 0 | 220 (1), 241 (1), 249 (3) | 19,904 |
+| MoA 21 | −2000, −1000, −2000, 315°, 15 | 2000, −1004, 2000, 135°, 21 | 0 | 241, 249 (3), 250 | 75,280 |
+| MoA 22 | 2620, 0, 393, 135°, 6 | −2625, 0, −4875, 315°, 5 | 0, 3 | 230 (11) | 2,608 |
+| MoA 24 | 6528, −2048, 2483, 90°, 110 | −6529, −2048, 2483, 270°, 109 | 0 | 241, 247, 249 (3), 250 | 41,280 |
+| MoA 26 | 2608, −875, −3350, 45°, 31 | −6013, −125, 3388, 225°, 29 | 0, **1** | 230 (16) | 71,488 |
+| MoA 28 | −1707, 0, −349, 90°, 94 | −654, 0, −349, 270°, 94 | 0, 2 | 247, 249 (3), 250 | 41,280 |
+| MoA 29 | 0, 0, −2541, 0°, 0 | 0, 0, 2591, 180°, 2 | 0, **1** | 56 (4), 230 (6), 248 (40, param 0), 250 | 19,904 |
+| MoA 32 | −3261, 0, 4361, 180°, 32 | −3328, 0, −4224, 0°, 25 | 0, **1** | 230 (46), 241, 247, 249 (3), 250 (3) | 41,280 |
+| PP 25 | 6200, 50, 11000, 180°, 21 | 6200, 50, 1400, 0°, 34 | 0, 1 | 230 (5), 247 (4) | 34,528 |
+| PP 26 | −3000, −1750, 2500, 225°, 85 | 2500, −1750, −2500, 45°, 111 | 0 | 241, 247, 249 (3), 250 | 71,488 |
+| PP 27 | 7500, −125, 3000, 180°, 7 | 7500, −125, −3000, 0°, 6 | 0 | 246 (4), 247, 249 (3), 250 | 50,112 |
+| PP 28 | −3750, 0, −3750, 270°, 1 | 3750, 0, −3750, 90°, 24 | 0 | 241, 246, 247 (5), 249 (3), 250 | 51,312 |
+| PP 29 | −4972, −2941, −936, 225°, 13 | −1672, −2941, −4832, 45°, 35 | 0 | 241, 247, 248 (4: 10, 11, 0, 0), 249 (3), 250 | 19,904 |
+| PP 31 | 2446, −3563, 2554, 180°, 40 | 2446, −3563, −2504, 0°, 40 | 0, 1, 4 | 34 (14), 230 (39), 241, 247, 249 (3), 250 | 19,904 |
+| PP 32 | 8, 0, −7424, 0°, 7 | −12, 0, 7476, 180°, 3 | 0 | 0 (6), 241, 248 (1: 20), 249 (3), 250 | 2,608 |
+| PP 34 | 1500, 0, 0, 90°, 12 | −15000, 0, 750, 270°, 16 | 0 | 230 (10) | 2,608 |
+| PP 35 | 454, 0, −5454, 0°, 7 | 454, 0, 5494, 180°, 4 | 0 | 241, 247, 249 (3), 250 | 50,112 |
+
+**Light sets that differ** between PP (FDAT 200 chunk 7) and MoA (FDAT 205 chunk 7): **1, 14, 15, 16, 17, 25, 26**
+(the earlier note said "1 and 14–26"; 18–24 are the same). Of the picks only MoA 26, 29, 32 are affected (set 1).
+Fix for the import: give those stages MoA's set 1 under a free set number and rewrite their area bytes (data only),
+or swap set 1 while the stage runs (one hook). PP 31's sets 1 and 4 are PP's own.
+
+**Stages without area boxes** (no class 249): MoA 22, 26, 29; PP 25, 34. Their stage code has nothing to set up,
+which is why MoA 22 / 26 have no engine calls. **MoA 20's class 220** is on no PP stage (what it does: open).
+
+## 5. Plan: loading these in the recomp (code to write; nothing built yet)
+
+Same pattern as `game/acg_mission_files.c` (hook the loader `0x800171B4` by return address, serve the entry from a
+content pack made on the player's PC). For fight stages:
+
+1. **Pack maker** (`tools/stageimport/`, new): from the player's MoA disc, per picked MoA stage, write
+   `content/moa-stages/a2-e<5n+4>.bin` (data file minus MoA's first 80-byte chunk, `stages.md` §5b (a)),
+   `a1-e<n>.bin` (RTIM) and the code files retargeted by table 3 (moved to PP's load address, calls swapped).
+   Fresh code files for the missing modes (table 2) are our own code: a stage file whose eight handlers return and
+   whose type inits call the area-box setup for class 249 and the sound-box setup for class 247 (both PP routines,
+   `stages.md` §5b (b2)). These can be written as instructions in our tool, not copied bytes.
+2. **Numbers:** MoA stage n → recomp stage 40 + (n − 20) (so 60, 61, 62, 64, 66, 68, 69, 72). The hook sees the
+   engine's stage byte (VS `0x8008F5B0`, arena `0x800956D0`, link `0x80090490`, replay `0x8008F808`) at the two
+   load calls (VS `0x8004E0B4` / `0x8004E0D4`, arena `0x8004E8B0` / `0x8004E8D0`, link `0x8004E658` / `0x8004E678`,
+   replay `0x8004DFDC` / `0x8004DFFC`) and the RTIM call (VS `0x8004DFB0`), and serves the pack file in place of
+   FDAT 5n + k / RTIM n. Return addresses: call + 8, to be checked against the module words like the missions hook.
+3. **Sprite-page table** (VS `0x8008ADE8`, 40 entries): stage ≥ 40 reads past the end; the hook gives those stages
+   the value of the stage the file came from.
+4. **Stage picker:** the recomp's own list for arena and versus (owner: picture only, "n / N", moving preview at the
+   disc picture's angle; ACR's `stage_preview.c` table `k_shots` has the angles for all of these).
+5. Order: PP stages first (only fresh versus files and menu entries, no pack), then MoA 22 / 20 / 21 (simplest),
+   then 24, 28, 26, 32, and Seabed (29) last.
+
+## Tests (added to `ROUND1.md`)
+
+- **#360** (needs the owner's PC): after the PP-stage step, versus on Snow Town (PP 35): both ACs start at the
+  table-4 spots facing each other, the arena's sound boxes hum, no crash on exit.
+- **#361**: MoA Pillar Hall (22) through the pack: lit like MoA (set 0 and 3 are shared), area boxes absent on purpose.
+
+## Open
+
+- Engine *data* addresses inside MoA's stage code files (lui / addiu); MoA's load address for each k.
+- MoA 29's unmatched exe call `0x8002C0F4` and the two 0.571 matches.
+- What class 220 (MoA 20) and class 56 (MoA 29) do; what start-record +0xE is.

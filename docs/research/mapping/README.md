@@ -54,6 +54,9 @@ PP-4 … PP-12.
 | 7 | Missions batch: PP message codes, per-mission u16 table | `missions-import-pp.md` §11 | done 2026-12-06, overnight PR (static; same parser on both discs; the table = sprite 40's blend mode; tests 309–310) |
 | 8 | The 57 animation names (if room) | `pa-archives.md` | open |
 
+Picked stages (owner's 17 arena / versus picks from PP and MoA): files, missing code files per mode, MoA stage-code
+calls → PP, start spots, light sets, loading plan: `stages-picked.md` (2026-12-10, static; tests 360–361).
+
 ## Stage enemies (2026-11-28, one chat)
 
 | # | Topic | Doc | Status |
