@@ -210,8 +210,8 @@ not include 5. Read what kind 5 is before changing it; that would unblock 14 and
 
 Next, by missions unblocked: `0x8008C2FC` → PP `0x8008A558` alone stops 10 missions (4, 10, 12, 13, 18, 27, 46,
 48, 60 and more). It is the same big routine, but PP added two calls to `0x800179B0` (a0 = 16) at the start,
-keeps its state 16 bytes further into a record at `0x801E4588`, and copies a 16-byte block from
-`0x8019...` through registers instead of the stack. That needs a real read, not a quick sign-off. Then
+keeps its state 16 bytes further into a record at `0x801E4588`, and copies AC1's 16-byte block at
+`0x801AD66C` through registers instead of the stack. That needs a real read, not a quick sign-off. Then
 `0x8004D178` (slots 2, 6, 36), `0x8008A798` / `A778`, global `0x801E8B6C` (slots 5, 15).
 
 ### C. Running the converter in the launcher's first-run build
