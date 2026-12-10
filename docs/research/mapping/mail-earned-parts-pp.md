@@ -108,6 +108,16 @@ arrival"), delivered by the same hook as MoA's chapter mails (§2b).
 | 5 | Mail source picker and group filter | 0.8.x |
 | 6 | AC1 mail (slots 34+) and its shop line-up gifts | with AC1 missions (0.8.x) |
 
+### 4a. Built so far (2026-12-10, not run)
+- `game/acg_mail.c`: our own mail triggers for slots 14-63, read from `content/mail/mail.txt`
+  (`acg1plus-mail 1`, then `slot group kind value` lines), written back into S+0x40 on entry to the due-check
+  `0x80093C04` and the delivery `0x80093D84`, so the screen's reload of the disc table (§2d) can't wipe them.
+  Slots 0-13 (Phantasma's) are never touched; no file = no change. `acg_mail_group(slot)` gives the group for the
+  picker (step 5). Still missing for a MoA mail to show: its subject and pages (step 3).
+- Defaults chosen while the questions below are open (each easy to flip): earned-part shop removal on **new
+  games only**; MoA prizes PP already sells **stay in the shop**; unread counts **wanted** on the picker; MoA
+  chapter mails **on MoA's chapter rule** (kind 4+, our hook).
+
 ## 5. Questions for the owner (from the old handover, still open)
 1. Shop removal for earned parts: new games only, or existing saves too? (Owned parts stay owned either way.)
 2. MoA arena prizes that PP already sells: take them out of the shop, or leave PP's shop as it is?

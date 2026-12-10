@@ -140,7 +140,8 @@ target_sources(psx-runtime PRIVATE
 if(NOT ACG_REGION STREQUAL "JP")
     target_sources(psx-runtime PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_mission_files.c"
-        "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_mission_chain.c")
+        "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_mission_chain.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_mail.c")
 endif()
 target_include_directories(psx-runtime PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/game"
