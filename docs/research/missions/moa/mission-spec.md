@@ -90,7 +90,18 @@ Two keys a gimmick may carry (mission 1, chats 4h / 4i):
   (§5).
 
 `points` = event points (map block 9) the mission uses by number, with a role: `exit_box`, `route`,
-`pickup`, `bomb`, `smoke`, `marker`, `area` … Their boxes come from the data half.
+`pickup`, `bomb`, `smoke`, `marker`, `area` … Their boxes come from the data half. Roles the twenty specs use
+(2026-12-10): `area` (out-of-area boxes, §3.6), `cutscene` (a film puts something there), `exit_box`, `marker`,
+`none` (nothing in the module reads it), `pickup`, `prop`, `route`, `smoke`, `sound` / `sound_box` (ambient
+sound boxes, class 247), `streak_source` (m14), `watcher` (§3.7), `waypoint` and `zone` (class 248: a box a
+radio line or event tests). A `waypoint` point may carry **`"group": g`**: the enemy-AC waypoint group (object
++0x106) it serves, from its event word (event 2's kind = the group; m9, m17), and m17's also `"gate"` (the gate it
+stands at, as the radio names them). An AC's `ac.waypoint_group` (§4.1) picks the points of one group.
+
+Gimmick kinds that only one or two missions have, described in their specs: `mover` (m6's moving section),
+`switch` (m7, m16: using it works the section its link names), `ambush_switch` (m16: a switch that also blows a
+wall open and makes the AC behind it), `lift_button` (m18), `bomb_spot` (m3: used by a unit, it calls the
+mission's event hook).
 
 **Pickups** (role `pickup`: the hidden parts in missions 2, 8, 12 and mission 9's container) are played from the
 spec: `{"point": 4, "role": "pickup", "once": true, "do": [{"message": 165}, {"give_part": 12}]}`. `do` = what
@@ -113,6 +124,7 @@ A condition is one object; several keys in one object must **all** hold. Combine
 | `{"left_below": n}` | fewer than n placements 4–63 are not destroyed | m5 |
 | `{"all_destroyed_except": [n…]}` | as `all_destroyed`, but the listed placements are skipped (m6: Barrel, Fritz and the large MT, `0x800A65BC`) | §3.5 |
 | `{"ap_zero": n}` | placement n's object has AP 0 (it may be kept alive) | m17, m19 |
+| `{"damaged": n}` | placement n's object is made and its AP (object +0x168) is not its placement record's AP (record +0x1A), i.e. it has taken a hit (m17: Hustler One's line 75, `0x800A1FB8`–`0x800A2014`). Not made = does not hold | object +0x168 against record +0x1A |
 | `{"section_state": {"section": s, "state": k}}` | the section's controller state (doors: 1 = opening) | section +0x2C → +0x10 |
 | `{"section_gone": s}` | map section s was removed (broken) | section +0x06 = −1 |
 | `{"point_gone": p}` | event point p removed itself (watchers, pickups) | point +0x06 = −1 |
@@ -127,7 +139,7 @@ A condition is one object; several keys in one object must **all** hold. Combine
 | `{"radio_idle": true}` | no radio / COM line is on screen | `0x80058480` |
 | `{"radio_showing": n}` | line n is on screen now | m0 |
 | `{"flag": "name"}` | a mission flag set by an action | |
-| `{"idle_ticks": {"after_event": "id", "ticks": n}}` | n passes on which no radio / COM line was on screen have gone by since event `id` fired (a counter the hook raises only when `0x80058480` says idle; m4's ending, `0x800A3F80`) | mission counter |
+| `{"idle_ticks": {"after_event": "id", "ticks": n}}` | n passes on which no radio / COM line was on screen have gone by since event `id` fired (a counter the hook raises only when `0x80058480` says idle; m4's ending, `0x800A3F80`; m17's gate lines, whose line clock `0x800A8778` counts down only on idle passes, `0x800A1F84`–`0x800A1FA0`) | mission counter |
 | `{"every": {"after_event": "id", "first": f, "ticks": n}}` | f ticks after event `id` fired, then every n ticks (a counter the hook raises each pass and resets; m14's volleys, `0x800A28A4`) | mission counter |
 
 **Order.** Events are tested in the order they are listed, and once an `end` has been asked for no further event
@@ -156,7 +168,7 @@ them (m1: the fall, then the hull, then the win; `0x800A6764`–`0x800A6824`).
 | `{"hold_controls": t}` | ignore the pad for t ticks | m10 |
 | `{"fade": {"ticks": t, "to": "black" \| "white"}}` | screen fade (`"from": "black"`: from black to clear, m4's fade-in after its film) | m4, m18, m19 |
 | `{"break_sections": [s…]}` | send map sections s a hit of 10,000 (message 0x8000): breakables break (and become their wrecks, or go) | m4 `0x800A3C9C` |
-| `{"keep_alive": n}` | placement n's object stays at AP 0 without dying (+0x49 = 255) | m17 |
+| `{"keep_alive": n}` | placement n's object stays at AP 0 without dying (+0x49 = 255). On the disc the hook writes it on the pass it sees AP 0 (m17 `0x800A2038`–`0x800A2044`). An engine whose units die on the hit itself must mark the placement before that hit: Armored-CoreR marks every placement a `keep_alive` names when it is made (`unit.keep`, ACR PR #343) | m17 |
 | `{"freeze": [n…]}` | placement n's object stops for good: its five routines (object +0x54 … +0x64) are cleared, so it neither thinks, moves nor fires; a cutscene may still move it | m14 `0x800A24F4`; m11 `0x800A1ECC` does the same for its intro, then gives the routines back |
 | `{"streaks": {"from_points": [p…], "at": "player", "shot": "D", "row": r, "hit": {"flags", "attack", "impact"}, "reach": d}}` | one shot from each point toward the player's position: the engine's shot spawner of that family and table row (look, speed, spread), the given hit record, no owner | m14 `0x800A2564` → `0x8008ECD4` |
 | `{"note": "..."}` | something the code does that no action covers yet (left for chat 3 to decide) | |
@@ -165,6 +177,15 @@ them (m1: the fall, then the hull, then the win; `0x800A6764`–`0x800A6824`).
 
 - `start_sequence`: `false` = the mission's hook never calls the start sequence (§3.1): no freeze, no COM 151,
   no sound 35, and control is the first pass the hook runs after any opening cutscene. Missing = `true`.
+  `start_sequence_src` says where that was read.
+- `player.drop` (m3, m5, m13): the player arrives under a `carrier` (§4) instead of standing on placement 0.
+  While the ship's key action is 0 the player is held at the ship's spot each pass; action 1 lowers the player
+  (m3 `0x800A1A3C`: +0xD6 grows 0x100 a pass, y = ship y + (+0xD6 >> 6)); action 2 lets go (player +0x4A =
+  0x4B, M+0x0C bits 0x2400 cleared, M+0x12 = 0xFFFE) and the hook counts that as control. Text only; an engine
+  without a drop ship can start the player on placement 0 under the ship's path, show the ship's two lines on
+  its timing and give control at the let-go (about 281 passes in on m3 / m5).
+- `sound` may also be an object, `{"id": id, "at_section": s}`: play it at map section s (m19); in m3 s is
+  `"154 + n"`, n = the event-hook number (0-3) of the bomb spot used.
 - `cutscenes`: every cutscene the mission plays, with the flags in words (§3.8) and which event plays it; where
   read, also what an engine that skips it must still do: `"takes"` (placements it makes), `"radio"` (lines it
   shows) and `"sections"` (commands it sends), each with its tick (§3.8). Also, where read: `"moves"` (what its
@@ -362,6 +383,7 @@ names `guess`. Angles in 4,096ths of a turn, ranges in world units. "Read" = the
 | `enemy-ac` | from its weapon table | — | **read (chat 2): `enemy-ac.md`**. No bytecode: a 1,348-byte parameter record at object +0x110 played by a shared library that is in every module: every 16 ticks dice for mode → move set → action (command codes: walk / boost / fly in 8 directions, jump), weapon dice, per-tick aim and fire with lead. **Its weapons fire the player's weapon shots**: the record's shot code is a player weapon's model number (chat 4j, `enemy-ac.md` §12) | see §4.1 |
 | `vehicle` | — | 96 a tick | drives a route of event points (m7, m13), see `missions.md` "Routes" | 7:3, 13:2 |
 | `aim-marker` | — | — | **read (chat 4g)**: no model, no routines, the player's team: what mission 1's picker aims at besides the player (the submarine) | 1:6 |
+| `carrier` | — | — | **read (2026-12-07)**: the drop ship. No weapons; plays a key table (16 bytes a key: movement, length in passes, action, line index, angles, sound, animation): action 1 lowers what it carries, action 2 lets go, then it flies off and removes itself past ±32,000 (so it never blocks "everything destroyed"). Brings the player in m3, m5 and m13 (`player.drop`, §3.1); m3's type 2 brings Toll-Keeper the same way | 3:1, 3:2, 5:4, 13:4 |
 | `prop` | — | — | no weapons; may be a one-hit target (AP 1) or scenery | 0:1, 0:3, 1:4, 1:5, 3:1, 3:2, 5:4, 6:4, 7:1, 8:4, 10:3, 13:4, 16:4, 17:3 |
 | `emitter-3` (was `other`) | none | — | **read (§8a)**: never aims; fires along its three muzzles in turn at tick 0, 50, 100 of a 176-tick cycle (MoA-only shot kind, attack 1,000) | 7:2 |
 
@@ -396,7 +418,11 @@ the look is the type's model number (`enemy-units.md` §3: 201–212 = one per n
 166 / 178 = MT bodies run by the same brain) and everything else is the record (`enemy-ac.md` §3; dump it with
 `tools/mapping/enemies/enemy_ac_dump.py`, `--json` for the data half). Each spec's `enemy-ac` unit now carries an
 `ac` entry: record offset in the module file, model, team, state routine (biped / glider), waypoint group, fly
-height and any mission-specific layer. Model numbers of every other kind: `enemy-units.md` §3 and §5. The menu byte T+1160 (38 / 35 / 52 on missions 2,
+height and any mission-specific layer. **`waypoint_group`** is a number when the handler writes one group for
+the type (object +0x106), or an object keyed by placement number when the handler picks it by the placement
+the unit came from: m17's type 1, `{"4": 3, "5": 3, "6": 1, "7": 1, "8": 2, "9": 2}` (handler `0x800A1A30`
+compares the object with each placement record's object slot, `0x801E6748 + 44n` byte +1). Armored-CoreR reads
+both forms (PR #343). Model numbers of every other kind: `enemy-units.md` §3 and §5. The menu byte T+1160 (38 / 35 / 52 on missions 2,
 5, 8, 255 elsewhere) is still unexplained `?`.
 
 ## 5. Section gimmicks (map-section handlers)
