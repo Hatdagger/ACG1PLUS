@@ -35,15 +35,49 @@ fighting routines come back afterwards (type handler run again). Each pass it:
 So it is only the surfacing show: an engine can skip it with the cutscene (as ACR skips cutscenes) and lose
 nothing in play.
 
-## m7 / m13: the route vehicle (m7 type 3, handler `0x800A2720`) — started, not finished
+## m7 / m13: the route vehicle (read 2026-12-10)
 
-- Handler: team 2, animation 0, its +0x16C multiplied by 4 (likely the speed), +0x118 = `0x801E4B10`; four
-  routines: per-tick `0x800A25F0` (fall / move step, then the engine mover `0x8007CEBC` with this unit's state
-  routine `0x800A2350`), messages `0x800A2640` (on message 5, "blocked", it resets its think state +0x4A; other
-  messages ignored), `0x800A26A0` (in its +0x49 state it is removed once out of the area table at `0x800AB15C`),
-  hit `0x800A26E8` (the common damage routine, only while its +0x168 is 0).
-- The route following is in the helpers after the handler (`0x800A27D8`-`0x800A2B18`, they call the point
-  routines) and the think from `0x800A2B1C`; not read in this run. The spec's route order (points 6 > 7 > 8 > 5 >
-  14 > 15 > 18 > 17 > 16 > 19 > 11 > 12 > 13) and "the end of the route calls the event hook with 0" stand.
-- Stand-in until read: drive point to point along the spec's route at a fixed speed, and fire the escape at the
-  last point.
+Mission 7's Armored Car (type 3, handler `0x800A2720`) and mission 13's trucks (type 2, handler `0x800A30EC`)
+are the same code; only the starting point and the speed differ.
+
+- **Handler:** team 2, animation 0, four routines: per-tick `0x800A25F0` (fall / move step, then the engine mover
+  `0x8007CEBC` with the vehicle's drive routine `0x800A2350`), messages `0x800A2640` (message 5, "blocked",
+  resets its think byte +0x4A; others ignored), `0x800A26A0` (in its +0x49 state it is removed once out of the
+  area table at `0x800AB15C`), hit `0x800A26E8` (the common damage routine, only while its +0x168 is 0).
+- **Where it heads:** object +0x118 points at a map point record (the engine's point table at `0x801E49D8`,
+  52 bytes a point). The handler sets the first one: **point 6** for m7's car (`0x801E4B10`), **point 4** for
+  m13's trucks (`0x801E4AA8`).
+- **Each pass (drive routine `0x800A2350`):**
+  - it snaps to the floor: looks for a floor in a box 50 either side of it, from 200 above to 4,096 below, and
+    takes that floor's height;
+  - it turns toward the point: the direction to the point is worked out and each of its three angles turns toward
+    it by at most **96 a pass**;
+  - it drives along its facing: the mover gets a speed of **0x600 (1,536)** for the car and **0x400 (1,024)**
+    for the trucks, in the mover's units (the distance a pass was not measured);
+  - it plays its engine sound (129) at its position (volume 100, heard from 8,000 to 8,500);
+  - **arrival:** when it is within 64 of the point on x and z and between 72 above and 64 below it, the next point
+    is the point record's link byte (+0x28). Link 0 = the end of the route: the mission's event routine is called
+    with 0 (m7: the car escaped, the mission fails; m13: a truck reached the tunnel).
+- So the route itself is map data: each point names the next. The spec's orders (m7 6 > 7 > 8 > 5 > 14 > 15 > 18 >
+  17 > 16 > 19 > 11 > 12 > 13; m13 4 > 5) come from those links.
+- The helpers after the handler (`0x800A27D8`-`0x800A2B1C`) and `0x800A2B20` belong to m7's guard MTs (type 4),
+  not to the car.
+
+**For an engine:** keep a "next point" per vehicle, starting at 6 (m7) or 4 (m13); turn toward it at 96 a pass on
+each angle; drive forward at the vehicle's speed; follow the floor; when inside the arrival box take the point's
+link; at link 0 fire the mission's escape event.
+
+## m16 / m19: how the bosses start fighting
+
+"Its type handler runs again" means: the freeze had cleared the unit's five routines (object +0x54 ... +0x64),
+and calling its type handler again puts them all back, so it thinks, moves and fires as made. There is no other
+switch. Mission 11 does the same for its intro (freeze for cutscene 0, then the handler again), and its spec writes
+the freeze only as a note, so engines never freeze those ACs.
+
+- m16: freeze and release happen in the same step, around cutscene 0 (door 24 opens). An engine that skips the
+  film can skip both: Nineball simply fights from the moment the door opens.
+- m19: the boss is frozen from load and released at "control", 20 passes after the radio goes quiet.
+
+**Suggested spec word** (for whoever owns `mission-spec.md`): an action `{"unfreeze": [n]}` = "run placement
+n's type handler again: its routines come back". Put it in m16's door step after the cutscene and in m19's
+control step. Until then, the m16 / m19 specs read by actions alone leave the boss frozen.
