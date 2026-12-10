@@ -221,7 +221,7 @@ helper (`HELPERS` entries may now allow `lui`; its byte stores are mapped like a
 pass `verify`). With a scratch stand-in for `0x8004D178`, slots 2, 6, 21, 26 and 36 convert with the helper in
 place, so **`0x8004D178` is now the last blocker for those five**.
 
-**`0x8004D178` = play sound** (PR #88): same steps as PP `0x8004B80C`; only the voice-slot array inside the
+**`0x8004D178` = play sound** (PR #89): same steps as PP `0x8004B80C`; only the voice-slot array inside the
 engine differs (AC1 22 × 10 B, PP 23 × 16 B), and MoA's play sound already goes to the same PP routine. Accepted.
 With the whole stack: **39 of 47 convert**. Left: 5, 7, 15, 42 (global `0x801E8B6C`, plus `0x80086DDC` in 7 / 15),
 8 (`0x80074280`), 20 / 42 ("mid inside" `0x8008DCC4`), 22 (`0x80086BC4`), 49 (global `0x80049E74`; last, it needs
