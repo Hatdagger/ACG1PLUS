@@ -213,6 +213,28 @@ the versus engine loads FDAT 5s + 1 for a stage 30–39 (call `0x8004E0B4`, retu
 the first load (RTIM, call `0x8004DFB4`) and every versus match plays that stage. Off during netplay. Still to do:
 the versus stage picker listing 30+ (§5 step 4) so the switch can go. Test 367.
 
+## 7. PP's versus SELECT MAP and how to list stages 30+ (code; FDAT 201, read 2026-12-10)
+
+**In plain words:** on Phantasma the map number in SELECT MAP *is* the stage number, kept in one byte, and the
+arrows just add or take 1 with a wrap from 29 to 20 (MoA used a separate 1–10 list). So listing the new stages
+needs only a different wrap, not a new table.
+
+- **Map byte `0x8003BCDC`** (`lui 0x8004` + `-0x4324`), read / written in 37 places in FDAT 201 (the VS menu, the
+  link menu, VS START). It holds the stage, 20–29.
+- **SELECT MAP `0x800A744C`**: Right (two copies, `0x800A74B4` and `0x800A7544`) does byte + 1, and when it reaches
+  **30** (`addiu v1, zero, 0x1E`) writes **20**; Left (`0x800A75B4`) does byte − 1, and at **19** writes **29**. Both
+  then go to `0x800A75D8`, which calls **`0x800A777C`** (the preview reload `guess`: it runs after every change) and
+  the disc wait `0x8004F860`. The ○ path (`0x800A7720`) puts the old byte back and calls `0x800A777C` too.
+- **Plan for the recomp's picker step** (not built): a pre-hook on `0x800A777C` (a function entry, so it fits
+  `func_override`) that remembers the last value it saw. When the byte just wrapped (29 → 20 or 20 → 29) or stepped
+  onto a stage with no built versus file, it moves the byte on to the next stage in the list "20–29, then each 30–39
+  whose `content/pp-stages/a2-e<5s+1>.bin` exists", in the direction of travel, before the preview is drawn. The
+  preview is the disc's own MENU_TIM 52 + (stage − 20), which exists for all 20 stages (project note
+  `pp-stages-grid.md`). With that in place the test switch in `acg_stage_files.c` can go. Open: confirm that
+  `0x800A777C` reads the byte to pick the picture (if it reads a copy, hook the copy instead), and that VS START
+  (`0x800A4720` … `0x800A4750` read the byte) passes it unchanged to player block +0x25D.
+- The owner wants stage pickers by picture only with "n / N"; PP's SELECT MAP already shows only the picture.
+
 ## Tests (added to `ROUND1.md`)
 
 - **#360** (needs the owner's PC): after the PP-stage step, versus on Snow Town (PP 35): both ACs start at the
