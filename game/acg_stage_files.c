@@ -37,6 +37,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 #define G_LOADER        0x800171B4u
 #define JAL(t)          (0x0C000000u | (((t) >> 2) & 0x03FFFFFFu))
@@ -305,6 +306,19 @@ static int step(int from, int dir)   /* next playable stage from `from` in direc
 }
 
 static int s_last = -1;
+static double s_last_ms = 0;
+
+static double now_ms(void)
+{
+    struct timespec ts;
+    if (!timespec_get(&ts, TIME_UTC)) return 0;
+    return (double)ts.tv_sec * 1000.0 + (double)ts.tv_nsec / 1e6;
+}
+
+/* The menu takes a held arrow as a new press every few frames; on the disc's stages the preview load in between
+ * slows that down. MoA stages load no preview, so a held arrow would fly past them: a change from or to a MoA
+ * stage sooner than this after the last one is ignored. */
+#define MOA_STEP_MS 180.0
 
 static int preview(struct CPUState* cpu)
 {
@@ -318,7 +332,10 @@ static int preview(struct CPUState* cpu)
         if (cur == s_last + 1 || (s_last == 29 && cur == 20)) want = step(s_last, +1);       /* Right */
         else if (cur == s_last - 1 || (s_last == 20 && cur == 29)) want = step(s_last, -1);  /* Left */
     }
+    const double t = now_ms();
+    if (want != s_last && s_last >= FIRST_MOA && t - s_last_ms < MOA_STEP_MS) want = s_last;   /* too soon */
     if (want != cur) psx_mod_write_byte(MENU_MAP_BYTE, (uint8_t)want);
+    if (want != s_last) s_last_ms = t;
     s_last = want;
     /* MENU_TIM want + 32 is no stage preview for 40 and up (72-84 are paint colour sets): skip the picture load,
      * so the last preview stays. The routine has nothing else to do: it waits for the picture queue, then queues. */

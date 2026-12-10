@@ -320,6 +320,14 @@ MoA's own value for the stage (read from MoA's engines by the pack maker):
 **SELECT MAP:** the arrows now run 20–29, the built 30–39, then the MoA stages in the pack (40–52), and wrap. The
 preview for 40+ would be MENU_TIM n + 32 (72–84 are paint colour sets, not stage pictures), so the preview load
 is skipped and the last picture stays. MoA stage pictures are a later step.
+The menu takes a held arrow as a new press every few frames, and on the disc's stages the picture load in between
+slows that down; with no load a held arrow flew past the MoA stages (seen in the sandbox), so a change away from a
+MoA stage sooner than 180 ms after the last one is ignored.
+
+**Sandbox run (2026-12-10, test disc image rebuilt from the packs, headless):** all 8 MoA stages load in versus
+(pictures, code and data from the pack) and the fight runs (timer counting, both ACs standing on the stage, the
+sky / floor of each stage as on MoA). SELECT MAP steps 20–29, 31–36, then 40, 41, 42, 44, 46, 48, 49, 52. Not run
+yet: the replay of a MoA stage, area / sound boxes, Seabed's scenery (test 369).
 
 **Not done yet:** arena and link play for 40+ (they read their own stage bytes, §5 step 2); MoA stage names and
 previews in SELECT MAP; MoA's light sets (§4, only the fog value of set 1 differs).
