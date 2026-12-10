@@ -196,8 +196,9 @@ pairs and translate stage 31's link file routine by routine, or write its handfu
 (`--replay`): a second table (versus → replay), learned from all ten stages 20–29, rebuilds every one of the disc's
 ten replay files word for word. It also confirms two §6 guesses: the replay files' versus twins include `0x8006A1E0`,
 `0x80086C9C` and `0x801E8480`. Words moved by the switch-arm rule in the first step are moved again in the second
-(a versus file's small displacements can't be told from field offsets on their own). The recomp doesn't serve the
-replay files yet (the replay engine's load call `0x8004DFDC` in FDAT 206 needs its own check words).
+(a versus file's small displacements can't be told from field offsets on their own). The recomp serves them too: the replay engine
+(FDAT 206) loads FDAT 5s + 3 with call `0x8004DFDC` (return `0x8004DFE4`, a2 = `0x8008F828`), stage byte `0x8008F808`
+(`lbu v0, -0x7F8(s2)` at `0x8004DFCC`, both words checked).
 
 **Does the versus engine mind stages 30–39? (code)** FDAT 204 reads the stage byte `0x8008F5B0` (`lbu -0xA50(…)`)
 in exactly four places: the three loads (`0x8004DFB0`, `0x8004E0A4`, `0x8004E0C0`) and the sprite-page lookup at
