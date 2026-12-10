@@ -81,3 +81,32 @@ the freeze only as a note, so engines never freeze those ACs.
 **Suggested spec word** (for whoever owns `mission-spec.md`): an action `{"unfreeze": [n]}` = "run placement
 n's type handler again: its routines come back". Put it in m16's door step after the cutscene and in m19's
 control step. Until then, the m16 / m19 specs read by actions alone leave the boss frozen.
+
+## For the ACG1P import (Phantasma's missions engine)
+
+The import plan (`docs/research/mapping/missions-import-pp.md`) converts each MoA mission module to run on
+Phantasma's engine. Its §7b lists the MoA-only engine routines (no Phantasma twin, each needs our own small
+routine) and the low-confidence twins to read by hand. A scan of the call instructions in the seven modules
+(a straight pass over each module, so a stray data word could be counted; treat as a first count):
+
+| Mission | FDAT | Engine calls (routines) | MoA-only routines called | Low-confidence twins called |
+|---|---|---|---|---|
+| m3 | 15 | 365 (109) | damage level 3, screen rect 2, Raven beaten 1, spark type 4 1 | `0x80053320` 4, `0x80090734` 3, `0x80093844` 3, `0x8008FA6C` 3 |
+| m5 | 25 | 307 (95) | damage level 2, Raven beaten 1 | `0x80053320` 2, `0x80093844` 1, `0x8008FA6C` 3 |
+| m6 | 30 | 404 (104) | damage level 4, Raven beaten 2 | `0x8008D914` 2, `0x80090294` 3, `0x80093844` 5, `0x8009105C` 1, `0x8008FA6C` 3 |
+| m7 | 35 | 335 (103) | damage level 2, screen rect 1, Raven beaten 1, `0x8008E794` 1 | `0x8008D914` 1, `0x80093844` 1, `0x8009105C` 1, `0x8008FA6C` 3 |
+| m13 | 65 | 356 (97) | damage level 4, screen rect 1 | `0x80053320` 2, `0x8008FA6C` 3 |
+| m16 | 80 | 300 (94) | damage level 3, screen rect 1 | `0x8008D914` 1, `0x8009105C` 1, `0x80093844` 1, `0x8008FA6C` 3 |
+| m19 | 95 | 372 (86) | damage level 4, screen rect 1 | `0x8008FA6C` 4, `0x80093844` 2 |
+
+What this means:
+- **m13, m16 and m19 need only the two common MoA-only routines** (damage level and screen rect), which every
+  converted mission needs anyway. They are the easiest of the seven to convert once the pilots work.
+- **m7 is the only one of the seven that needs `0x8008E794`** (one call): the emitter's MoA-only shot kind
+  (`enemy-units.md`, `emitter-3`), still not decoded.
+- **m3 is the only one that needs the spark with type 4** (`0x8009043C`).
+- m6's three calls to `0x80090294` (low-confidence twin of Phantasma `0x80087BDC`) are the big MT's splashes read
+  above: show only, so a wrong twin there would cost a splash, not the mission.
+- The route vehicles (m7, m13) and the drop ship call the mission's own event routine through the module header
+  pointer (`0x800A0DB4` +8), not an engine routine: the converter must keep that pointer at the same place.
+- "Raven beaten" (`0x800907D0`) is owner decision 4 in the import plan (§9): m3, m5, m6 and m7 call it.
