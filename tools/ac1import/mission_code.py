@@ -49,6 +49,9 @@ CHECKED_LOW = {
     0x80071DC4: (0x8006FB60, 'same wrapper: r = f(a0, 1); return r ? g(a0) : 0 (AC1 masks, PP branches). '
                              'f pairs 8006F874 (low, but fills the same scratchpad words 0x1F800048 / 4C / 84 '
                              'and calls on the same way), g pairs 8006FAE8 (medium)'),
+    0x80089C30: (0x80087BDC, 'same code: AC1 copies 4 bytes from 0x8004C160 (all zero) to sp+16, PP zeroes them '
+                             'with BIOS A(0x2B) memset; callback 0x80089B44 pairs 0x80087AF4 (high); first callee '
+                             '0x80089ECC is PP 0x80087E60 here and in 0x800889B4 (functions.tsv says 0x80087E88)'),
     # data: AC1 0x801A5DC0 / C4 (globals low). Used the same way as PP 0x801E64E8 / EC in the 0x800784F8 pair
     # above (load the pointer, +7936, pass as stack arg) and in its 156 + 36 mission sites.
     0x801A5DC0: (0x801E64E8, 'global pointer: same use in 0x800784F8 / 0x80076258'),
