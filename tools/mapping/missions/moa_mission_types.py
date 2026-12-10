@@ -168,6 +168,9 @@ def analyse(m, code):
     for a in code:
         if (m.word(a) >> 16) == 0x27BD and (m.word(a) & 0x8000) and a not in entry:
             entry[a] = {}
+    for (mn, f), (role, _why) in ROOTS.items():
+        if mn == getattr(m, 'mission', None) or mn is None:
+            if m.inside(f) and f in code: entry.setdefault(f, {})[4] = role
     fixed = {k: dict(v) for k, v in entry.items()}
     bases = {}
     for it in range(6):
@@ -201,6 +204,13 @@ def analyse(m, code):
         entry = new
     return bases
 
+# Routines whose first argument the dataflow pass can't see, read by hand: (mission or None, routine): (a0 type, why).
+ROOTS = {
+    (13, 0x800A1CD8): ('OBJ', 'stored by the m13 helper 0x800A1714 (a0 = object) through engine 0x8007C104, which '
+                              'calls it with the object; callers 0x800A21C0 / 0x800A2BCC pass it as the 6th argument'),
+    (13, 0x800A2D14): ('OBJ', 'handed to the engine mover 0x8007CEBC with the object (as m0 0x800A16E4)'),
+}
+
 # Sites the dataflow pass can't decide, settled by reading the code by hand (mission, address): (type, why).
 # FX = an effect record, ABS = a fixed engine address (pair it like a global).
 # MSG = a message-box record (MoA ring 0x800AE5D8, not a mission object: its offsets don't move).
@@ -233,13 +243,14 @@ def main():
     tot = collections.Counter()
     for n in map(int, a.mods.split(',')):
         m = R.Mod(open(os.path.join(a.work, 'ma-disc/unpacked/GG/COM/FDAT/%03d.bin' % (5 * n)), 'rb').read())
+        m.mission = n
         dead = set(); code = R.descend(m, dead); live = code - dead
         bases = analyse(m, code)
         c = collections.Counter(); unk = []
         for ad in sorted(live):
             w = m.word(ad); op = w >> 26; rs = (w >> 21) & 31; im = w & 0xFFFF
             if op in R.LOADSTORE and rs not in (0, 28, 29) and im < 0x400 and (im in moved or 0x3A <= im <= 0x42):
-                t = bases.get(ad) or HAND.get((n, ad), ('unknown',))[0]
+                t = HAND.get((n, ad), (None,))[0] or bases.get(ad) or 'unknown'
                 if isinstance(t, tuple): t = 'ABS'
                 c[t] += 1
                 if t in ('unknown', 'MIX'): unk.append(ad)

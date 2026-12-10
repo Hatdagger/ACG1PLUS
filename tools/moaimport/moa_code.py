@@ -299,6 +299,7 @@ def convert(data, mission, pp_exe, pp_eng):
         raise Undecided('code area has %d words the walk could not follow, first at %08X' % (
             len(C.walk.uncovered), C.walk.uncovered[0]))
     mod = R.Mod(data)
+    mod.mission = mission
     dead = set()
     live = R.descend(mod, dead) - dead          # routines nothing points at are never run: fields left as they are
     bases = TY.analyse(mod, code)
