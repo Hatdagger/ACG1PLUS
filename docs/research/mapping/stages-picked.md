@@ -133,9 +133,17 @@ and halfword +0xE (an area number `guess`). Light sets = the distinct area-recor
 | PP 35 | 454, 0, −5454, 0°, 7 | 454, 0, 5494, 180°, 4 | 0 | 241, 247, 249 (3), 250 | 50,112 |
 
 **Light sets that differ** between PP (FDAT 200 chunk 7) and MoA (FDAT 205 chunk 7): **1, 14, 15, 16, 17, 25, 26**
-(the earlier note said "1 and 14–26"; 18–24 are the same). Of the picks only MoA 26, 29, 32 are affected (set 1).
-Fix for the import: give those stages MoA's set 1 under a free set number and rewrite their area bytes (data only),
-or swap set 1 while the stage runs (one hook). PP 31's sets 1 and 4 are PP's own.
+(the earlier note said "1 and 14–26"; 18–24 are the same). Byte by byte (2026-12-10, `picked_stages.py lights`):
+- **Set 1 differs only in its last halfword, +0x2A, the fog value**: PP 15,000, MoA 20,000. The light matrix,
+  colour matrix and back colour are identical. Set 26 differs only at +0x12 / +0x13 (the last light-matrix entry).
+  Sets 14–17 and 25 differ throughout (different lights), but no picked stage uses them (MoA uses 17 and 25 on
+  mission maps only; sets used by any MoA stage 0–39: 0, 1, 2, 3, 10, 17, 25; by PP: 0, 1, 3, 4, 6, 8–13, 31).
+- So **Dark Warehouse (MoA 26), Seabed (29) and Snow Bunkers (32) light the same on PP's engine**; the only change
+  is the fog value. MoA's stage draw doesn't use fog (ACR `gen1-stages.md`, "Stage lights": "Fog isn't used by the
+  stage draw"); whether PP's does is not read yet (`?`). **Carry-over plan:** none needed for the colours. If test 368
+  shows a fog difference, the stage hook writes 20,000 to set 1 +0x2A while one of these three stages runs and puts
+  15,000 back after (one halfword, our own constant, no disc bytes). Where PP keeps the copied sets in RAM: open
+  (MoA: `0x800B51C8`).
 
 **Stages without area boxes** (no class 249): MoA 22, 26, 29; PP 25, 34. Their stage code has nothing to set up,
 which is why MoA 22 / 26 have no engine calls. **MoA 20's class 220** is on no PP stage (what it does: open).
@@ -242,9 +250,12 @@ needs only a different wrap, not a new table.
 - **#367**: versus on Abandoned Factory (PP 32), Chrome Test Lab (34), Snow Town (35) with the built files: the
   stage loads, both ACs start at the table-4 spots, area boxes and sound boxes work (32 / 35), no crash on exit.
 - **#366**: MoA Pillar Hall (22) through the pack: lit like MoA (set 0 and 3 are shared), area boxes absent on purpose.
+- **#368**: MoA Snow Bunkers (or Dark Warehouse / Seabed) once MoA stages load: compare the far distance with
+  ACR or MoA. Same look = PP ignores the fog value, nothing to carry over.
 
 ## Open
 
 - Engine *data* addresses inside MoA's stage code files (lui / addiu); MoA's load address for each k.
+- Does PP's stage draw use the light set's fog value (+0x2A)? Where the copied sets live in PP RAM.
 - MoA 29's unmatched exe call `0x8002C0F4` and the two 0.571 matches.
 - What class 220 (MoA 20) and class 56 (MoA 29) do; what start-record +0xE is.
