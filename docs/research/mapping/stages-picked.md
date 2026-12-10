@@ -194,6 +194,11 @@ ten replay files word for word. It also confirms two §6 guesses: the replay fil
 (a versus file's small displacements can't be told from field offsets on their own). The recomp doesn't serve the
 replay files yet (the replay engine's load call `0x8004DFDC` in FDAT 206 needs its own check words).
 
+**Does the versus engine mind stages 30–39? (code)** FDAT 204 reads the stage byte `0x8008F5B0` (`lbu -0xA50(…)`)
+in exactly four places: the three loads (`0x8004DFB0`, `0x8004E0A4`, `0x8004E0C0`) and the sprite-page lookup at
+`0x8007FD10` (u16 table `0x8008ADE8`, 40 entries, value 56 for every stage 30–39, like most others). So nothing else
+in the engine depends on the stage number: once the files are there, 30–39 should play (test 362).
+
 **In the recomp** (`game/acg_stage_files.c`, called first from the file-load hook in `acg_mission_files.c`): when
 the versus engine loads FDAT 5s + 1 for a stage 30–39 (call `0x8004E0B4`, return `0x8004E0BC`, a0 = 2, a2 =
 `0x8008F5D0`; checked against the `lbu -0xA50(s2)` words at `0x8004DFB0` / `0x8004E0A4` and both `jal`s), it serves
