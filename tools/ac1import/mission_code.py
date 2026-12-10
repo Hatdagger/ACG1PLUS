@@ -72,6 +72,10 @@ CHECKED_LOW = {
     0x80086BC4: (0x8008475C, 'spawn: same code, 3 stack args stored at +24 / +26 / +28, same callees (80089ECC is '
                              'PP 80087E60 as in 0x800889B4), callback 0x80085394 stored at +20 and called once on '
                              'both sides (PP 0x80082FE4)'),
+    # data: AC1 0x8008DCC4, an 8-word grey ramp (FAFAFA, E2E2E2, ... 575757) that slots 20 and 42 overwrite with 8
+    # words of their own before a cutscene. functions.tsv counts it inside routine 0x8008D928 (data read as code).
+    # The same 32 bytes, and the 32 before them, sit once in PP's engine at 0x8008C3A4 (-6432, like its neighbours).
+    0x8008DCC4: (0x8008C3A4, '8-word colour ramp, same bytes at PP 0x8008C3A4 (only match)'),
     # data: AC1 0x801D0B28 = 0x801D0B68 - 64, the lower bound of a range check over the 64-byte records at
     # 0x801D0B68 (high pair, PP 0x801BC328); the upper bound is base + 64 x count 0x801E8B6C (slots 7, 15). Same
     # -84032 shift for all three, which also confirms the 0x801E8B6C pair below.
