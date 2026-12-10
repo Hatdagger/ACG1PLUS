@@ -23,7 +23,8 @@ import moa_mission_refs as R
 
 CALLER_SAVED = {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 24, 25, 31, 1}
 # MoA-US FDAT 207 engine routines whose return value type we know (missions.md)
-RET = {0x8007EA24: 'OBJ', 0x8007ECEC: 'OBJ', 0x8007EACC: 'OBJ', 0x80077D28: 'CTL', 0x8007927C: 'CTL'}
+RET = {0x8007EA24: 'OBJ', 0x8007ECEC: 'OBJ', 0x8007EACC: 'OBJ', 0x80077D28: 'CTL', 0x8007927C: 'CTL',
+       0x8008CA14: 'FX'}   # spawn smoke puff: its effect record (m15 0x800A24AC sets +0x10, +0x16, +0xBE..+0xC2)
 CUR_OBJ = 0x801EA9CC
 POOL = (0x801E7248, 0x801E7248 + 16 * 376)
 SEC = (0x801CFAB0, 0x801CFAB0 + 512 * 64)
