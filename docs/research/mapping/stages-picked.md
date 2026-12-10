@@ -187,7 +187,12 @@ byte − 2), `0x80193A70` → `0x80199C90`, `0x8019A008` → `0x801A03A0`, `0x80
 pointers `0x801E9B18` / `0x801E84A0`, and both are used twice by their engine). Stage 34 needs none of these.
 
 **Not built:** stage 30 (uses `0x801AE330`, not matched yet; not a pick) and **31** (its arena file is built for
-`0x801C9DD8` and calls engine routines of another build: Sundown Desert needs a file written fresh). **Versus replay files** (k 3, load `0x8008F828`, calls FDAT 206) are built the same way from the built versus file
+`0x801C9DD8` and calls engine routines of another build: Sundown Desert needs a file written fresh). Tried 2026-12-10: building
+it from its **link** file (k 0, which is good) does not work the same way. On stages 20–29 the link and versus files
+are aligned word for word but their insides are laid out differently (pointers into the file move by different
+amounts, e.g. link `0x80090C3C` → versus `0x8008FD64` but `0x80090C40` → `0x8008FD40`), so the link file is not just
+a moved copy. Next try: map the link engine's routines (FDAT 203) to versus (FDAT 204) one by one from those ten
+pairs and translate stage 31's link file routine by routine, or write its handful of type inits by hand. **Versus replay files** (k 3, load `0x8008F828`, calls FDAT 206) are built the same way from the built versus file
 (`--replay`): a second table (versus → replay), learned from all ten stages 20–29, rebuilds every one of the disc's
 ten replay files word for word. It also confirms two §6 guesses: the replay files' versus twins include `0x8006A1E0`,
 `0x80086C9C` and `0x801E8480`. Words moved by the switch-arm rule in the first step are moved again in the second
