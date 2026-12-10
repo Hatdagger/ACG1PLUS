@@ -73,7 +73,7 @@ Link play uses k 0, which every picked stage has.
 | PP 27 | 0 1 2 3 | V | nothing |
 | PP 28 | 0 1 2 3 | A V | nothing |
 | PP 29 | 0 1 2 3 | A V | nothing |
-| PP 31 | 0 2 | A V | **versus + replay written fresh; arena too**: its arena file is built for the wrong address (`stages.md` §1) |
+| PP 31 | 0 2 | A V | **versus + replay: built from its link file** (§6b); arena still needs a fresh file (its own is built for the wrong address) |
 | PP 32 | 0 2 | A V | **versus + replay: built from its arena file** (§6) |
 | PP 34 | 0 2 | A V | **versus + replay: built from its arena file** (§6) |
 | PP 35 | 0 2 | A V | **versus + replay: built from its arena file** (§6) |
@@ -194,13 +194,8 @@ byte − 2), `0x80193A70` → `0x80199C90`, `0x8019A008` → `0x801A03A0`, `0x80
 `0x80086C9C` (39 of 40, best match); variable `0x801E9AF8` → `0x801E8480` (`guess`: the same distance as the chunk-4
 pointers `0x801E9B18` / `0x801E84A0`, and both are used twice by their engine). Stage 34 needs none of these.
 
-**Not built:** stage 30 (uses `0x801AE330`, not matched yet; not a pick) and **31** (its arena file is built for
-`0x801C9DD8` and calls engine routines of another build: Sundown Desert needs a file written fresh). Tried 2026-12-10: building
-it from its **link** file (k 0, which is good) does not work the same way. On stages 20–29 the link and versus files
-are aligned word for word but their insides are laid out differently (pointers into the file move by different
-amounts, e.g. link `0x80090C3C` → versus `0x8008FD64` but `0x80090C40` → `0x8008FD40`), so the link file is not just
-a moved copy. Next try: map the link engine's routines (FDAT 203) to versus (FDAT 204) one by one from those ten
-pairs and translate stage 31's link file routine by routine, or write its handful of type inits by hand. **Versus replay files** (k 3, load `0x8008F828`, calls FDAT 206) are built the same way from the built versus file
+**Not built:** stage 30 (uses `0x801AE330`, not matched yet; not a pick). **Sundown Desert (31)** is built from its
+**link** file instead (below), because its arena file is built for `0x801C9DD8` against another engine build. **Versus replay files** (k 3, load `0x8008F828`, calls FDAT 206) are built the same way from the built versus file
 (`--replay`): a second table (versus → replay), learned from all ten stages 20–29, rebuilds every one of the disc's
 ten replay files word for word. It also confirms two §6 guesses: the replay files' versus twins include `0x8006A1E0`,
 `0x80086C9C` and `0x801E8480`. Words moved by the switch-arm rule in the first step are moved again in the second
@@ -243,6 +238,36 @@ needs only a different wrap, not a new table.
   (`0x800A4720` … `0x800A4750` read the byte) passes it unchanged to player block +0x25D.
 - The owner wants stage pickers by picture only with "n / N"; PP's SELECT MAP already shows only the picture.
 
+## 6b. Sundown Desert (PP 31): versus file from its link file (code; `arena_to_vs.py --from-link`)
+
+**In plain words:** a stage's link-play file is the same program as its versus file, except for one or two
+routines that reach the two players differently. The link files go through two pointers in memory (`0x8003BD04`,
+`0x8003BD08`); the versus files use the two player blocks directly (`0x800424E8`, `0x80042890`). So the tool moves
+the link file to the versus address (`0x800904B0` → `0x8008F5D0`), swaps link engine addresses (FDAT 203) for
+versus ones (FDAT 204), and turns each "load the player pointer" into "take the player block's address" (same
+length, so nothing else moves). The file keeps the link file's layout; nothing in it depends on the versus
+file's layout.
+
+**Check** (`--check`, 2026-12-10): built from the link files of stages 20–29 and compared with the disc's versus
+files, lining the two up by instruction shape. Every lined-up word matches (same word, same engine address, or a
+pointer to the same place / same bytes in its own file) on all ten. Not compared: the routines that use the
+player pointers (18–46 words per stage), which the versus build writes with other registers; on stage 31 that is
+only the area-box handler (two pointer loads).
+
+**Link → versus twins** (`code`, learned from the ten pairs, none ambiguous): 22 calls (e.g. area-box setup
+`0x80070AA8` → `0x8007028C`, sound box `0x8004BEF4` → `0x8004BD44`, effect spawn `0x800840E8` → `0x80082DF4`), and
+variables `0x800904A2` → `0x8008F5C2`, `0x8018AB78` → `0x80199C90`, `0x80191110` → `0x801A03A0`, `0x801A5438` →
+`0x801B46F0`, `0x801C2060` → `0x801D1318`, `0x801C2360` → `0x801D1618`, `0x801C8D78` → `0x801D8030`, `0x801C8E28` →
+`0x801D80E0`, `0x801D91A0` → `0x801E8480`. Stage 31 also needs `0x801C8DD0`, on no pair: → `0x801D8088` (`guess`, the
+same distance as its two neighbours; it is the start-spot copy area of §5b (b) in `stages.md`), and for its replay
+file `0x801D8088` → `0x801C8148` (same reasoning). Full table in the tool.
+
+**Converter fixes found on the way** (they keep the arena and replay checks exact): a lui in a branch's delay slot
+also serves the branch target; in link files a jump-table `jr` starts switch arms that reuse a hoisted lui.
+
+**Assumption to test (364):** `0x8003BD04` / `0x8003BD08` hold the two player blocks in link play. The area-box
+handler tests both players either way, so a swapped order changes nothing.
+
 ## Tests (added to `ROUND1.md`)
 
 - **#360** (needs the owner's PC): after the PP-stage step, versus on Snow Town (PP 35): both ACs start at the
@@ -252,6 +277,8 @@ needs only a different wrap, not a new table.
 - **#366**: MoA Pillar Hall (22) through the pack: lit like MoA (set 0 and 3 are shared), area boxes absent on purpose.
 - **#368**: MoA Snow Bunkers (or Dark Warehouse / Seabed) once MoA stages load: compare the far distance with
   ACR or MoA. Same look = PP ignores the fog value, nothing to carry over.
+- **#364**: versus on Sundown Desert (PP 31) with the file `arena_to_vs.py --stage 31 --from-link --replay` builds:
+  loads, both ACs start at the table-4 spots, stepping out of the play area works as on other stages, replay plays.
 
 ## Open
 

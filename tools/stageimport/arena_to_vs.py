@@ -7,11 +7,16 @@ kinds of file are the same code built for two places: the arena file loads at 0x
 swaps every engine address for its versus twin (table below; how it was found: docs/research/mapping/stages-picked.md §6).
 It refuses a file that uses an engine address not in the table.
 
+--from-link builds it from the stage's LINK file (FDAT 5s, loads at 0x800904B0, calls FDAT 203) instead, for Sundown
+Desert (31), whose arena file is built for another engine (stages-picked.md §6b).
+
 Runs on the player's PC on their own disc (work pack unpacked by setup.py); writes the new file to --out and never
 anywhere in this repo. Self-test: `--check` converts the six stages that have both files on the disc and compares,
-then builds each one's versus replay file (FDAT 5s + 3, loads at 0x8008F828, calls FDAT 206) from that and compares.
+then builds each one's versus replay file (FDAT 5s + 3, loads at 0x8008F828, calls FDAT 206) from that and compares,
+then builds versus files from the link files of stages 20-29 and compares them routine by routine.
 
   python3 -I arena_to_vs.py --work <folder with pp-disc/> --check
+  python3 -I arena_to_vs.py --work <folder with pp-disc/> --stage 31 --from-link --out <folder> --replay
   python3 -I arena_to_vs.py --work <folder with pp-disc/> --stage 35 --out <folder> [--replay]   # writes a2-e<5s+1>.bin (and a2-e<5s+3>.bin); put them in content/pp-stages/
 """
 import argparse, os, struct, sys
@@ -50,7 +55,27 @@ REPLAY, REPLAY_CALLS, REPLAY_DATA = 0x8008F828, {
     0x801D1618: 0x801C16D8, 0x801D8030: 0x801C80F0, 0x801D80E0: 0x801C81A0, 0x801D80E8: 0x801C81A8,
     0x801D8250: 0x801C8310, 0x801E8480: 0x801D8518,
     0x801A03A0: 0x80190488,   # table base + fixed offset (stages 20, 21)
+    0x801D8088: 0x801C8148,   # stage 31 only: start-spot copies, same distance as 0x801D8030 / 0x801D80E0
 }
+# link engine (FDAT 203; link files, k 0, load at 0x800904B0) -> versus engine (FDAT 204). Learned from stages
+# 20-29, where both files are on the disc (routines matched by shape, as their layouts differ in one routine).
+LINK, LINK_CALLS, LINK_DATA = 0x800904B0, {
+    0x8004B4CC: 0x8004B3E8, 0x8004B6BC: 0x8004B4BC, 0x8004BEF4: 0x8004BD44, 0x8006A944: 0x8006A128,
+    0x8006A9FC: 0x8006A1E0, 0x8006BC28: 0x8006B40C, 0x8006F564: 0x8006ED48, 0x8006F5CC: 0x8006EDB0,
+    0x8006FE28: 0x8006F60C, 0x8007059C: 0x8006FD80, 0x80070AA8: 0x8007028C, 0x800840E8: 0x80082DF4,
+    0x8008437C: 0x80083088, 0x80084528: 0x80083234, 0x80084ED4: 0x80083BE0, 0x8008527C: 0x80083F88,
+    0x80086464: 0x80085170, 0x80087588: 0x80086294, 0x80087800: 0x8008650C, 0x800879C4: 0x800866D0,
+    0x80087B6C: 0x80086878, 0x80087F90: 0x80086C9C,
+}, {
+    0x800904A2: 0x8008F5C2, 0x8018AB78: 0x80199C90, 0x801A5438: 0x801B46F0, 0x801C2060: 0x801D1318,
+    0x801C2360: 0x801D1618, 0x801C8D78: 0x801D8030, 0x801C8E28: 0x801D80E0, 0x801D91A0: 0x801E8480,
+    0x80191110: 0x801A03A0,   # table base + fixed offset (stages 20, 21)
+    0x801C8DD0: 0x801D8088,   # stage 31 only: the start-spot copies, same distance as its two neighbours above
+}
+# The link files reach the two players through the pointers 0x8003BD04 / 0x8003BD08 (lw -0x42FC / -0x42F8 after
+# lui 0x8004); the versus files use the blocks themselves, 0x800424E8 and 0x80042890. Rewritten load -> address.
+LINK_PLAYER_PTRS = {0xBD04: 0x24E8, 0xBD08: 0x2890}
+SWITCH_ARMS = [False]                # link step only: restore the lui's register in every switch arm
 ENGINE = (0x80049000, 0x8008F000)
 P = {"src": ARENA, "dst": VS, "calls": CALLS, "data": DATA}   # the step convert() does now
 
@@ -74,7 +99,7 @@ def move(a):
     return P["data"].get(a)
 
 
-def lui_fix(w, out, bad, i):
+def lui_fix(w, out, bad, i, start=None):
     """Follow a lui through the instructions after it: the register holds a high half ("hi"), then maybe a whole
     address (after addiu), then maybe address + index (after addu). Every load / store / addiu that adds a
     displacement to one of these is fixed so that it reaches the versus twin of the arena address."""
@@ -82,18 +107,27 @@ def lui_fix(w, out, bad, i):
     lui_rt = (x >> 16) & 31
     regs = {lui_rt: ("hi", (x & 0xFFFF) << 16)}
     lui_live = True
-    newhi, stop_after = None, None
-    for j in range(i + 1, min(i + 40, len(w))):
+    newhi, stop_after, returned, arms = None, None, False, False
+    first = i + 1 if start is None else start
+    if start is None and i > 0 and _branch_target(w, i - 1) is not None:
+        # a lui in a branch's delay slot also serves the code at the branch target (switch arms do this)
+        lui_fix(w, out, bad, i, _branch_target(w, i - 1))
+    for j in range(first, min(first + 40, len(w))):
         if j == stop_after:                         # code after a jump is reached from elsewhere: only a
+            if returned:                            # jr ra: the routine ended
+                break
             regs = {r: v for r, v in regs.items() if v[0] == "hi"}   # hoisted high half can still be live
-            if lui_live:                                             # the lui's register, if only addiu changed it
-                regs[lui_rt] = ("hi", (x & 0xFFFF) << 16)
+            if lui_live or (arms and SWITCH_ARMS[0]):                # the lui's register: in switch arms (after a
+                regs[lui_rt] = ("hi", (x & 0xFFFF) << 16)            # jump-table jr) each arm starts afresh
             stop_after = None
             if not regs:
                 break
         y, o2 = w[j], w[j] >> 26
         if o2 == 2 or (o2 == 0 and (y & 0x3F) == 8):     # j / jr: straight-line code ends after the delay slot
             stop_after = j + 2
+            returned = o2 == 0 and ((y >> 21) & 31) == 31
+            if o2 == 0 and not returned:
+                arms = True
         dest = writes(y)
         if o2 in MEMOPS and ((y >> 21) & 31) in regs:
             kind, a0 = regs[(y >> 21) & 31][:2]
@@ -128,6 +162,8 @@ def lui_fix(w, out, bad, i):
             src = regs.get(rs) or regs.get(rt2)
             if src and src[0] == "base":
                 regs[dest] = ("index",) + src[1:]
+                if dest == lui_rt:
+                    lui_live = False
                 continue
         if dest == lui_rt and not (o2 == 9 and ((y >> 21) & 31) == lui_rt):
             lui_live = False
@@ -137,9 +173,21 @@ def lui_fix(w, out, bad, i):
             break
 
 
+def _branch_target(w, k):
+    """Word index a conditional branch at index k goes to, or None."""
+    y = w[k]
+    op = y >> 26
+    if op in (4, 5, 6, 7, 20, 21, 22, 23) or (op == 1 and ((y >> 16) & 31) in (0, 1, 16, 17)):
+        off = (y & 0xFFFF) - (0x10000 if y & 0x8000 else 0)
+        t = k + 1 + off
+        return t if 0 <= t < len(w) else None
+    return None
+
+
 def convert(arena, src=ARENA, dst=VS, calls=CALLS, data=DATA, arms=None):
     """arms: positions the arena step moved by the switch-arm rule; the replay step moves the same ones."""
     P.update(src=src, dst=dst, calls=calls, data=data)
+    SWITCH_ARMS[0] = src == LINK
     moved_arms = []
     w = list(struct.unpack("<%dI" % (len(arena) // 4), arena))
     out, bad = list(w), []
@@ -170,8 +218,116 @@ def convert(arena, src=ARENA, dst=VS, calls=CALLS, data=DATA, arms=None):
         if (arms is None and out[i] == x and src == ARENA and ARENA <= a < ARENA + len(arena)) or (arms and i in arms):
             out[i] = (x & 0xFFFF0000) | ((a - (src - dst) - 0x80090000) & 0xFFFF)
             moved_arms.append(i)
+    player_words = []
+    if src == LINK:
+        for i, x in enumerate(w):
+            if x >> 26 == 35 and (x & 0xFFFF) in LINK_PLAYER_PTRS:        # lw rt, -0x42FC / -0x42F8(rs)
+                rs = (x >> 21) & 31
+                ok = False
+                for j in range(i - 1, max(i - 33, -1), -1):
+                    y = w[j]
+                    if y == 0x3C000000 | (rs << 16) | 0x8004:              # lui rs, 0x8004
+                        ok = True
+                        break
+                    if writes(y) == rs:
+                        break
+                if not ok:
+                    bad.append((i * 4, "player pointer", 0x80040000 + (x & 0xFFFF) - 0x10000))
+                    continue
+                out[i] = 0x24000000 | (x & 0x03FF0000) | LINK_PLAYER_PTRS[x & 0xFFFF]   # addiu rt, rs, block
+                player_words.append(i)
     convert.arms = moved_arms
+    convert.player_words = player_words
     return struct.pack("<%dI" % len(out), *out), bad
+
+
+def _norm(x):
+    op = x >> 26
+    if op in (2, 3):
+        return op << 26
+    if op == 15 or op in MEMOPS:
+        return x & 0xFFFF0000
+    if 0x80080000 <= x < 0x80200000:
+        return 0x80000000
+    return x
+
+
+def _addrs(w, base):
+    """Per word index: what address it stands for (jal / j target, pointer word, lui+lo pair at both words)."""
+    out = {}
+    for i, x in enumerate(w):
+        op = x >> 26
+        if op in (2, 3):
+            out[i] = 0x80000000 | ((x & 0x3FFFFFF) << 2)
+        elif base <= x < base + SPAN:
+            out[i] = x
+        elif op == 15:
+            rt = (x >> 16) & 31
+            for j in range(i + 1, min(i + 40, len(w))):  # every use of the high half until rt is written again
+                y = w[j]
+                if (y >> 26) in MEMOPS and ((y >> 21) & 31) == rt:
+                    lo = (y & 0xFFFF) - (0x10000 if y & 0x8000 else 0)
+                    out.setdefault(i, (((x & 0xFFFF) << 16) + lo) & 0xFFFFFFFF)
+                    out[j] = (((x & 0xFFFF) << 16) + lo) & 0xFFFFFFFF
+                if writes(y) == rt or (y >> 26) == 2 or y == 0x03E00008:
+                    break
+    return out
+
+
+def same_program(conv, disc, base, skip_words=()):
+    """Compare a built file with the disc's file of the same kind when their layouts differ a little (link vs
+    versus): line the two up by instruction shape, then every lined-up word must be equal, or stand for the same
+    engine address, or point at lined-up places in its own file. Returns (mismatched offsets, unmatched words)."""
+    import difflib
+    c = list(struct.unpack("<%dI" % (len(conv) // 4), conv))
+    d = list(struct.unpack("<%dI" % (len(disc) // 4), disc))
+    sm = difflib.SequenceMatcher(None, [_norm(x) for x in c], [_norm(x) for x in d], autojunk=False)
+    m, unmatched = {}, 0
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == "equal" or (tag == "replace" and i2 - i1 == j2 - j1):
+            for k in range(i2 - i1):
+                m[i1 + k] = j1 + k
+        else:
+            unmatched += max(i2 - i1, j2 - j1)
+    ac, ad = _addrs(c, base), _addrs(d, base)
+    keys = sorted(m)
+
+    def place(a):                     # where a place in the built file sits in the disc file (nearest lined-up word)
+        import bisect
+        ia = (a - base) // 4
+        k = bisect.bisect_right(keys, ia) - 1
+        return None if k < 0 else base + 4 * (m[keys[k]] + ia - keys[k]) + (a - base) % 4
+
+    skip = set()                      # routines that use the player pointers: written differently on purpose
+    for i, x in enumerate(c):
+        if i in skip_words:
+            lo = i
+            while lo > 0 and not (c[lo - 2] == 0x03E00008):              # back to just after the last jr ra
+                lo -= 1
+            hi = i
+            while hi < len(c) - 1 and c[hi - 1] != 0x03E00008:
+                hi += 1
+            skip.update(range(lo, hi + 1))
+    bad = []
+    for i, j in m.items():
+        if i == len(c) - 1 or c[i] == d[j] or i in skip:
+            continue
+        a, b = ac.get(i), ad.get(j)
+        if a is not None and b is None and (c[i] >> 16) == (d[j] >> 16) and (c[i] >> 26) in MEMOPS:
+            sc = (c[i] & 0xFFFF) - (0x10000 if c[i] & 0x8000 else 0)   # the disc file's high half is out of reach:
+            sd = (d[j] & 0xFFFF) - (0x10000 if d[j] & 0x8000 else 0)   # judge by the low halves
+            b = a - (sc - sd)
+        if a is not None and b is not None:
+            if base <= a < base + SPAN and base <= b < base + SPAN:
+                if place(a) == b:
+                    continue
+                oa, ob = a - base, b - base               # data inside the file: same bytes at both places is enough
+                if oa >= 4 and ob >= 4 and conv[oa - 4:oa + 8] == disc[ob - 4:ob + 8]:
+                    continue
+            elif a == b:
+                continue
+        bad.append(i * 4)
+    return bad, unmatched
 
 
 def fdat(work, e):
@@ -185,6 +341,8 @@ def main():
     ap.add_argument("--stage", type=int)
     ap.add_argument("--out")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--from-link", action="store_true",
+                    help="build from the stage's link file (FDAT 5s) instead of its arena file (Sundown Desert, 31)")
     ap.add_argument("--replay", action="store_true", help="also write the versus replay file (FDAT 5s + 3)")
     a = ap.parse_args()
     if a.check:
@@ -204,11 +362,17 @@ def main():
             print("stage %d: replay built from that: %d words differ (last word not compared), %d unknown addresses"
                   % (s, len(diff), len(bad)))
             ok &= not diff and not bad
+        for s in range(20, 30):
+            got, bad = convert(fdat(a.work, 5 * s), LINK, VS, LINK_CALLS, LINK_DATA)
+            mism, unmatched = same_program(got, fdat(a.work, 5 * s + 1), VS, convert.player_words)
+            print("stage %d: versus from link: %d lined-up words differ %s, %d words not lined up, %d unknown addresses"
+                  % (s, len(mism), [hex(o) for o in mism[:6]], unmatched, len(bad)))
+            ok &= not mism and not bad
         sys.exit(0 if ok else 1)
-    src = fdat(a.work, 5 * a.stage + 2)
+    src = fdat(a.work, 5 * a.stage + (0 if a.from_link else 2))
     if src is None:
-        sys.exit("no arena file for stage %d" % a.stage)
-    got, bad = convert(src)
+        sys.exit("no %s file for stage %d" % ("link" if a.from_link else "arena", a.stage))
+    got, bad = convert(src, LINK, VS, LINK_CALLS, LINK_DATA) if a.from_link else convert(src)
     if bad:
         sys.exit("stage %d uses engine addresses not in the table: %s" % (a.stage, ", ".join("%s 0x%08X" % (k, v) for _, k, v in bad)))
     os.makedirs(a.out, exist_ok=True)
