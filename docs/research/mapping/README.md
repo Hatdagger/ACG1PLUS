@@ -52,7 +52,7 @@ PP-4 … PP-12.
 | 5 | Stages batch: MoA's extra chunk, chunks 4 / 10 / 12, stage numbers ≥ 40, flags 1 / 2 | `stages.md` §5b | done 2026-12-06, overnight PR (static; stage ≥ 40 needs a loader redirect; tests 300–303, 308 in `ROUND1.md`) |
 | 6 | Paint / emblem layout | `paint-emblem-pp.md` | done 2026-12-06, overnight PR (static; PP colour sets MENU_TIM 68 + 4v + scheme; tests 304–307) |
 | 7 | Missions batch: PP message codes, per-mission u16 table | `missions-import-pp.md` §11 | done 2026-12-06, overnight PR (static; same parser on both discs; the table = sprite 40's blend mode; tests 309–310) |
-| 8 | The 57 animation names (if room) | `pa-archives.md` | open |
+| 8 | The 57 animation names (if room) | `pa-archives.md` §8a–8b | done 2026-12-10 (static; 52 of 57 named by the AC state that starts them, 5 started by no code; tests 361–363 in `ROUND1.md`) |
 
 ## Stage enemies (2026-11-28, one chat)
 
