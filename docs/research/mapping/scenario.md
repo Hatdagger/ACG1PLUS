@@ -348,6 +348,7 @@ the mail screen opening (`0x80094774`) and from the menu entry after a fight (`0
 - MoA's chapter mails (kind 0) would fire on PP's chapter count, which means something else on PP (§4c).
 - **Text room:** PP mail texts end at `MIS.T` 832, the last entry. MoA mail texts (and its two mail pictures)
   need MIS.T rebuilt or the mail page loads redirected.
+- The mail-folders / earned-parts plan carried over to this base: `mail-earned-parts-pp.md` (2026-12-10).
 
 ## 6. Save format (PP)
 
