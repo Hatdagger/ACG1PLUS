@@ -213,6 +213,13 @@ extra vibration stop and 0x800 branch don't matter for AC1 (its 12 call sites ne
 PRs: **33 of 47 convert**; left: 2, 5, 6, 7, 8, 15, 19, 20, 21, 22, 26, 36, 42, 49. Most need `0x8004D178`,
 `0x8008A798` / `A778` or global `0x801E8B6C`.
 
+**`0x8008A778`** (cutscene setter, PR #85): same three stores to paired fields; accepted. **`0x8008A798`** is not
+the same as PP `0x80088718`: AC1 clamps its argument (≥ 21: does nothing; 20: sets byte `0x801AC8A3` to 0), and
+PP always computes (`((20 − n) × 256 − 10) / 20` into 4 bytes, mode 2). Six AC1 call sites pass a counter that
+counts up, so at 20 and beyond PP would leave the effect on. Fix: copy AC1's routine into the mission as a
+helper, but `HELPERS` only takes routines without `lui` / absolute jumps, so `add_helpers` needs relocation of
+its 5 byte stores (`0x801AC8A0..A3` → PP `0x801A8040..43`, high) first.
+
 Earlier note: `0x8008C2FC` → PP `0x8008A558` alone stops 10 missions (4, 10, 12, 13, 18, 27, 46,
 48, 60 and more). It is the same big routine, but PP added two calls to `0x800179B0` (a0 = 16) at the start,
 keeps its state 16 bytes further into a record at `0x801E4588`, and copies AC1's 16-byte block at

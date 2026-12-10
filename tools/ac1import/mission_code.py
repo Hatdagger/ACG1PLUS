@@ -57,6 +57,9 @@ CHECKED_LOW = {
                              'a post-decrement counter (AC1 0x801D0B52, PP state +14), 0x400 wait, 0x200 restore. '
                              'PP adds a vibration stop (0x800179B0) and a 0x800 branch; the 12 AC1 call sites pass '
                              '0, 0x100, 0x204, 0x301, 0x600, 0x601 (never 0x800)'),
+    0x8008A778: (0x800886DC, 'setter, 3 stores: a0 -> 0x8019F52C (PP 0x80097A2C, high), a1 -> cutscene state +2, '
+                             'a2 -> cutscene state +0 (AC1 0x801D0B44, PP 0x801F4588; +16 is the field both '
+                             'cutscene-play routines use, see 0x8008C2FC)'),
     # data: AC1 0x801A5DC0 / C4 (globals low). Used the same way as PP 0x801E64E8 / EC in the 0x800784F8 pair
     # above (load the pointer, +7936, pass as stack arg) and in its 156 + 36 mission sites.
     0x801A5DC0: (0x801E64E8, 'global pointer: same use in 0x800784F8 / 0x80076258'),
