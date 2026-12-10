@@ -55,7 +55,7 @@ PP-4 … PP-12.
 | 8 | The 57 animation names (if room) | `pa-archives.md` | open |
 
 Picked stages (owner's 17 arena / versus picks from PP and MoA): files, missing code files per mode, MoA stage-code
-calls → PP, start spots, light sets, loading plan: `stages-picked.md` (2026-12-10, static; tests 360–361).
+calls → PP, start spots, light sets, loading plan: `stages-picked.md` (2026-12-10, static; tests 360–362). Builds PP versus files from arena files: `tools/stageimport/arena_to_vs.py`.
 
 ## Stage enemies (2026-11-28, one chat)
 

@@ -74,9 +74,9 @@ Link play uses k 0, which every picked stage has.
 | PP 28 | 0 1 2 3 | A V | nothing |
 | PP 29 | 0 1 2 3 | A V | nothing |
 | PP 31 | 0 2 | A V | **versus + replay written fresh; arena too**: its arena file is built for the wrong address (`stages.md` §1) |
-| PP 32 | 0 2 | A V | **versus + replay written fresh** |
-| PP 34 | 0 2 | A V | **versus + replay written fresh** |
-| PP 35 | 0 2 | A V | **versus + replay written fresh** |
+| PP 32 | 0 2 | A V | **versus: built from its arena file** (§6); replay still to do |
+| PP 34 | 0 2 | A V | **versus: built from its arena file** (§6); replay still to do |
+| PP 35 | 0 2 | A V | **versus: built from its arena file** (§6); replay still to do |
 
 PP's versus engine also only offers stages 20–29 in its menu, and PP's arena list is the table at `0x800BD6D4`
 (`stages.md` §1), so new stages also need menu entries (the recomp's own stage picker, per the owner: pictures
@@ -163,10 +163,42 @@ content pack made on the player's PC). For fight stages:
 5. Order: PP stages first (only fresh versus files and menu entries, no pack), then MoA 22 / 20 / 21 (simplest),
    then 24, 28, 26, 32, and Seabed (29) last.
 
+## 6. Versus files for PP 32, 34, 35 from their arena files (code; tool `tools/stageimport/arena_to_vs.py`)
+
+**In plain words:** a stage's versus file and arena file are the same program built for two places. On the six
+stages that have both (20, 23, 24, 25, 28, 29) they differ only in (a) addresses inside the file itself (arena
+`0x800956F0`, versus `0x8008F5D0`, 0x6120 apart), (b) calls into the engine (arena FDAT 205 → versus FDAT 204) and
+(c) a few engine variables. So a versus file can be **built from the arena file** on the player's PC. The tool
+rebuilds all six existing versus files **word for word** from their arena files (`--check`; only each file's last
+word differs on the disc between every pair, a build leftover `guess`), then builds stages 32, 33, 34, 35, 36.
+
+**Engine twins (FDAT 205 → 204), learned from the six pairs** (`code`): calls `0x8004B97C` → `0x8004B4BC`,
+`0x8004C1DC` → `0x8004BD44` (sound box), `0x8006BCF8` → `0x8006A128`, `0x8006CFDC` → `0x8006B40C`, `0x80070918` →
+`0x8006ED48`, `0x800711DC` → `0x8006F60C`, `0x80071950` → `0x8006FD80`, `0x80071E5C` → `0x8007028C` (area box),
+`0x800881A0` → `0x80082DF4` (effect spawn), `0x80088434` → `0x80083088`, `0x800885E0` → `0x80083234`, `0x80088F8C` →
+`0x80083BE0`, `0x80089334` → `0x80083F88`, `0x8008A51C` → `0x80085170`, `0x8008B640` → `0x80086294`, `0x8008B8B8` →
+`0x8008650C`, `0x8008BA7C` → `0x800866D0`, `0x8008BC24` → `0x80086878`. Variables `0x800956E2` → `0x8008F5C2` (stage
+byte − 2), `0x80193A70` → `0x80199C90`, `0x8019A008` → `0x801A03A0`, `0x801CAF58` → `0x801D1318` (object types),
+`0x801CB258` → `0x801D1618` (objects), `0x801D1C70` → `0x801D8030`, `0x801D1D20` → `0x801D80E0`.
+
+**Three more needed by 32 / 33 / 35 / 36 (not on any pair; matched by code):** calls `0x8006BDB0` → `0x8006A1E0`
+(37 of 40 instructions the same after ignoring addresses, best match in all of FDAT 204) and `0x8008C048` →
+`0x80086C9C` (39 of 40, best match); variable `0x801E9AF8` → `0x801E8480` (`guess`: the same distance as the chunk-4
+pointers `0x801E9B18` / `0x801E84A0`, and both are used twice by their engine). Stage 34 needs none of these.
+
+**Not built:** stage 30 (uses `0x801AE330`, not matched yet; not a pick) and **31** (its arena file is built for
+`0x801C9DD8` and calls engine routines of another build: Sundown Desert needs a file written fresh). Versus
+**replay** files (k 3, load `0x8008F828`, FDAT 206) can be learned the same way from the k 1 / k 3 pairs: next step.
+
+**Still needed before you can pick them in versus:** the recomp serving these built files for FDAT 5s + 1 (the
+disc's entries are empty), and the versus stage list letting stages 30+ through (§5 steps 2 and 4). Test 362.
+
 ## Tests (added to `ROUND1.md`)
 
 - **#360** (needs the owner's PC): after the PP-stage step, versus on Snow Town (PP 35): both ACs start at the
   table-4 spots facing each other, the arena's sound boxes hum, no crash on exit.
+- **#362**: versus on Abandoned Factory (PP 32), Chrome Test Lab (34), Snow Town (35) with the built files: the
+  stage loads, both ACs start at the table-4 spots, area boxes and sound boxes work (32 / 35), no crash on exit.
 - **#361**: MoA Pillar Hall (22) through the pack: lit like MoA (set 0 and 3 are shared), area boxes absent on purpose.
 
 ## Open
