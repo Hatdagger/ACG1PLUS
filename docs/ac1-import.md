@@ -232,7 +232,9 @@ arg numbers); `0x80074280` is AC1's own pointer check, which also accepts event-
 knows the object pool, so it is copied in as a helper. With the whole stack: **42 of 47 convert**. Slots 7 and 15 also
 convert: their pointer `0x801D0B28` is `0x801D0B68 − 64`, the lower bound of a range check over that 64-byte
 record array (PP `0x801BC328`, high), whose upper bound uses the count `0x801E8B6C`; so PP `0x801BC2E8`, and the
-count's pair in #91 is confirmed by the same code. **44 of 47 convert.** Left: 20 and 42 ("mid
+count's pair in #91 is confirmed by the same code. **44 of 47 convert.** (Slots 20 and 42, PR #94: the "mid inside" address `0x8008DCC4` is an 8-word colour ramp
+they overwrite before a cutscene; the same 32 bytes sit once in PP at `0x8008C3A4`. **46 of 47.**) Left before
+that: 20 and 42 ("mid
 inside" `0x8008DCC4`), 49 (global `0x80049E74` and the 48 → 49 chain).
 
 Earlier note: `0x8008C2FC` → PP `0x8008A558` alone stops 10 missions (4, 10, 12, 13, 18, 27, 46,
