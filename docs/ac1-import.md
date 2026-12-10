@@ -170,6 +170,30 @@ Order: the first two rows unblock most missions at once; then the call pairs (ea
 check); then the table indexes. After each step, run `--check` again and try one newly converted mission in the
 sandbox (headless, as above). Missions with the 48 → 49 chain (AC1 48/49) go last, since they need everything.
 
+#### Progress 2026-12-10 (AC1 content thread)
+
+`--check` over slots 0–69: **4 convert (1, 3, 11, 37), 43 don't** (was 2 / 45). What changed:
+
+- **"Not a routine start" rows are gone** (PP `0x80029760`, `0x8002AFC0`, `0x80029520`; 231 sites). They were
+  false alarms: these are 16-byte aligned leaf routines, and the words before them are `jr ra`, delay slot, then
+  one or two zero words of padding, which the start check did not allow. AC1's twins have the same layout and
+  the same bytes. `pp_routine_start` in `mission_code.py` now accepts that padding.
+- **Globals `0x801A5DC0` / `C4` confirmed** as PP `0x801E64E8` / `EC`: the pair `0x800784F8` / `0x80076258`
+  loads it, adds 7,936 and passes it on the stack on both sides. In `CHECKED_LOW` (data).
+- **Call pairs checked by eye and added to `CHECKED_LOW`:** `0x800889B4` (94 sites), `0x80075BC0` (71),
+  `0x800784F8` (68), `0x80027480` (29), `0x80071DC4` (6). Reasons are in the table.
+- Seen on the way: functions.tsv pairs AC1 `0x80089ECC` with PP `0x80087E88`, but PP's twin of `0x800889B4`
+  calls `0x80087E60` at the same spot. Check that pair before accepting it (it may be a split routine).
+
+Still open, by sites: `0x8004D178` (14; not the same: PP's record loop steps 16 bytes where AC1 steps 10, and
+PP's routine is 36 bytes shorter; needs a real read, maybe a helper copy), `0x8008C2FC` (12), `0x80089C30` (7),
+`0x8008A798` (6), `0x8008A778` (5), three with 1–2 sites; then the indexed reads through
+`0x8008FB58` / `FC48` / `FEE8`, global `0x801E8B6C` (4) and the "mid inside" address `0x8008DCC4` (2).
+Slots 11 and 37 are converted but not run in the sandbox yet. Slot 35 now stops only at its map: event
+point 0 is item kind 5 with owned index 40 (legs base 29 + 11, so leg id 11; PP index would be 64 if legs keep
+their ids), which is not in import-outlook §2's hidden-part table. Read what that point is before adding it. One blocker away: 12 and 18
+(`0x8008C2FC`), 14 and 32 (`0x80089C30`).
+
 ### C. Running the converter in the launcher's first-run build
 
 1. **Launcher chat:** a new optional stage after "translate": if an AC1 disc (.cue/.bin, US or 2000 rerelease)
