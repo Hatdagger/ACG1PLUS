@@ -211,6 +211,36 @@ sectors. Because the skeletons match, **MoA's copy in its file n fits PP's file 
 - The small per-body differences between copies of one part, and the 3–10-byte MoA edits.
 - Engine 203 (link) and 206 (replay) were read only as far as the loader.
 
+## 8a. Round 3 topic 8, first step: who starts which animation (2026-12-10, static, PP USA)
+
+Every fight engine has one **start-animation routine** (same first 36 bytes in each copy), called with
+a0 = the AC object, **a1 = the animation number**, a2 = a flag (1 at almost every call), a3 = cross-fade on / off.
+It writes the number to AC + 0x64 through `0x8004D13C` (the main-animation field, `animation-fields.md`) and,
+unless AC + 0x3D is 0x10, clears AC + 0x18 / 0x1A / 0x1C first.
+
+| FDAT | Engine | Start-animation routine |
+|---|---|---|
+| 202 | missions | `0x800743D8` |
+| 203 | (link) | `0x80073464` |
+| 204 | VS | `0x80072C4C` |
+| 205 | arena | `0x80074854` |
+| 206 | (replay) | `0x80072BF0` |
+
+**Only 17 of the 57 animations are started through it**, the same 17 in the missions, VS and arena engines:
+**1, 2, 3, 4, 5, 6, 8, 9, 11, 12, 14, 15, 16, 17, 18, 19, 56** (34 calls in VS). They come in start / loop pairs:
+each walk or strafe direction has one call site that starts the first number and one that moves on to the second
+(2→3, 4→5, 6, 14→15, 16→17, 18→19, 8 / 9, 11 / 12), which fits Lane 2's walks (2 / 4 / 6 / 9 / 12) and back starts
+(14 / 16 / 18). Animation 1 (two calls, a2 from a register) is likely the stand / idle; 56 (VS `0x8007CAE8`,
+`0x8007E7B8`) is started outside the walking code (likely landing or kneel; not named yet).
+
+The VS calls sit in two blocks: `0x8007B8D8`–`0x8007BFF8` (one pair per direction) and a switch at
+`0x8007C450`–`0x8007C664` (one case per direction, each also writing 0x200 to the cross-fade step AC + 0x72).
+The other 40 animations (boost, jump, fire poses, hit reactions, blade, ...) must be written another way (direct
+stores to AC + 0x64: VS has 21 `sw` / 5 `sh` at that offset, or the second layer AC + 0x65). That is the next step.
+
+Tool: `tools/mapping/pa/anim_calls.py <FDAT.T> [engine] [routine]` prints the census (addresses only).
+Live check (test 360): in VS, walk forward, back, left and right and watch AC + 0x64 show 2 / 3, 14 / 15, ... .
+
 ## Tests (added to `ROUND1.md`)
 
 - **#8** Hit size from the body file: plain VS, default AC (set 0) vs an AC with AN-K1 arms (set 11): in
