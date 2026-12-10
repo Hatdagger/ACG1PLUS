@@ -70,6 +70,12 @@ HELPERS = {
 INDEXED = {
     0x801AC860: (0x801A8000, 'bit set, one bit per id: PP engine 0x8005C5C4 reads 0x801A15B8 + 0x6A48 '
                              '(AC1 twin 0x8005E434 reads 0x801AC860 directly); same -0x4860 shift as its neighbours'),
+    # The hidden-part check every AC1 mission with item points carries (same 14 words in all 14 missions,
+    # 2026-12-10): "if kind == 7 and (owned[b] or stock[b]) the point goes", b = the event's part argument. The
+    # map fix (mission_data.py) already turns b into PP's owned index, so these read PP's arrays. Accepted only at
+    # that exact site shape (PART_SITE below).
+    0x80031A94: (0x800342F0, 'owned count per part id: PP owned_parts (ram-map), index already PP\'s'),
+    0x80031B34: (0x800343F0, 'shop stock per part id: PP shop_stock (ram-map), index already PP\'s'),
 }
 # Engine tables that mission code indexes itself ((x & 0xF00) >> 8, then lh +0 of the record). Compared on the
 # discs (2026-12-10): AC1 0x8008FB58 .. 0x8008FEE7 equals PP 0x8008EA90 .. 0x8008EE1F byte for byte (24-byte and
@@ -78,6 +84,8 @@ INDEXED = {
 # new kinds), which an AC1 mission's own data can't name. All 87 sites in AC1 missions are "lh +0".
 SAME_TABLES = {0x8008FB58: 'lh +0, 16 x 24 B, same bytes', 0x8008FC48: 'lh +0, 16 x 40 B, same bytes',
                0x8008FEE8: 'lh +0, 36 B records, field 0 same for AC1 kinds 0-7'}
+# li v0,7; bne a0,v0; li v0,1; lui at,0x8003; addu at,at,a1; lbu v0,0x1A94(at) ... (the load is at word 5)
+PART_SITE = (0x24020007, 0x1482000E, 0x24020001, 0x3C018003, 0x00250821)
 ACCEPT_CONF = ('high', 'medium')
 CALLEE_SAVED = {16, 17, 18, 19, 20, 21, 22, 23, 28, 29, 30}
 LOADSTORE = set(range(32, 47))
@@ -497,6 +505,11 @@ def convert(data, pp_exe, pp_eng, ac1_exe=None, ac1_eng=None):
         try:
             for u, k, v in uses:
                 if k == 'idx' and v in INDEXED:
+                    if v in (0x80031A94, 0x80031B34):
+                        start = u - 20 if v == 0x80031A94 else u - 44
+                        if not src.inside(start) or tuple(src.word(start + 4 * n) for n in range(5)) != PART_SITE:
+                            raise Undecided('indexed access at %08X through %08X outside the hidden-part check'
+                                            % (u, v))
                     new.append((u, k, v, INDEXED[v][0])); continue
                 nt, why = M.map(v)
                 if k == 'idx' and not M.uniform(v):
