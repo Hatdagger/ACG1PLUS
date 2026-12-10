@@ -36,6 +36,26 @@ CHECKED_LOW = {
     0x8004ECA8: (0x8004D280, 'step an animation frame: same code, AC1 keeps an unused stack frame'),
     0x800869F0: (0x80084598, 'same code, registers renamed; callees pair (80086854, 80014D78)'),
     0x800873F8: (0x80084F44, 'same code: other stack layout and engine addresses, all of them paired ones'),
+    # 2026-12-10 (AC1 content thread): read side by side, registers and stack layout ignored
+    0x800889B4: (0x800864D4, 'same code, 4 register + 2 stack args (frame 88 vs 80); bit test 0x03000000 vs '
+                             'srl 24 & 3 (same bits); blez vs beq on a byte (same); callees and the engine '
+                             'tables 0x8008EC88 / 0x8008FC48 all pair (PP 0x8008DBB4 / 0x8008EB80)'),
+    0x80027480: (0x800298C0, 'same 12 words reordered: copies 3 halfwords around a call 0x30 into both'),
+    0x800784F8: (0x80076258, 'same code, registers renamed; callees pair; reads 0x801A5DC0 where PP reads '
+                             '0x801E64E8 and adds 7936 to it on both sides'),
+    0x80075BC0: (0x80073904, 'same switch on the mode byte +220 (a0 0-3, modes 4/5/6), vector out at a1, '
+                             'branches reordered; callee 8001380C pairs 80014260; default vector 0x80039C78 '
+                             'pairs 0x8003BCA4 (high)'),
+    0x80071DC4: (0x8006FB60, 'same wrapper: r = f(a0, 1); return r ? g(a0) : 0 (AC1 masks, PP branches). '
+                             'f pairs 8006F874 (low, but fills the same scratchpad words 0x1F800048 / 4C / 84 '
+                             'and calls on the same way), g pairs 8006FAE8 (medium)'),
+    0x80089C30: (0x80087BDC, 'same code: AC1 copies 4 bytes from 0x8004C160 (all zero) to sp+16, PP zeroes them '
+                             'with BIOS A(0x2B) memset; callback 0x80089B44 pairs 0x80087AF4 (high); first callee '
+                             '0x80089ECC is PP 0x80087E60 here and in 0x800889B4 (functions.tsv says 0x80087E88)'),
+    # data: AC1 0x801A5DC0 / C4 (globals low). Used the same way as PP 0x801E64E8 / EC in the 0x800784F8 pair
+    # above (load the pointer, +7936, pass as stack arg) and in its 156 + 36 mission sites.
+    0x801A5DC0: (0x801E64E8, 'global pointer: same use in 0x800784F8 / 0x80076258'),
+    0x801A5DC4: (0x801E64EC, 'the word after 0x801A5DC0, same +0x40728 shift'),
 }
 
 # AC1 engine routines whose Phantasma twin behaves differently. A copy of AC1's own routine is put at the end of
@@ -338,7 +358,17 @@ def pp_routine_start(t, pp_exe, pp_eng):
     if o < 8 or o + 4 > len(buf):
         return False
     w2, w1, w0 = (struct.unpack_from('<I', buf, o + 4 * k)[0] for k in (-2, -1, 0))
-    return w2 == 0x03E00008 or w1 == 0x03E00008 or (w0 >> 16) == 0x27BD or w2 >> 26 == 2
+    if w2 == 0x03E00008 or w1 == 0x03E00008 or (w0 >> 16) == 0x27BD or w2 >> 26 == 2:
+        return True
+    # 16-byte aligned leaf routines (GTE helpers, math): the previous routine ends with "jr ra; delay slot" and
+    # then up to two zero words of padding. Seen for PP 0x80029760, 0x80029520, 0x8002AFC0 (2026-12-10): the
+    # words before them are jr ra, nop, nop, nop, and the AC1 twins have exactly the same layout.
+    word = lambda x: struct.unpack_from('<I', buf, x)[0]
+    for j in (3, 4):  # jr ra at o-4j, its delay slot at o-4(j-1), then j-2 zero words of padding
+        if o - 4 * j >= 0 and word(o - 4 * j) == 0x03E00008 and all(
+                word(o - 4 * m) == 0 for m in range(1, j - 1)):
+            return True
+    return False
 
 
 _AC1_EXE = {}
