@@ -208,7 +208,12 @@ not include 5. Read what kind 5 is before changing it; that would unblock 14 and
 - `--check` with all four PRs: **24 of 47 convert** (1, 3, 9, 11, 14, 17, 23, 24, 25, 28, 30, 31, 32, 33, 34,
   35, 37, 38, 40, 41, 43, 44, 45, 47).
 
-Next, by missions unblocked: `0x8008C2FC` → PP `0x8008A558` alone stops 10 missions (4, 10, 12, 13, 18, 27, 46,
+**Update (PR #84):** `0x8008C2FC` (cutscene play) read in full and accepted: same steps in the same order; PP's
+extra vibration stop and 0x800 branch don't matter for AC1 (its 12 call sites never pass 0x800). With all five
+PRs: **33 of 47 convert**; left: 2, 5, 6, 7, 8, 15, 19, 20, 21, 22, 26, 36, 42, 49. Most need `0x8004D178`,
+`0x8008A798` / `A778` or global `0x801E8B6C`.
+
+Earlier note: `0x8008C2FC` → PP `0x8008A558` alone stops 10 missions (4, 10, 12, 13, 18, 27, 46,
 48, 60 and more). It is the same big routine, but PP added two calls to `0x800179B0` (a0 = 16) at the start,
 keeps its state 16 bytes further into a record at `0x801E4588`, and copies AC1's 16-byte block at
 `0x801AD66C` through registers instead of the stack. That needs a real read, not a quick sign-off. Then
