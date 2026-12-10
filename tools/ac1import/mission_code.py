@@ -66,6 +66,10 @@ CHECKED_LOW = {
                              'internal and different (AC1 22 x 10 B at 0x80041DE0, PP 23 x 16 B at 0x80041798). '
                              'MoA\'s play sound goes to the same PP routine (missions-import-pp.md 7b); AC1 sound '
                              'ids 56+ come from the common file (decision 9.2)'),
+    # data: AC1 0x801E8B6C, a count the missions read (lw, -1, loop). Its block moves as one piece: 0x801E8B74
+    # (15 uses) and 0x801E8B90 (10 uses) pair at high confidence with the same -84032 shift (PP 0x801D4334 /
+    # 0x801D4350), so PP 0x801D432C; the other candidate 0x801A16CC has no neighbours that agree.
+    0x801E8B6C: (0x801D432C, 'count in the 0x801E8B68 block, same -84032 shift as its high-confidence neighbours'),
     # data: AC1 0x801A5DC0 / C4 (globals low). Used the same way as PP 0x801E64E8 / EC in the 0x800784F8 pair
     # above (load the pointer, +7936, pass as stack arg) and in its 156 + 36 mission sites.
     0x801A5DC0: (0x801E64E8, 'global pointer: same use in 0x800784F8 / 0x80076258'),
