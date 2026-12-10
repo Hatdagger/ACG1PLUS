@@ -18,6 +18,7 @@
 #define _DEFAULT_SOURCE   /* readlink */
 #endif
 #include "acg_mission_files.h"
+#include "acg_stage_files.h"
 
 #include "cpu_state.h"
 #include "func_override.h"
@@ -196,6 +197,7 @@ static int pack_has(const char* name, uint32_t* size)
 static int loader(struct CPUState* cpu)
 {
     const uint32_t ra = cpu->gpr[31];
+    if (acg_stage_files_load(cpu)) return 1;     /* extra fight stages (acg_stage_files.c), same loader */
     if (ra != RA_RTIM && ra != RA_COMMON && ra != RA_CODE && ra != RA_MAP) return 0;
     if (psx_mod_netplay_is_active() || !acg_missions_engine_resident()) return 0;
     const uint32_t n = mission_number();

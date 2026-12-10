@@ -11,7 +11,7 @@ Runs on the player's PC on their own disc (work pack unpacked by setup.py); writ
 anywhere in this repo. Self-test: `--check` converts the six stages that have both files on the disc and compares.
 
   python3 -I arena_to_vs.py --work <folder with pp-disc/> --check
-  python3 -I arena_to_vs.py --work <folder with pp-disc/> --stage 35 --out <folder>   # writes fdat-<5s+1>.bin
+  python3 -I arena_to_vs.py --work <folder with pp-disc/> --stage 35 --out <folder>   # writes a2-e<5s+1>.bin; put it in content/pp-stages/
 """
 import argparse, os, struct, sys
 
@@ -176,7 +176,7 @@ def main():
     if bad:
         sys.exit("stage %d uses engine addresses not in the table: %s" % (a.stage, ", ".join("%s 0x%08X" % (k, v) for _, k, v in bad)))
     os.makedirs(a.out, exist_ok=True)
-    with open(os.path.join(a.out, "fdat-%03d.bin" % (5 * a.stage + 1)), "wb") as f:
+    with open(os.path.join(a.out, "a2-e%03d.bin" % (5 * a.stage + 1)), "wb") as f:
         f.write(got)
     print("stage %d: versus file written (%d bytes)" % (a.stage, len(got)))
 

@@ -190,8 +190,13 @@ pointers `0x801E9B18` / `0x801E84A0`, and both are used twice by their engine). 
 `0x801C9DD8` and calls engine routines of another build: Sundown Desert needs a file written fresh). Versus
 **replay** files (k 3, load `0x8008F828`, FDAT 206) can be learned the same way from the k 1 / k 3 pairs: next step.
 
-**Still needed before you can pick them in versus:** the recomp serving these built files for FDAT 5s + 1 (the
-disc's entries are empty), and the versus stage list letting stages 30+ through (§5 steps 2 and 4). Test 362.
+**In the recomp** (`game/acg_stage_files.c`, called first from the file-load hook in `acg_mission_files.c`): when
+the versus engine loads FDAT 5s + 1 for a stage 30–39 (call `0x8004E0B4`, return `0x8004E0BC`, a0 = 2, a2 =
+`0x8008F5D0`; checked against the `lbu -0xA50(s2)` words at `0x8004DFB0` / `0x8004E0A4` and both `jal`s), it serves
+`content/pp-stages/a2-e<5s+1>.bin` if the tool built one. Each of the three versus loads reads the stage byte
+`0x8008F5B0` again, so a **test switch** (`content/pp-stages/vs-test-stage.txt`, one number 20–39) sets that byte at
+the first load (RTIM, call `0x8004DFB4`) and every versus match plays that stage. Off during netplay. Still to do:
+the versus stage picker listing 30+ (§5 step 4) so the switch can go. Test 362.
 
 ## Tests (added to `ROUND1.md`)
 
