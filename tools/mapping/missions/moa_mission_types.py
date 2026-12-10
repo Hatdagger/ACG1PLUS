@@ -23,7 +23,8 @@ import moa_mission_refs as R
 
 CALLER_SAVED = {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 24, 25, 31, 1}
 # MoA-US FDAT 207 engine routines whose return value type we know (missions.md)
-RET = {0x8007EA24: 'OBJ', 0x8007ECEC: 'OBJ', 0x8007EACC: 'OBJ', 0x80077D28: 'CTL', 0x8007927C: 'CTL'}
+RET = {0x8007EA24: 'OBJ', 0x8007ECEC: 'OBJ', 0x8007EACC: 'OBJ', 0x80077D28: 'CTL', 0x8007927C: 'CTL',
+       0x8008CA14: 'FX', 0x8008D0C4: 'FX', 0x8008D914: 'FX'}   # spawn smoke puff: its effect record (m15 0x800A24AC sets +0x10, +0x16, +0xBE..+0xC2)
 CUR_OBJ = 0x801EA9CC
 POOL = (0x801E7248, 0x801E7248 + 16 * 376)
 SEC = (0x801CFAB0, 0x801CFAB0 + 512 * 64)
@@ -167,6 +168,9 @@ def analyse(m, code):
     for a in code:
         if (m.word(a) >> 16) == 0x27BD and (m.word(a) & 0x8000) and a not in entry:
             entry[a] = {}
+    for (mn, f), (role, _why) in ROOTS.items():
+        if mn == getattr(m, 'mission', None) or mn is None:
+            if m.inside(f) and f in code: entry.setdefault(f, {})[4] = role
     fixed = {k: dict(v) for k, v in entry.items()}
     bases = {}
     for it in range(6):
@@ -175,7 +179,8 @@ def analyse(m, code):
         for f, args in entry.items():
             b, calls, cbs = run_func(m, f, args, code)
             for a, t in b.items():
-                if a in bases and bases[a] != t: bases[a] = 'MIX'
+                if t is None: continue          # an entry that doesn't know the register says nothing
+                if bases.get(a) is not None and bases[a] != t: bases[a] = 'MIX'
                 else: bases[a] = t
             for t, lst in calls.items():
                 if isinstance(t, tuple): cbroles[t[1]].add('OBJ'); continue
@@ -185,7 +190,9 @@ def analyse(m, code):
                 if role == 'CTLOWNER': role = args.get(4) if args.get(4) in ('SEC', 'PT') else 'SEC'
                 cbroles[fn].add(role)
         new = {}
-        for f in entry:
+        # a routine that only shows up as a callback (stored into a slot) or a call target starts an entry too,
+        # also when it opens with argument spills instead of 'addiu sp'
+        for f in sorted(set(entry) | {f for f in cbroles if m.inside(f) and f in code}):
             args = dict(fixed.get(f, {}))
             if f in callargs:
                 for r in (4, 5, 6, 7):
@@ -197,6 +204,13 @@ def analyse(m, code):
         entry = new
     return bases
 
+# Routines whose first argument the dataflow pass can't see, read by hand: (mission or None, routine): (a0 type, why).
+ROOTS = {
+    (13, 0x800A1CD8): ('OBJ', 'stored by the m13 helper 0x800A1714 (a0 = object) through engine 0x8007C104, which '
+                              'calls it with the object; callers 0x800A21C0 / 0x800A2BCC pass it as the 6th argument'),
+    (13, 0x800A2D14): ('OBJ', 'handed to the engine mover 0x8007CEBC with the object (as m0 0x800A16E4)'),
+}
+
 # Sites the dataflow pass can't decide, settled by reading the code by hand (mission, address): (type, why).
 # FX = an effect record, ABS = a fixed engine address (pair it like a global).
 # MSG = a message-box record (MoA ring 0x800AE5D8, not a mission object: its offsets don't move).
@@ -207,6 +221,7 @@ HAND = {
     (0, 0x800A1C7C): ('OBJ', 'a0 just went to the target picker 0x8007931C; +0x4A is the think byte'),
     (0, 0x800A275C): ('SEC', 'controller +0x38 = its map section record (copied into controller +0x1C..+0x27 next to it)'),
     (0, 0x800A27C0): ('SEC', 'same: controller +0x38 record'),
+    (0, 0x800A3048): ('MSG', 'message ring 0x800AE5D8 +0xB0 = the message offset table (u16 per message, engine 0x80058B1C = PP 0x80050ED0 same); +0x13E is message 159, MoA numbering is kept by the common file'),
     (0, 0x800A304C): ('MSG', 'message box ring 0x800AE5D8 +0xA4 = box on screen, +0x10 its text (engine-routines.md)'),
     (15, 0x800A19F4): ('OBJ', 'a0 just went to the target picker 0x8007931C (message-style routine 0x800A19CC)'),
     (15, 0x800A1A04): ('OBJ', 'same base as 0x800A19F4'),
@@ -228,13 +243,14 @@ def main():
     tot = collections.Counter()
     for n in map(int, a.mods.split(',')):
         m = R.Mod(open(os.path.join(a.work, 'ma-disc/unpacked/GG/COM/FDAT/%03d.bin' % (5 * n)), 'rb').read())
+        m.mission = n
         dead = set(); code = R.descend(m, dead); live = code - dead
         bases = analyse(m, code)
         c = collections.Counter(); unk = []
         for ad in sorted(live):
             w = m.word(ad); op = w >> 26; rs = (w >> 21) & 31; im = w & 0xFFFF
             if op in R.LOADSTORE and rs not in (0, 28, 29) and im < 0x400 and (im in moved or 0x3A <= im <= 0x42):
-                t = bases.get(ad) or HAND.get((n, ad), ('unknown',))[0]
+                t = HAND.get((n, ad), (None,))[0] or bases.get(ad) or 'unknown'
                 if isinstance(t, tuple): t = 'ABS'
                 c[t] += 1
                 if t in ('unknown', 'MIX'): unk.append(ad)
