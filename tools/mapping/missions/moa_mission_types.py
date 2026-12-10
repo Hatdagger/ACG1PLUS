@@ -176,7 +176,8 @@ def analyse(m, code):
         for f, args in entry.items():
             b, calls, cbs = run_func(m, f, args, code)
             for a, t in b.items():
-                if a in bases and bases[a] != t: bases[a] = 'MIX'
+                if t is None: continue          # an entry that doesn't know the register says nothing
+                if bases.get(a) is not None and bases[a] != t: bases[a] = 'MIX'
                 else: bases[a] = t
             for t, lst in calls.items():
                 if isinstance(t, tuple): cbroles[t[1]].add('OBJ'); continue
@@ -186,7 +187,9 @@ def analyse(m, code):
                 if role == 'CTLOWNER': role = args.get(4) if args.get(4) in ('SEC', 'PT') else 'SEC'
                 cbroles[fn].add(role)
         new = {}
-        for f in entry:
+        # a routine that only shows up as a callback (stored into a slot) or a call target starts an entry too,
+        # also when it opens with argument spills instead of 'addiu sp'
+        for f in sorted(set(entry) | {f for f in cbroles if m.inside(f) and f in code}):
             args = dict(fixed.get(f, {}))
             if f in callargs:
                 for r in (4, 5, 6, 7):
@@ -208,6 +211,7 @@ HAND = {
     (0, 0x800A1C7C): ('OBJ', 'a0 just went to the target picker 0x8007931C; +0x4A is the think byte'),
     (0, 0x800A275C): ('SEC', 'controller +0x38 = its map section record (copied into controller +0x1C..+0x27 next to it)'),
     (0, 0x800A27C0): ('SEC', 'same: controller +0x38 record'),
+    (0, 0x800A3048): ('MSG', 'message ring 0x800AE5D8 +0xB0 = the message offset table (u16 per message, engine 0x80058B1C = PP 0x80050ED0 same); +0x13E is message 159, MoA numbering is kept by the common file'),
     (0, 0x800A304C): ('MSG', 'message box ring 0x800AE5D8 +0xA4 = box on screen, +0x10 its text (engine-routines.md)'),
     (15, 0x800A19F4): ('OBJ', 'a0 just went to the target picker 0x8007931C (message-style routine 0x800A19CC)'),
     (15, 0x800A1A04): ('OBJ', 'same base as 0x800A19F4'),

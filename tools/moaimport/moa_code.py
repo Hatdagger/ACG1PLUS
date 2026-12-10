@@ -33,6 +33,9 @@ Undecided = C.Undecided
 
 # Low-confidence routine pairs read side by side (each with the reason). Only these low pairs are accepted.
 CHECKED_LOW = {
+    0x8008D914: (0x800852EC, 'effect spawner (kind = a3, entry of the 48-byte table MoA 0x800988D4 = PP 0x8008F4DC). '
+                 'Kinds 0-18: the tables are byte-identical and the code is the same; MoA adds kind 19 (table entry '
+                 'and an extra branch). m0 passes a byte from its event records; kind 19 there is not ruled out yet'),
     0x8009105C: (0x80088760, 'start sequence ("combat system engaged"): same code with addresses moved; MoA adds '
                              'one branch that shows line 152 instead of 151 when the mission number is 40 (MoA\'s '
                              'arena test), never true for engine numbers 20-39'),
@@ -42,6 +45,8 @@ CHECKED_LOW = {
 DATA_FIX = {0x80096740: 0x8008D42C}            # 28-byte effect records, same bytes (import plan §7b)
 BIOS = {0x8002C0F4: 0x8002CC30, 0x8002C0E4: 0x8002CC20}   # A0:2F rand, A0:2B (import plan §7b)
 PLAYER_BLOCK = (0x80045198, 0x800424E8)
+PAD_HALVES = (0, 2, 4, 6)
+WIDEN = {0x21: 0x23, 0x25: 0x23, 0x29: 0x2B}     # lh, lhu -> lw; sh -> sw
 
 ACCEPT_CONF = ('high', 'medium')
 
@@ -70,6 +75,9 @@ FIELD_FIX = {
     0x108: (0x100, 'as +0x104'),
     0x10A: (0x102, 'as +0x104'),
     0x10C: (0x104, 'placement copy: record +0x2A'),
+    0x4B: (0x42, 'PP m0 0x8009B684 is the same player-start routine as MoA m13 0x800A4964: sb +0x4B / sh +0x4C '
+                 'there are +0x42 / +0x44 (the -9 run ends at +0x4B, the -8 run starts at +0x4C)'),
+    0x4C: (0x44, 'as +0x4B'),
     0x7E: (0x76, 'PP mission 7 0x8009A2FC is the same gun-turning routine as MoA m15 0x800A1550: +0x7E / +0x80 '
                  'there are +0x76 / +0x78'),
 }
@@ -234,12 +242,14 @@ class Mapper:
         if v in BIOS:
             return 'code', BIOS[v], 'bios stub high'
         o = v - PLAYER_BLOCK[0]
-        if 0 <= o < 0x3A0:
-            # MoA's player block sits 8 bytes earlier in its own layout: +0x8 .. +0x2B8 = PP +8
-            # (struct-player-block.tsv, and every high pair in globals.tsv for 0x800451A0 .. 0x800453DE)
-            if o == 0:
-                return 'data', PLAYER_BLOCK[1], 'player block high'
-            if 8 <= o <= 0x2B8:
+        if 0 <= o < 0x3B8:
+            # MoA's player block sits 8 bytes earlier in its own layout: +0x8 .. +0x3B0 = PP +8
+            # (struct-player-block.tsv, and the run of high pairs in globals.tsv for 0x800451A0 .. 0x80045548)
+            if o in PAD_HALVES:
+                # the first 8 bytes are four 16-bit pad words in MoA and four 32-bit words in PP
+                # (MoA 0x8007F4C0 = PP 0x80077244, same routine): +2k -> +4k, and the access widens
+                return 'data', PLAYER_BLOCK[1] + 2 * o, 'player block pad +0x%X high' % o
+            if 8 <= o <= 0x3B0:
                 return 'data', PLAYER_BLOCK[1] + o + 8, 'player block +0x%X high' % o
             return 'data?', None, 'player block +0x%X (not mapped)' % o
         return R.classify(v, self.mod, self.funcs, self.starts, self.glob, self.runs)
@@ -300,6 +310,17 @@ def convert(data, mission, pp_exe, pp_eng):
 
     def put(a, w):
         out[(a - MOA_BASE) // 4] = w
+
+    def widen(u, v):
+        """a load or store of one of MoA's 16-bit pad words becomes a 32-bit access in PP"""
+        if not 0 <= v - PLAYER_BLOCK[0] < 8:
+            return
+        w = out[(u - MOA_BASE) // 4]; op = w >> 26
+        if op in WIDEN:
+            put(u, (w & 0x03FFFFFF) | (WIDEN[op] << 26))
+            rep['pad words widened 16 -> 32 bit'] += 1
+        elif 0x20 <= op <= 0x2E:
+            problems.append('use at %08X: pad word access of a width the converter does not widen' % u)
 
     if gp:
         problems.append('gp-relative accesses at %s' % ', '.join('%08X' % a for a in gp[:8]))
@@ -374,6 +395,7 @@ def convert(data, mission, pp_exe, pp_eng):
             if (o and lo > 0xFFFF) or (not o and not (lo < 0x8000 or lo >= 0xFFFF8000)):
                 problems.append('use at %08X: low half out of range' % u); continue
             put(u, (out[(u - MOA_BASE) // 4] & 0xFFFF0000) | (lo & 0xFFFF))
+            widen(u, v)
         rep['address pairs'] += 1
     for allls, us in groups:
         us = sorted(us)
@@ -388,18 +410,19 @@ def convert(data, mission, pp_exe, pp_eng):
             for u in us:
                 w = src.word(u); v = (h + ((w & 0xFFFF) if w >> 26 == 13 else C.s16(w & 0xFFFF))) & 0xFFFFFFFF
                 nt, _ = M.map(v)
-                new.append((u, w >> 26 == 13, nt))
+                new.append((u, w >> 26 == 13, nt, v))
         except Undecided as e:
             problems.append('luis %s: %s' % (', '.join('%08X' % l for l in sorted(allls)), e)); continue
-        nhs = {(nt >> 16) if o else ((nt + 0x8000) >> 16) & 0xFFFF for _, o, nt in new}
+        nhs = {(nt >> 16) if o else ((nt + 0x8000) >> 16) & 0xFFFF for _, o, nt, _ in new}
         if len(nhs) != 1:
             problems.append('luis %s: uses need different high halves' % ', '.join('%08X' % l for l in sorted(allls)))
             continue
         nh = nhs.pop()
         for l in allls:
             put(l, (src.word(l) & 0xFFFF0000) | nh)
-        for u, o, nt in new:
+        for u, o, nt, v in new:
             put(u, (out[(u - MOA_BASE) // 4] & 0xFFFF0000) | ((nt - (nh << 16)) & 0xFFFF))
+            widen(u, v)
         rep['address pairs across labels'] += 1
     for u, v, off in derived:
         try:
@@ -414,6 +437,7 @@ def convert(data, mission, pp_exe, pp_eng):
                 problems.append('pointer use at %08X: %08X%+d -> PP %08X, too far from the base' % (u, v, off, a1)); continue
             put(u, (src.word(u) & 0xFFFF0000) | (no & 0xFFFF))
             rep['pointer offsets rewritten'] += 1
+        widen(u, (v + off) & 0xFFFFFFFF)
     rep['pointer uses checked'] = len(derived)
     # object fields
     for a in sorted(code):
@@ -423,12 +447,16 @@ def convert(data, mission, pp_exe, pp_eng):
         if a not in live:
             rep['field sites in unreached code, left'] += 1
             continue
-        t = bases.get(a) or TY.HAND.get((mission, a), (None,))[0]
+        t = TY.HAND.get((mission, a), (None,))[0] or bases.get(a)
         if t != 'OBJ':
             if t in (None, 'MIX') and object_field(im, fields)[0] != im:
                 problems.append('field at %08X: +0x%X through a register of unknown type' % (a, im))
             continue
-        pf, how = object_field(im, fields)
+        # lwl / swl name the last byte of an unaligned word (+3): map the word's first byte
+        adj = 3 if op in (0x22, 0x2A) else 0
+        pf, how = object_field(im - adj, fields)
+        if pf is not None:
+            pf += adj
         if pf is None:
             problems.append('field at %08X: object +0x%X: %s' % (a, im, how)); continue
         rep['object fields (%s)' % how] += 1
