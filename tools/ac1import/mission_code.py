@@ -72,6 +72,10 @@ CHECKED_LOW = {
     0x80086BC4: (0x8008475C, 'spawn: same code, 3 stack args stored at +24 / +26 / +28, same callees (80089ECC is '
                              'PP 80087E60 as in 0x800889B4), callback 0x80085394 stored at +20 and called once on '
                              'both sides (PP 0x80082FE4)'),
+    # data: AC1 0x801D0B28 = 0x801D0B68 - 64, the lower bound of a range check over the 64-byte records at
+    # 0x801D0B68 (high pair, PP 0x801BC328); the upper bound is base + 64 x count 0x801E8B6C (slots 7, 15). Same
+    # -84032 shift for all three, which also confirms the 0x801E8B6C pair below.
+    0x801D0B28: (0x801BC2E8, 'base - 64 of the 0x801D0B68 record array (PP 0x801BC328, high)'),
     # data: AC1 0x801E8B6C, a count the missions read (lw, -1, loop). Its block moves as one piece: 0x801E8B74
     # (15 uses) and 0x801E8B90 (10 uses) pair at high confidence with the same -84032 shift (PP 0x801D4334 /
     # 0x801D4350), so PP 0x801D432C; the other candidate 0x801A16CC has no neighbours that agree.

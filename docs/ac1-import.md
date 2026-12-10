@@ -229,9 +229,10 @@ the 48 → 49 chain anyway).
 
 **PR #93:** `0x80086DDC` and `0x80086BC4` read side by side and accepted (same code, stack args at the same
 arg numbers); `0x80074280` is AC1's own pointer check, which also accepts event-point pointers where PP's only
-knows the object pool, so it is copied in as a helper. With the whole stack: **42 of 47 convert**. Left: 7 and 15
-(pointer to AC1 `0x801D0B28`: globals.tsv says PP `0x801BC2E8` at low, but it sits 0x1C before AC1's cutscene
-state `0x801D0B44` = PP `0x801F4588`, which would put it at `0x801F456C`; read before choosing), 20 and 42 ("mid
+knows the object pool, so it is copied in as a helper. With the whole stack: **42 of 47 convert**. Slots 7 and 15 also
+convert: their pointer `0x801D0B28` is `0x801D0B68 − 64`, the lower bound of a range check over that 64-byte
+record array (PP `0x801BC328`, high), whose upper bound uses the count `0x801E8B6C`; so PP `0x801BC2E8`, and the
+count's pair in #91 is confirmed by the same code. **44 of 47 convert.** Left: 20 and 42 ("mid
 inside" `0x8008DCC4`), 49 (global `0x80049E74` and the 48 → 49 chain).
 
 Earlier note: `0x8008C2FC` → PP `0x8008A558` alone stops 10 missions (4, 10, 12, 13, 18, 27, 46,
