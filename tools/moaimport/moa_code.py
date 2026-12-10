@@ -87,6 +87,18 @@ FIELD_HOLD = {
 }
 
 
+def fx_field(im):
+    """effect records (MoA 0x8008CA14 / 0x8008D0C4 / 0x8008D914 = PP 0x800843EC / 0x80084A9C / 0x800852EC, same
+    routines with field offsets moved): +0x10 is the same, from +0x16 on Phantasma's sit 4 bytes earlier
+    (+0x16 -> +0x12, +0x18 -> +0x14 the per-tick routine, +0x1C -> +0x18, +0xBC -> +0xB8, +0xC4 -> +0xC0).
+    The 4 bytes go somewhere in +0x11..+0x15, not settled."""
+    if im <= 0x10:
+        return im, 'fx same'
+    if im >= 0x16:
+        return im - 4, 'fx -4'
+    return None, 'effect record +0x%X: between the same part and the moved part' % im
+
+
 def object_field(im, fields):
     """(PP offset, how) or (None, why not)"""
     if im in FIELD_FIX:
@@ -449,6 +461,14 @@ def convert(data, mission, pp_exe, pp_eng):
             rep['field sites in unreached code, left'] += 1
             continue
         t = TY.HAND.get((mission, a), (None,))[0] or bases.get(a)
+        if t == 'FX':
+            pf, how = fx_field(im)
+            if pf is None:
+                problems.append('field at %08X: %s' % (a, how)); continue
+            rep['effect record fields (%s)' % how] += 1
+            if pf != im:
+                put(a, (out[(a - MOA_BASE) // 4] & 0xFFFF0000) | pf)
+            continue
         if t != 'OBJ':
             if t in (None, 'MIX') and object_field(im, fields)[0] != im:
                 problems.append('field at %08X: +0x%X through a register of unknown type' % (a, im))

@@ -5,7 +5,29 @@ Master of Arena (MoA) missions running on Phantasma's missions engine, the same 
 `drop-ship.md`) and the cross-disc tables in `research/xdisc/`.
 
 **Status (2026-12-10):** missions 15 and 0 convert with nothing undecided. Mission 13 has 6 open spots (below).
-The game side loads a MoA pack beside the AC1 one. Sandbox run: see "Sandbox run" (filled in when it has run).
+The game side loads a MoA pack beside the AC1 one. **Both play in the sandbox** (below).
+
+## Sandbox run (2026-12-10)
+
+Linux build from this branch in a throwaway copy (test disc from the packs), pack made with `--missions 15,0`,
+game started headless (`ACG1PLUS_START=new`, `PSX_DEBUG_SERVER=1`), driven by pad input and screenshots:
+New Game → hub → MISSION → first Phantasma mission, which the test switch turns into the MoA mission.
+
+**Fixed on the way:** the first m15 run crashed right after the start. MoA's effect records (smoke puffs and
+the like) are 4 bytes longer than Phantasma's, and m15 wrote a smoke puff's size into what Phantasma uses as
+the puff's per-tick routine. The converter now moves effect-record fields too (`fx_field` in `moa_code.py`,
+from three engine routines that are the same on both discs apart from these offsets).
+
+**Checked (seen on screen / in the log):**
+- the pack is found, the test switch fires, engine missions 35 (m15) and 20 (m0) load from the pack;
+- m15: the desert map and the big flying ship are drawn, the HUD is up, the AC moves and fires (ammo counts down),
+  no crash over a minute of play;
+- m0: the tunnel map is drawn, MoA's own radio line shows with the name bracket right
+  ("<Lana Nielsen> As this is your first job..."), the AC moves through the tunnel.
+
+**Not checked:** fighting to the end (results, money), enemies firing back, cutscenes (skipped by the converter),
+the 38 → 39 chain, music and voices (the test disc has none), speed with the background compiler (not available
+in the sandbox, so the mission code ran in the slower interpreter).
 
 ## In plain words
 
@@ -58,6 +80,7 @@ The game looks in `RecompData/content/moa/` (or `$ACG1PLUS_CONTENT_DIR/moa/`). L
 
 - **Cutscene calls are skipped** (`SKIP_CALLS`): Phantasma's cutscene runner reads its records differently.
 - **No verify pass yet** like AC1's: the converter checks each spot it changes, but doesn't re-read the result.
+- **Effect records:** offsets +0x11..+0x15 are refused (the 4 extra MoA bytes sit somewhere in there).
 - **m3 and m4** are refused by the map step (their front model list isn't empty); **m8** carries hidden part 212
   (WX-ED2), whose Phantasma number is undecided.
 - **m0's effect spawner** (0x8008D914): same as Phantasma's for effect kinds 0-18. MoA adds kind 19. m0 passes a
