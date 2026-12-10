@@ -15,7 +15,7 @@ import argparse, glob, json, os, sys
 CONDS = {'ticks_after_load', 'after_event', 'ticks_after_control', 'ticks_after', 'destroyed', 'all_destroyed',
          'left_below', 'ap_zero', 'section_state', 'section_gone', 'point_gone', 'point_used', 'player_in_box', 'player_in_section',
          'player_below_y', 'player_on_floor', 'hook_event', 'timer_left_le', 'radio_idle', 'radio_showing', 'flag',
-         'every', 'idle_ticks', 'all_destroyed_except', 'placement_below_y', 'all', 'any', 'not', 'note'}
+         'every', 'idle_ticks', 'all_destroyed_except', 'placement_below_y', 'damaged', 'all', 'any', 'not', 'note'}
 ACTS = {'message', 'box', 'spawn', 'cutscene', 'flags', 'hook', 'code', 'end', 'set_flag', 'clear_flag', 'start_timer',
         'stop_timer', 'music', 'sound', 'unlock', 'section_command', 'respawn_off', 'remove_point', 'give_part',
         'raven_beaten', 'hold_controls', 'fade', 'keep_alive', 'freeze', 'streaks', 'break_sections', 'note'}
@@ -127,6 +127,7 @@ def main():
             elif k in ('destroyed',):
                 for n in v: P(n, 'condition destroyed')
             elif k == 'ap_zero': P(v, 'condition ap_zero')
+            elif k == 'damaged': P(v, 'condition damaged')
             elif k in ('section_gone',) and v not in sec and v not in range(512): probs.append('section %d' % v)
             elif k == 'section_state' and v['section'] not in sec: probs.append('section_state: %d has no handler' % v['section'])
             elif k in ('point_gone', 'point_used') and v not in pts: probs.append('%s: %d unused' % (k, v))
