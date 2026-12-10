@@ -111,6 +111,7 @@ A condition is one object; several keys in one object must **all** hold. Combine
 | `{"destroyed": [4, 5]}` | every listed placement is destroyed (record byte +0 = 3) | `0x801E6748 + 44n` |
 | `{"all_destroyed": true}` | every used placement 4–63 is destroyed, **spawned or not** | §3.5 |
 | `{"left_below": n}` | fewer than n placements 4–63 are not destroyed | m5 |
+| `{"all_destroyed_except": [n…]}` | as `all_destroyed`, but the listed placements are skipped (m6: Barrel, Fritz and the large MT, `0x800A65BC`) | §3.5 |
 | `{"ap_zero": n}` | placement n's object has AP 0 (it may be kept alive) | m17, m19 |
 | `{"section_state": {"section": s, "state": k}}` | the section's controller state (doors: 1 = opening) | section +0x2C → +0x10 |
 | `{"section_gone": s}` | map section s was removed (broken) | section +0x06 = −1 |
@@ -120,6 +121,7 @@ A condition is one object; several keys in one object must **all** hold. Combine
 | `{"player_in_section": [s…]}` | the floor under the player AC belongs to one of these map sections (standing on it or in the air above it; §3.10) | player obj +0x30 |
 | `{"player_on_floor": n}` | the player's feet are less than n from the floor under them, either way (§3.10) | player obj +0x0A against +0x2C; m1 `0x800A6720` |
 | `{"player_below_y": y}` | player y (down is +) is greater than y (fell into the sea) | m1 |
+| `{"placement_below_y": {"placement": n, "y": y}}` | placement n's object has y (down is +) greater than y (m6: Barrel fell into the sea, `0x800A686C`) | object +0x0A |
 | `{"hook_event": n}` | the mission's event hook (+0x08) was called with n (event points of kind 9, route ends) | §3.7 |
 | `{"timer_left_le": n}` | the mission clock has n ticks or fewer left | m3, m14 |
 | `{"radio_idle": true}` | no radio / COM line is on screen | `0x80058480` |
@@ -190,6 +192,10 @@ them (m1: the fall, then the hull, then the win; `0x800A6764`–`0x800A6824`).
 **Not every hook calls it (chat 4p):** one call in each of modules 0–2, 4, 6–12 and 15–18, none in **3, 5, 13,
 14 and 19**, and line 151 is shown from nowhere else (`0x80091100`). Those five missions have no freeze, no
 line 151 and no sound 35; their specs say `"start_sequence": false` (§2.5).
+**Drop ships (2026-12-07):** in m3, m5 and m13 a drop ship does this job instead: it freezes the fight, shows
+its own lines (m3 / m5: 148 and 151; m13: 92 and 151) from a key table, lowers the player and lets go, writing
+M+0x12 = 0xFFFE; the hook turns that into control (M+0x12 = 0). m19 freezes and releases the fight from its own
+intro states. See those specs' `player.drop` and units.
 Tick 0: the fight is frozen (M+0x12 = 0xFFFF, M+0x0C |= 0x2400) and COM line **151** ("combat system engaged";
 152 on the test fight, mission number 40). Tick 22: sound **35**. Tick 36: unfrozen (M+0x12 = 0, bits cleared).
 "Control" in conditions = the first tick after this. A mission that opens with a cutscene plays it first, then
