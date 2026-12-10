@@ -197,6 +197,23 @@ hidden-part point** at all (§2's table only has kinds 7 and 6); `ITEM_KINDS` in
 not include 5. Read what kind 5 is before changing it; that would unblock 14 and 35. One blocker away: 12 and 18
 (`0x8008C2FC`).
 
+#### With the hidden-part fixes and engine tables (2026-12-10, PRs #81, #82, #83)
+
+- **Hidden-part events were read at the wrong offsets** (#81): events sit at +16 / +24 of a point (kind, arg
+  byte, part u16 at +18 / +26) and only on pickup classes (block 8 class below 0xF0). Now exactly the 11 parts of
+  import-outlook §2 are translated; the kind-5 "blockers" of slots 14 and 35 were box limits, not parts.
+- **Engine tables `0x8008FB58` / `FC48` / `FEE8`** (#82): same bytes as PP's for every field the missions read.
+- **Owned / stock reads** (#83): one identical hidden-part check in 14 missions; reads PP's arrays once #81
+  has translated the index.
+- `--check` with all four PRs: **24 of 47 convert** (1, 3, 9, 11, 14, 17, 23, 24, 25, 28, 30, 31, 32, 33, 34,
+  35, 37, 38, 40, 41, 43, 44, 45, 47).
+
+Next, by missions unblocked: `0x8008C2FC` → PP `0x8008A558` alone stops 10 missions (4, 10, 12, 13, 18, 27, 46,
+48, 60 and more). It is the same big routine, but PP added two calls to `0x800179B0` (a0 = 16) at the start,
+keeps its state 16 bytes further into a record at `0x801E4588`, and copies a 16-byte block from
+`0x8019...` through registers instead of the stack. That needs a real read, not a quick sign-off. Then
+`0x8004D178` (slots 2, 6, 36), `0x8008A798` / `A778`, global `0x801E8B6C` (slots 5, 15).
+
 ### C. Running the converter in the launcher's first-run build
 
 1. **Launcher chat:** a new optional stage after "translate": if an AC1 disc (.cue/.bin, US or 2000 rerelease)
