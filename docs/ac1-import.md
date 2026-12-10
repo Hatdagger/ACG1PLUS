@@ -216,7 +216,7 @@ PRs: **33 of 47 convert**; left: 2, 5, 6, 7, 8, 15, 19, 20, 21, 22, 26, 36, 42, 
 **`0x8008A778`** (cutscene setter, PR #85): same three stores to paired fields; accepted. **`0x8008A798`** is not
 the same as PP `0x80088718`: AC1 clamps its argument (≥ 21: does nothing; 20: sets byte `0x801AC8A3` to 0), and
 PP always computes (`((20 − n) × 256 − 10) / 20` into 4 bytes, mode 2). Six AC1 call sites pass a counter that
-counts up, so at 20 and beyond PP would leave the effect on. Fixed in PR #86: AC1's routine is copied into the mission as a
+counts up, so at 20 and beyond PP would leave the effect on. Fixed in PR #87: AC1's routine is copied into the mission as a
 helper (`HELPERS` entries may now allow `lui`; its byte stores are mapped like any other mission address and
 pass `verify`). With a scratch stand-in for `0x8004D178`, slots 2, 6, 21, 26 and 36 convert with the helper in
 place, so **`0x8004D178` is now the last blocker for those five**.
