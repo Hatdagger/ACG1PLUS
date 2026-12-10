@@ -100,8 +100,23 @@ routine) and the low-confidence twins to read by hand. A scan of the call instru
 | m19 | 95 | 372 (86) | damage level 4, screen rect 1 | `0x8008FA6C` 4, `0x80093844` 2 |
 
 What this means:
-- **m13, m16 and m19 need only the two common MoA-only routines** (damage level and screen rect), which every
-  converted mission needs anyway. They are the easiest of the seven to convert once the pilots work.
+- **Correction to the first count:** by MoA-only calls, m13, m16 and m19 look easiest (only the two routines every
+  converted mission needs). But the harder part of conversion is the object fields that moved (§7d). Running the
+  plan's own tools (`moa_mission_refs.py`, `moa_mission_types.py`) on the work packs:
+
+  | Mission | Live moved-field sites | Decided as object | **Undecided** | Engine calls: low-confidence / MoA-only |
+  |---|---|---|---|---|
+  | m0 (pilot 1) | 70 | 54 | **12** | 4 / 1 |
+  | m15 (pilot 2) | 118 | 109 | **9** | 3 / 1 |
+  | m13 | 218 | 184 | **34** | 2 / 2 |
+  | m16 | 325 | 168 | **151** | 4 / 2 |
+  | m19 | 397 | 275 | **116** | 2 / 2 |
+
+  So **m13 is the next easiest after the two pilots**; m16 and m19 each have 10 times the pilots' undecided sites
+  and should wait until the type pass decides more (its rules grow with each pilot).
+- Converting any MoA mission needs the pieces in the import plan §6 first (a MoA version of
+  `tools/ac1import/mission_code.py`, the file-load redirect hook, the mission rows); none is built for MoA yet, and
+  the plan's pilot is m0. The order stays: m0, m15, then m13.
 - **m7 is the only one of the seven that needs `0x8008E794`** (one call): the emitter's MoA-only shot kind
   (`enemy-units.md`, `emitter-3`), still not decoded.
 - **m3 is the only one that needs the spark with type 4** (`0x8009043C`).
