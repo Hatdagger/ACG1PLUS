@@ -1,0 +1,124 @@
+/* Extra fight stages in versus: files the disc doesn't have, made on the player's PC.
+ *
+ * Phantasma's versus engine (FDAT 204) loads a stage as RTIM n (pictures), then FDAT 5n + 1 (the stage's versus
+ * code, to 0x8008F5D0), then FDAT 5n + 4 (the stage data), each time reading the stage byte 0x8008F5B0 again.
+ * Stages 30-39 have no versus code file on the disc, so they can't be played in versus. tools/stageimport/
+ * arena_to_vs.py builds one from the stage's arena file (docs/research/mapping/stages-picked.md §6) into
+ * content/pp-stages/a2-e<5n+1>.bin; this serves it when the engine asks for that entry.
+ *
+ * Test switch until the stage picker lists these stages: content/pp-stages/vs-test-stage.txt with a stage number
+ * (20-39) makes every versus match load that stage (the byte is set at the first stage load, the RTIM one).
+ *
+ * Project Phantasma USA addresses; the code words around each call are checked first, so another module or disc
+ * leaves the game alone. Stands aside during netplay (both sides would need the same files). Nothing here is
+ * game data.
+ */
+#include "acg_mission_files.h"   /* acg_content_dir */
+#include "acg_stage_files.h"
+
+#include "cpu_state.h"
+#include "mod_netplay.h"
+#include "mod_plugins.h"   /* psx_mod_read/write_* */
+
+#include <stdio.h>
+#include <string.h>
+
+#define G_LOADER        0x800171B4u
+#define JAL(t)          (0x0C000000u | (((t) >> 2) & 0x03FFFFFFu))
+
+/* FDAT 204 (versus) stage start-up */
+#define VS_STAGE_BYTE   0x8008F5B0u   /* lbu -0xA50(s2), s2 = 0x80090000 */
+#define VS_LBU_STAGE    0x9242F5B0u   /* lbu v0 / a1, -0xA50(s2): v0 form */
+#define VS_LBU_STAGE_A1 0x9245F5B0u
+#define VS_RTIM_JAL     0x8004DFB4u   /* loader(1, stage, buffer) */
+#define VS_CODE_JAL     0x8004E0B4u   /* loader(2, 5 * stage + 1, 0x8008F5D0) */
+#define VS_CODE_DEST    0x8008F5D0u
+
+static void note(const char* what) { fprintf(stderr, "[acg stages] %s\n", what); }
+
+static int vs_engine_resident(void)
+{
+    return psx_mod_read_word(VS_RTIM_JAL) == JAL(G_LOADER) && psx_mod_read_word(VS_RTIM_JAL - 4u) == VS_LBU_STAGE_A1
+        && psx_mod_read_word(VS_CODE_JAL) == JAL(G_LOADER) && psx_mod_read_word(0x8004E0A4u) == VS_LBU_STAGE;
+}
+
+static FILE* open_stage_file(const char* name, const char* mode)
+{
+    char p[1200];
+    snprintf(p, sizeof p, "%spp-stages/%s", acg_content_dir(), name);
+    return fopen(p, mode);
+}
+
+static int s_test_stage = -2;   /* -2 not read, -1 off */
+
+static int test_stage(void)
+{
+    if (s_test_stage != -2) return s_test_stage;
+    s_test_stage = -1;
+    FILE* f = open_stage_file("vs-test-stage.txt", "r");
+    if (f) {
+        int s;
+        if (fscanf(f, "%d", &s) == 1 && s >= 20 && s < 40) s_test_stage = s;
+        fclose(f);
+        if (s_test_stage >= 0) fprintf(stderr, "[acg stages] versus test switch: every match on stage %d\n", s_test_stage);
+    }
+    return s_test_stage;
+}
+
+/* Copy a whole file into guest RAM; returns bytes copied or -1. */
+static long copy_in(FILE* f, uint32_t at)
+{
+    uint8_t buf[2048];
+    long total = 0;
+    size_t k;
+    while ((k = fread(buf, 1, sizeof buf, f)) > 0) {
+        size_t i = 0;
+        if ((at & 3u) == 0)
+            for (; i + 4 <= k; i += 4)
+                psx_mod_write_word(at + (uint32_t)i, (uint32_t)buf[i] | (uint32_t)buf[i + 1] << 8
+                                   | (uint32_t)buf[i + 2] << 16 | (uint32_t)buf[i + 3] << 24);
+        for (; i < k; i++) psx_mod_write_byte(at + (uint32_t)i, buf[i]);
+        at += (uint32_t)k;
+        total += (long)k;
+        if (total > 0x2000) return -1;            /* stage code files are 4-6 KB; refuse anything bigger */
+    }
+    return total;
+}
+
+int acg_stage_files_load(struct CPUState* cpu)
+{
+    const uint32_t ra = cpu->gpr[31];
+    if (ra != VS_RTIM_JAL + 8u && ra != VS_CODE_JAL + 8u) return 0;
+    if (psx_mod_netplay_is_active() || !vs_engine_resident()) return 0;
+
+    if (ra == VS_RTIM_JAL + 8u) {                 /* first load of the stage: the test switch picks it */
+        const int t = test_stage();
+        if (t >= 0 && (cpu->gpr[4] & 0xFFFFu) == 1u) {
+            psx_mod_write_byte(VS_STAGE_BYTE, (uint8_t)t);
+            cpu->gpr[5] = (uint32_t)t;
+        }
+        return 0;                                 /* the disc reads the pictures as usual */
+    }
+
+    const uint32_t stage = psx_mod_read_byte(VS_STAGE_BYTE);
+    const uint32_t arc = cpu->gpr[4] & 0xFFFFu, entry = cpu->gpr[5] & 0xFFFFu;
+    if (arc != 2u || entry != 5u * stage + 1u || cpu->gpr[6] != VS_CODE_DEST) return 0;
+    if (stage < 30u || stage >= 40u) return 0;    /* 20-29 have their own versus files on the disc */
+
+    char name[24];
+    snprintf(name, sizeof name, "a2-e%03u.bin", entry);
+    FILE* f = open_stage_file(name, "rb");
+    if (!f) {
+        fprintf(stderr, "[acg stages] versus on stage %u: %s not built (tools/stageimport/arena_to_vs.py)\n", stage, name);
+        return 0;                                 /* the disc's empty entry: the game will likely hang, as before */
+    }
+    const long n = copy_in(f, VS_CODE_DEST);
+    fclose(f);
+    if (n < 0x200) {
+        note("versus stage file too short or too long, left to the disc");
+        return 0;
+    }
+    fprintf(stderr, "[acg stages] versus stage %u code from content/pp-stages/%s\n", stage, name);
+    cpu->gpr[2] = 0;                              /* the loader returns 0 once the read is good */
+    return 1;
+}
