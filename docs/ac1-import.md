@@ -170,6 +170,79 @@ Order: the first two rows unblock most missions at once; then the call pairs (ea
 check); then the table indexes. After each step, run `--check` again and try one newly converted mission in the
 sandbox (headless, as above). Missions with the 48 → 49 chain (AC1 48/49) go last, since they need everything.
 
+#### Progress 2026-12-10 (AC1 content thread)
+
+`--check` over slots 0–69: **5 convert (1, 3, 11, 32, 37), 42 don't** (was 2 / 45). What changed:
+
+- **"Not a routine start" rows are gone** (PP `0x80029760`, `0x8002AFC0`, `0x80029520`; 231 sites). They were
+  false alarms: these are 16-byte aligned leaf routines, and the words before them are `jr ra`, delay slot, then
+  one or two zero words of padding, which the start check did not allow. AC1's twins have the same layout and
+  the same bytes. `pp_routine_start` in `mission_code.py` now accepts that padding.
+- **Globals `0x801A5DC0` / `C4` confirmed** as PP `0x801E64E8` / `EC`: the pair `0x800784F8` / `0x80076258`
+  loads it, adds 7,936 and passes it on the stack on both sides. In `CHECKED_LOW` (data).
+- **Call pairs checked by eye and added to `CHECKED_LOW`:** `0x800889B4` (94 sites), `0x80075BC0` (71),
+  `0x800784F8` (68), `0x80027480` (29), `0x80071DC4` (6), `0x80089C30` (7). Reasons are in the table.
+- Seen on the way: functions.tsv pairs AC1 `0x80089ECC` with PP `0x80087E88`, but PP's twin of `0x800889B4`
+  calls `0x80087E60` at the same spot, and so does PP's twin of `0x80089C30`: the real twin is `0x80087E60`
+(functions.tsv is 0x28 off; not changed there).
+
+Still open, by sites: `0x8004D178` (14; not the same: PP's record loop steps 16 bytes where AC1 steps 10, and
+PP's routine is 36 bytes shorter; needs a real read, maybe a helper copy), `0x8008C2FC` (12), `0x80089C30` (7),
+`0x8008A798` (6), `0x8008A778` (5), three with 1–2 sites; then the indexed reads through
+`0x8008FB58` / `FC48` / `FEE8`, global `0x801E8B6C` (4) and the "mid inside" address `0x8008DCC4` (2).
+Slots 11, 32 and 37 are converted but not run in the sandbox yet. Slot 35 now stops only at its map: event
+point 0 is item kind 5 with owned index 40 (legs base 29 + 11, so leg id 11; PP index would be 64 if legs keep
+their ids), which is not in import-outlook §2's hidden-part table. Slot 14 stops the same way (event point 1, kind 5, "index" 51,250), so **kind 5 is probably not a
+hidden-part point** at all (§2's table only has kinds 7 and 6); `ITEM_KINDS` in `mission_data.py` likely should
+not include 5. Read what kind 5 is before changing it; that would unblock 14 and 35. One blocker away: 12 and 18
+(`0x8008C2FC`).
+
+#### With the hidden-part fixes and engine tables (2026-12-10, PRs #81, #82, #83)
+
+- **Hidden-part events were read at the wrong offsets** (#81): events sit at +16 / +24 of a point (kind, arg
+  byte, part u16 at +18 / +26) and only on pickup classes (block 8 class below 0xF0). Now exactly the 11 parts of
+  import-outlook §2 are translated; the kind-5 "blockers" of slots 14 and 35 were box limits, not parts.
+- **Engine tables `0x8008FB58` / `FC48` / `FEE8`** (#82): same bytes as PP's for every field the missions read.
+- **Owned / stock reads** (#83): one identical hidden-part check in 14 missions; reads PP's arrays once #81
+  has translated the index.
+- `--check` with all four PRs: **24 of 47 convert** (1, 3, 9, 11, 14, 17, 23, 24, 25, 28, 30, 31, 32, 33, 34,
+  35, 37, 38, 40, 41, 43, 44, 45, 47).
+
+**Update (PR #84):** `0x8008C2FC` (cutscene play) read in full and accepted: same steps in the same order; PP's
+extra vibration stop and 0x800 branch don't matter for AC1 (its 12 call sites never pass 0x800). With all five
+PRs: **33 of 47 convert**; left: 2, 5, 6, 7, 8, 15, 19, 20, 21, 22, 26, 36, 42, 49. Most need `0x8004D178`,
+`0x8008A798` / `A778` or global `0x801E8B6C`.
+
+**`0x8008A778`** (cutscene setter, PR #85): same three stores to paired fields; accepted. **`0x8008A798`** is not
+the same as PP `0x80088718`: AC1 clamps its argument (≥ 21: does nothing; 20: sets byte `0x801AC8A3` to 0), and
+PP always computes (`((20 − n) × 256 − 10) / 20` into 4 bytes, mode 2). Six AC1 call sites pass a counter that
+counts up, so at 20 and beyond PP would leave the effect on. Fixed in PR #87: AC1's routine is copied into the mission as a
+helper (`HELPERS` entries may now allow `lui`; its byte stores are mapped like any other mission address and
+pass `verify`). With a scratch stand-in for `0x8004D178`, slots 2, 6, 21, 26 and 36 convert with the helper in
+place, so **`0x8004D178` is now the last blocker for those five**.
+
+**`0x8004D178` = play sound** (PR #89): same steps as PP `0x8004B80C`; only the voice-slot array inside the
+engine differs (AC1 22 × 10 B, PP 23 × 16 B), and MoA's play sound already goes to the same PP routine. Accepted.
+With the whole stack: **39 of 47 convert** (40 with PR #91, global `0x801E8B6C` by its block shift; slot 5). Left: 5, 7, 15, 42 (global `0x801E8B6C`, plus `0x80086DDC` in 7 / 15),
+8 (`0x80074280`), 20 / 42 ("mid inside" `0x8008DCC4`), 22 (`0x80086BC4`), 49 (global `0x80049E74`; last, it needs
+the 48 → 49 chain anyway).
+
+**PR #93:** `0x80086DDC` and `0x80086BC4` read side by side and accepted (same code, stack args at the same
+arg numbers); `0x80074280` is AC1's own pointer check, which also accepts event-point pointers where PP's only
+knows the object pool, so it is copied in as a helper. With the whole stack: **42 of 47 convert**. Slots 7 and 15 also
+convert: their pointer `0x801D0B28` is `0x801D0B68 − 64`, the lower bound of a range check over that 64-byte
+record array (PP `0x801BC328`, high), whose upper bound uses the count `0x801E8B6C`; so PP `0x801BC2E8`, and the
+count's pair in #91 is confirmed by the same code. **44 of 47 convert.** (Slots 20 and 42, PR #94: the "mid inside" address `0x8008DCC4` is an 8-word colour ramp
+they overwrite before a cutscene; the same 32 bytes sit once in PP at `0x8008C3A4`. **46 of 47.**) Left before
+that: 20 and 42 ("mid
+inside" `0x8008DCC4`), 49 (global `0x80049E74` and the 48 → 49 chain).
+
+Earlier note: `0x8008C2FC` → PP `0x8008A558` alone stops 10 missions (4, 10, 12, 13, 18, 27, 46,
+48, 60 and more). It is the same big routine, but PP added two calls to `0x800179B0` (a0 = 16) at the start,
+keeps its state 16 bytes further into a record at `0x801E4588`, and copies AC1's 16-byte block at
+`0x801AD66C` through registers instead of the stack. That needs a real read, not a quick sign-off. Then
+`0x8004D178` (slots 2, 6, 36), `0x8008A798` / `A778`, global `0x801E8B6C` (slots 5, 15).
+
 ### C. Running the converter in the launcher's first-run build
 
 1. **Launcher chat:** a new optional stage after "translate": if an AC1 disc (.cue/.bin, US or 2000 rerelease)

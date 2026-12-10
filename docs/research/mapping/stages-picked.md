@@ -140,7 +140,7 @@ and halfword +0xE (an area number `guess`). Light sets = the distinct area-recor
   mission maps only; sets used by any MoA stage 0–39: 0, 1, 2, 3, 10, 17, 25; by PP: 0, 1, 3, 4, 6, 8–13, 31).
 - So **Dark Warehouse (MoA 26), Seabed (29) and Snow Bunkers (32) light the same on PP's engine**; the only change
   is the fog value. MoA's stage draw doesn't use fog (ACR `gen1-stages.md`, "Stage lights": "Fog isn't used by the
-  stage draw"); whether PP's does is not read yet (`?`). **Carry-over plan:** none needed for the colours. If test 363
+  stage draw"); whether PP's does is not read yet (`?`). **Carry-over plan:** none needed for the colours. If test 368
   shows a fog difference, the stage hook writes 20,000 to set 1 +0x2A while one of these three stages runs and puts
   15,000 back after (one halfword, our own constant, no disc bytes). Where PP keeps the copied sets in RAM: open
   (MoA: `0x800B51C8`).
@@ -195,17 +195,23 @@ byte − 2), `0x80193A70` → `0x80199C90`, `0x8019A008` → `0x801A03A0`, `0x80
 pointers `0x801E9B18` / `0x801E84A0`, and both are used twice by their engine). Stage 34 needs none of these.
 
 **Not built:** stage 30 (uses `0x801AE330`, not matched yet; not a pick) and **31** (its arena file is built for
-`0x801C9DD8` and calls engine routines of another build: Sundown Desert needs a file written fresh). **Versus replay files** (k 3, load `0x8008F828`, calls FDAT 206) are built the same way from the built versus file
+`0x801C9DD8` and calls engine routines of another build: Sundown Desert needs a file written fresh). Tried 2026-12-10: building
+it from its **link** file (k 0, which is good) does not work the same way. On stages 20–29 the link and versus files
+are aligned word for word but their insides are laid out differently (pointers into the file move by different
+amounts, e.g. link `0x80090C3C` → versus `0x8008FD64` but `0x80090C40` → `0x8008FD40`), so the link file is not just
+a moved copy. Next try: map the link engine's routines (FDAT 203) to versus (FDAT 204) one by one from those ten
+pairs and translate stage 31's link file routine by routine, or write its handful of type inits by hand. **Versus replay files** (k 3, load `0x8008F828`, calls FDAT 206) are built the same way from the built versus file
 (`--replay`): a second table (versus → replay), learned from all ten stages 20–29, rebuilds every one of the disc's
 ten replay files word for word. It also confirms two §6 guesses: the replay files' versus twins include `0x8006A1E0`,
 `0x80086C9C` and `0x801E8480`. Words moved by the switch-arm rule in the first step are moved again in the second
-(a versus file's small displacements can't be told from field offsets on their own). The recomp doesn't serve the
-replay files yet (the replay engine's load call `0x8004DFDC` in FDAT 206 needs its own check words).
+(a versus file's small displacements can't be told from field offsets on their own). The recomp serves them too: the replay engine
+(FDAT 206) loads FDAT 5s + 3 with call `0x8004DFDC` (return `0x8004DFE4`, a2 = `0x8008F828`), stage byte `0x8008F808`
+(`lbu v0, -0x7F8(s2)` at `0x8004DFCC`, both words checked).
 
 **Does the versus engine mind stages 30–39? (code)** FDAT 204 reads the stage byte `0x8008F5B0` (`lbu -0xA50(…)`)
 in exactly four places: the three loads (`0x8004DFB0`, `0x8004E0A4`, `0x8004E0C0`) and the sprite-page lookup at
 `0x8007FD10` (u16 table `0x8008ADE8`, 40 entries, value 56 for every stage 30–39, like most others). So nothing else
-in the engine depends on the stage number: once the files are there, 30–39 should play (test 362).
+in the engine depends on the stage number: once the files are there, 30–39 should play (test 367).
 
 **In the recomp** (`game/acg_stage_files.c`, called first from the file-load hook in `acg_mission_files.c`): when
 the versus engine loads FDAT 5s + 1 for a stage 30–39 (call `0x8004E0B4`, return `0x8004E0BC`, a0 = 2, a2 =
@@ -213,17 +219,39 @@ the versus engine loads FDAT 5s + 1 for a stage 30–39 (call `0x8004E0B4`, retu
 `content/pp-stages/a2-e<5s+1>.bin` if the tool built one. Each of the three versus loads reads the stage byte
 `0x8008F5B0` again, so a **test switch** (`content/pp-stages/vs-test-stage.txt`, one number 20–39) sets that byte at
 the first load (RTIM, call `0x8004DFB4`) and every versus match plays that stage. Off during netplay. Still to do:
-the versus stage picker listing 30+ (§5 step 4) so the switch can go. Test 362.
+the versus stage picker listing 30+ (§5 step 4) so the switch can go. Test 367.
+
+## 7. PP's versus SELECT MAP and how to list stages 30+ (code; FDAT 201, read 2026-12-10)
+
+**In plain words:** on Phantasma the map number in SELECT MAP *is* the stage number, kept in one byte, and the
+arrows just add or take 1 with a wrap from 29 to 20 (MoA used a separate 1–10 list). So listing the new stages
+needs only a different wrap, not a new table.
+
+- **Map byte `0x8003BCDC`** (`lui 0x8004` + `-0x4324`), read / written in 37 places in FDAT 201 (the VS menu, the
+  link menu, VS START). It holds the stage, 20–29.
+- **SELECT MAP `0x800A744C`**: Right (two copies, `0x800A74B4` and `0x800A7544`) does byte + 1, and when it reaches
+  **30** (`addiu v1, zero, 0x1E`) writes **20**; Left (`0x800A75B4`) does byte − 1, and at **19** writes **29**. Both
+  then go to `0x800A75D8`, which calls **`0x800A777C`** (the preview reload `guess`: it runs after every change) and
+  the disc wait `0x8004F860`. The ○ path (`0x800A7720`) puts the old byte back and calls `0x800A777C` too.
+- **Plan for the recomp's picker step** (not built): a pre-hook on `0x800A777C` (a function entry, so it fits
+  `func_override`) that remembers the last value it saw. When the byte just wrapped (29 → 20 or 20 → 29) or stepped
+  onto a stage with no built versus file, it moves the byte on to the next stage in the list "20–29, then each 30–39
+  whose `content/pp-stages/a2-e<5s+1>.bin` exists", in the direction of travel, before the preview is drawn. The
+  preview is the disc's own MENU_TIM 52 + (stage − 20), which exists for all 20 stages (project note
+  `pp-stages-grid.md`). With that in place the test switch in `acg_stage_files.c` can go. Open: confirm that
+  `0x800A777C` reads the byte to pick the picture (if it reads a copy, hook the copy instead), and that VS START
+  (`0x800A4720` … `0x800A4750` read the byte) passes it unchanged to player block +0x25D.
+- The owner wants stage pickers by picture only with "n / N"; PP's SELECT MAP already shows only the picture.
 
 ## Tests (added to `ROUND1.md`)
 
 - **#360** (needs the owner's PC): after the PP-stage step, versus on Snow Town (PP 35): both ACs start at the
   table-4 spots facing each other, the arena's sound boxes hum, no crash on exit.
-- **#362**: versus on Abandoned Factory (PP 32), Chrome Test Lab (34), Snow Town (35) with the built files: the
+- **#367**: versus on Abandoned Factory (PP 32), Chrome Test Lab (34), Snow Town (35) with the built files: the
   stage loads, both ACs start at the table-4 spots, area boxes and sound boxes work (32 / 35), no crash on exit.
-- **#363**: MoA Snow Bunkers (or Dark Warehouse / Seabed) once MoA stages load: compare the far distance with
+- **#366**: MoA Pillar Hall (22) through the pack: lit like MoA (set 0 and 3 are shared), area boxes absent on purpose.
+- **#368**: MoA Snow Bunkers (or Dark Warehouse / Seabed) once MoA stages load: compare the far distance with
   ACR or MoA. Same look = PP ignores the fog value, nothing to carry over.
-- **#361**: MoA Pillar Hall (22) through the pack: lit like MoA (set 0 and 3 are shared), area boxes absent on purpose.
 
 ## Open
 
