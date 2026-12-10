@@ -71,6 +71,13 @@ INDEXED = {
     0x801AC860: (0x801A8000, 'bit set, one bit per id: PP engine 0x8005C5C4 reads 0x801A15B8 + 0x6A48 '
                              '(AC1 twin 0x8005E434 reads 0x801AC860 directly); same -0x4860 shift as its neighbours'),
 }
+# Engine tables that mission code indexes itself ((x & 0xF00) >> 8, then lh +0 of the record). Compared on the
+# discs (2026-12-10): AC1 0x8008FB58 .. 0x8008FEE7 equals PP 0x8008EA90 .. 0x8008EE1F byte for byte (24-byte and
+# 40-byte records, 16 each), and the 36-byte table after it has the same field +0 in records 0-7; only field +22
+# differs (records 0-6), which these reads don't touch. AC1 leaves records 8-15 zero; PP fills 8 and 9 (its two
+# new kinds), which an AC1 mission's own data can't name. All 87 sites in AC1 missions are "lh +0".
+SAME_TABLES = {0x8008FB58: 'lh +0, 16 x 24 B, same bytes', 0x8008FC48: 'lh +0, 16 x 40 B, same bytes',
+               0x8008FEE8: 'lh +0, 36 B records, field 0 same for AC1 kinds 0-7'}
 ACCEPT_CONF = ('high', 'medium')
 CALLEE_SAVED = {16, 17, 18, 19, 20, 21, 22, 23, 28, 29, 30}
 LOADSTORE = set(range(32, 47))
@@ -344,7 +351,7 @@ class Mapper:
 
     def uniform(self, v, span=0x40):
         """an indexed access through v is safe only where the area around v moves as one piece"""
-        if self.img.inside(v):
+        if self.img.inside(v) or v in SAME_TABLES:
             return True
         cl, _, note = R.classify(v, self.img, self.T)
         return cl == 'data' and (note.split()[0] in ('point', 'event', 'object', 'placement', 'section', 'run')
