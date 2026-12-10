@@ -3,16 +3,25 @@
  "game": "moa",
  "slot": 5,
  "name": "Enemy Fortress",
- "detail": "outline",
+ "detail": "full",
  "data": "moa-m05.json",
  "module": {
-  "every_tick": "0x800A4170"
+  "every_tick": "0x800A4170",
+  "init": "0x800A4160 (stub)",
+  "event": "0x800A4168 (stub)",
+  "results": "0x800A4158 (stub)",
+  "on_destroy": "0x800A4158 (stub)",
+  "map_setup": "0x800A4158 (stub)",
+  "note": "Module FDAT 25 (2026-12-07). Header 0x800A0DD0: types 1-5 at +0x24..+0x34 (0x800A19D4, 0x800A1E18, 0x800A288C, 0x800A2F08, 0x800A3014), section handlers 0 / 1 at +0x60 / +0x64 (0x800A36E8 = m18's door code, 0x800A3BEC = m18's lift code; both compared instruction for instruction, only addresses differ), point handlers 1 / 2 at +0xA4 / +0xA8 (0x800A3D9C, 0x800A4120). State words (file values): 0x800AA2B0 reinforcement list (15-22), 0x800AA2D0 Stalker clock -1, 0x800AA2D4 reinforcement clock 0, 0x800AA2D8 line-21 clock -1, 0x800AA2DC win clock 0, 0x800AA2E0 first-pass freeze byte 1, 0x800AA2E4 fade-in counter 0.",
+  "hook_gate": "The hook runs only while M+0x0C (0x800A0DBC) has none of 0x381 and the player's AP (0x801E73B0) is not 0. It never calls the start sequence 0x8009105C."
  },
  "player": {
   "start": {
    "placement": 0,
    "src": "guess"
-  }
+  },
+  "drop": "As m3: the drop ship (placement 4) carries the player, lowers it and lets go (M+0x12 = 0xFFFE); see moa-m03.json player.drop",
+  "src": "code (0x800A2938)"
  },
  "units": [
   {
@@ -41,9 +50,11 @@
   },
   {
    "type": 4,
-   "kind": "prop",
+   "kind": "carrier",
    "role": "prop",
-   "note": "placement 4 (AP 20,000)"
+   "note": "placement 4 (AP 20,000) = the drop ship that brings the player. It counts in the 'placements left' test until it flies off and removes itself (0x8007EE04 past +/-32,000), so it does not hold up the reinforcements or Stalker",
+   "rules": "Handler 0x800A2F08, per-tick 0x800A2938, +0x64 0x800A2E90: the same code as m3's type 1 (handler and per-tick compared instruction for instruction, only addresses differ). Key table 0x800A9C5C and line table 0x800A9D60 (148, 151) hold the same values as m3's: line 148 about 21 passes in, 151 about 221, lowered from about 261 (sound 183), let go about 281, then flies off.",
+   "src": "code"
   },
   {
    "type": 5,
@@ -52,15 +63,71 @@
    "note": "placement 5 (flag 0x40)",
    "name": "Stalker",
    "brain": "0x800A9D64",
-   "ac": {"record_offset": "0x8F94", "model": 203, "team": 2, "team_word": "0x102", "state": "biped", "waypoint_group": 0, "fly_height_range": 5000, "fly_height_from": "own floor", "src": "enemy-ac.md"}
+   "ac": {
+    "record_offset": "0x8F94",
+    "model": 203,
+    "team": 2,
+    "team_word": "0x102",
+    "state": "biped",
+    "waypoint_group": 0,
+    "fly_height_range": 5000,
+    "fly_height_from": "own floor",
+    "src": "code (0x800A3014): team word 0x102, record 0x800A9D64, library set-up 0x800A9AF4, per-tick 0x800A7CF8, +0x104 = 5,000, +0x106 = 0 (waypoint group), +0x107 = 1"
+   }
   }
  ],
- "gimmicks": [],
- "points": [],
+ "gimmicks": [
+  {
+   "sections": [
+    182,
+    183
+   ],
+   "kind": "door",
+   "handler": 0,
+   "note": "m18's door code; beside Stalker's spot (placement 5, section 33). Nothing in the module commands them: cutscene 0 may (not decoded)",
+   "src": "code + data"
+  },
+  {
+   "sections": [
+    181
+   ],
+   "kind": "lift",
+   "handler": 1,
+   "note": "m18's lift code, under Stalker's spot (the box at z 8,662 ... 9,221 is placement 5's x / z). Likely how Stalker comes up in cutscene 0 (guess)",
+   "src": "code + data"
+  }
+ ],
+ "points": [
+  {
+   "points": [
+    0,
+    1,
+    2
+   ],
+   "role": "area",
+   "note": "point type 2 (class 0xF9), handler 0x800A4120 (area boxes, as m1; not compared)",
+   "src": "data"
+  },
+  {
+   "points": [
+    6
+   ],
+   "role": "sound",
+   "note": "point type 1 (class 0xF7), handler 0x800A3D9C (sound box, as m1; not compared)",
+   "src": "data"
+  }
+ ],
  "objectives": [
   {
    "id": "defenders",
-   "text": "Destroy the fortress defences",
+   "text": "Destroy the fortress's defences",
+   "done_when": {
+    "left_below": 2
+   }
+  },
+  {
+   "id": "stalker",
+   "text": "Destroy Stalker",
    "done_when": {
     "destroyed": [
      5
@@ -71,9 +138,91 @@
  "fail": [],
  "events": [
   {
+   "id": "fade_in",
+   "when": {
+    "ticks_after_load": 0
+   },
+   "do": [
+    {
+     "fade": {
+      "ticks": 20,
+      "from": "black"
+     }
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A41B4-0x800A41D0: counter 0x800AA2E4 passed to 0x80090FF4 each pass, as m3"
+  },
+  {
+   "id": "freeze",
+   "when": {
+    "ticks_after_load": 0
+   },
+   "do": [
+    {
+     "note": "fight frozen (byte 0x801BA72C = 0, M+0x12 = 0xFFFF, M+0x0C |= 0x2400), as m3"
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A41FC-0x800A4224, byte 0x800AA2E0"
+  },
+  {
+   "id": "drop",
+   "when": {
+    "ticks_after_load": 0
+   },
+   "do": [
+    {
+     "note": "the drop ship (placement 4) flies m3's keys: lines 148 and 151, the player let go about 281 passes in"
+    }
+   ],
+   "once": true,
+   "src": "code"
+  },
+  {
+   "id": "control",
+   "when": {
+    "after_event": "drop"
+   },
+   "do": [
+    {
+     "note": "M+0x12 = 0, byte 0x801BA72C = 1, Stalker clock 0x800AA2D0 = 0 (from -1: the counting below starts now)"
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A41D4-0x800A41F8: M+0x12 is 0xFFFE (the ship's let-go). No clock in this mission"
+  },
+  {
+   "id": "reinforce_arm",
+   "when": {
+    "all": [
+     {
+      "after_event": "control"
+     },
+     {
+      "left_below": 10
+     }
+    ]
+   },
+   "do": [
+    {
+     "note": "reinforcement clock 0x800AA2D4 = 1"
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A4228-0x800A42A4: each pass while the Stalker clock is 0 the hook counts placements 4-63 whose record has type (+0x0A) not -1 and byte +0 not 3 (made or not). Below 10 with the reinforcement clock still 0: it is set to 1 (and the Stalker test waits for the next pass)"
+  },
+  {
    "id": "reinforce",
    "when": {
-    "left_below": 10
+    "ticks_after": {
+     "event": "reinforce_arm",
+     "ticks": 20
+    }
    },
    "do": [
     {
@@ -87,31 +236,96 @@
       21,
       22
      ],
-     "note": "list 0x800AA2B0"
+     "note": "list 0x800AA2B0; each one's flag 0x40 is cleared; a record whose byte +0 is already 1 (made) is not made again"
+    },
+    {
+     "note": "reinforcement clock -1"
     }
    ],
    "once": true,
-   "src": "code"
+   "src": "code",
+   "note": "0x800A42C0-0x800A4350: the clock gains 1 a pass; at 21"
   },
   {
-   "id": "stalker",
+   "id": "stalker_arm",
    "when": {
-    "left_below": 2
+    "all": [
+     {
+      "after_event": "reinforce_arm"
+     },
+     {
+      "left_below": 2
+     }
+    ]
+   },
+   "do": [
+    {
+     "note": "Stalker clock 0x800AA2D0 = 1; the count stops"
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A42A8-0x800A42B8: tested only once the reinforcement clock is not 0 (armed or done). Stalker (5) is one of the placements counted, so 'below 2' = only he is left"
+  },
+  {
+   "id": "line20",
+   "when": {
+    "ticks_after": {
+     "event": "stalker_arm",
+     "ticks": 19
+    }
    },
    "do": [
     {
      "message": 20
-    },
-    {
-     "cutscene": 0,
-     "note": "brings Stalker (5)"
     }
    ],
    "once": true,
-   "src": "code"
+   "src": "code",
+   "note": "0x800A4358-0x800A4384: the clock gains 1 a pass; line 20 at 20 (Lana: the enemy hired a Raven, Stalker)"
   },
   {
-   "id": "win",
+   "id": "stalker_in",
+   "when": {
+    "ticks_after": {
+     "event": "stalker_arm",
+     "ticks": 159
+    }
+   },
+   "do": [
+    {
+     "note": "player object +0x32 |= 4 for the cutscene, cleared after (meaning not read)"
+    },
+    {
+     "cutscene": 0
+    },
+    {
+     "note": "Stalker clock -1, line-21 clock 0x800AA2D8 = 20"
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A438C-0x800A43CC: at 160. Cutscene 0 (200 ticks) makes placement 5 (Stalker)"
+  },
+  {
+   "id": "line21",
+   "when": {
+    "ticks_after": {
+     "event": "stalker_in",
+     "ticks": 20
+    }
+   },
+   "do": [
+    {
+     "message": 21
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A43D4-0x800A4400: the clock loses 1 a pass after the cutscene; line 21 at 0 (Lana warns about his weapons)"
+  },
+  {
+   "id": "stalker_down",
    "when": {
     "destroyed": [
      5
@@ -122,6 +336,23 @@
      "raven_beaten": 16
     },
     {
+     "note": "win clock 0x800AA2DC = 1"
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A4408-0x800A4434: placement 5's record byte (0x801E6824) is 3"
+  },
+  {
+   "id": "win",
+   "when": {
+    "ticks_after": {
+     "event": "stalker_down",
+     "ticks": 30
+    }
+   },
+   "do": [
+    {
      "message": 153,
      "box": 200
     },
@@ -131,16 +362,19 @@
     }
    ],
    "once": true,
-   "src": "code"
+   "src": "code",
+   "note": "0x800A443C-0x800A4474: the win clock gains 1 a pass; at 31"
   }
  ],
  "cutscenes": [
   {
    "n": 0,
+   "played_by": "stalker_in",
    "ticks": 200,
    "takes": [
     5
-   ]
+   ],
+   "note": "plain call (code 0, no hook). Commands not decoded; the lift 181 and doors 182 / 183 at Stalker's spot are likely what it moves"
   }
  ],
  "effects": [],
@@ -148,7 +382,8 @@
   {
    "placement": 5,
    "arena_rank": 16,
-   "name": "Stalker"
+   "name": "Stalker",
+   "when": "on the kill pass (0x800A4430)"
   }
  ],
  "results": {
@@ -158,14 +393,19 @@
   "next_mission": null
  },
  "unsure": [
-  "Outline: built from missions.md \"How each mission is won\" (every-tick hook read) and the data half; delays, radio timing and cutscene contents still to read.",
-  "Exact delays (ACR: 20 and 159 ticks).",
-  "\"left\" counts placement 4 too (a prop with 20,000 AP?)"
+  "Player start: placement 0 (guess); the drop ship carries the player in.",
+  "Drop ship timings added up from the key lengths (same as m3), not watched.",
+  "Whether cutscene 0 raises Stalker on lift 181 and opens doors 182 / 183 (not decoded).",
+  "Player object +0x32 bit 4 around the cutscene: meaning not read.",
+  "What the count means in play (worked out, not watched): placements 4-22 are 19 records (the ship, Stalker, the 9 starting enemies 6-14, the 8 unmade reinforcements). The ship removes itself about 400 passes in, so 'below 10' = all 9 starting enemies down, and 'below 2' = all 8 reinforcements down too (only Stalker, unmade, left). Live test worth doing.",
+  "Point handlers (sound box, area boxes) assumed to be m1's code, not compared."
  ],
  "src": {
   "objectives": "code",
-  "events": "code (missions.md)",
+  "events": "code (read in full, 2026-12-07)",
   "units": "code (survey) + data",
-  "player": "guess"
- }
+  "player": "code (drop) + guess (start)"
+ },
+ "start_sequence": false,
+ "start_sequence_src": "code: no jal 0x8009105C in module 25. As m3: a drop ship (placement 4) brings the player, freezes the fight and shows lines 148 and 151 from its own key table."
 }

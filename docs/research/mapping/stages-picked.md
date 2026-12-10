@@ -198,7 +198,7 @@ ten replay files word for word. It also confirms two §6 guesses: the replay fil
 **Does the versus engine mind stages 30–39? (code)** FDAT 204 reads the stage byte `0x8008F5B0` (`lbu -0xA50(…)`)
 in exactly four places: the three loads (`0x8004DFB0`, `0x8004E0A4`, `0x8004E0C0`) and the sprite-page lookup at
 `0x8007FD10` (u16 table `0x8008ADE8`, 40 entries, value 56 for every stage 30–39, like most others). So nothing else
-in the engine depends on the stage number: once the files are there, 30–39 should play (test 362).
+in the engine depends on the stage number: once the files are there, 30–39 should play (test 367).
 
 **In the recomp** (`game/acg_stage_files.c`, called first from the file-load hook in `acg_mission_files.c`): when
 the versus engine loads FDAT 5s + 1 for a stage 30–39 (call `0x8004E0B4`, return `0x8004E0BC`, a0 = 2, a2 =
@@ -206,7 +206,29 @@ the versus engine loads FDAT 5s + 1 for a stage 30–39 (call `0x8004E0B4`, retu
 `content/pp-stages/a2-e<5s+1>.bin` if the tool built one. Each of the three versus loads reads the stage byte
 `0x8008F5B0` again, so a **test switch** (`content/pp-stages/vs-test-stage.txt`, one number 20–39) sets that byte at
 the first load (RTIM, call `0x8004DFB4`) and every versus match plays that stage. Off during netplay. Still to do:
-the versus stage picker listing 30+ (§5 step 4) so the switch can go. Test 362.
+the versus stage picker listing 30+ (§5 step 4) so the switch can go. Test 367.
+
+## 7. PP's versus SELECT MAP and how to list stages 30+ (code; FDAT 201, read 2026-12-10)
+
+**In plain words:** on Phantasma the map number in SELECT MAP *is* the stage number, kept in one byte, and the
+arrows just add or take 1 with a wrap from 29 to 20 (MoA used a separate 1–10 list). So listing the new stages
+needs only a different wrap, not a new table.
+
+- **Map byte `0x8003BCDC`** (`lui 0x8004` + `-0x4324`), read / written in 37 places in FDAT 201 (the VS menu, the
+  link menu, VS START). It holds the stage, 20–29.
+- **SELECT MAP `0x800A744C`**: Right (two copies, `0x800A74B4` and `0x800A7544`) does byte + 1, and when it reaches
+  **30** (`addiu v1, zero, 0x1E`) writes **20**; Left (`0x800A75B4`) does byte − 1, and at **19** writes **29**. Both
+  then go to `0x800A75D8`, which calls **`0x800A777C`** (the preview reload `guess`: it runs after every change) and
+  the disc wait `0x8004F860`. The ○ path (`0x800A7720`) puts the old byte back and calls `0x800A777C` too.
+- **Plan for the recomp's picker step** (not built): a pre-hook on `0x800A777C` (a function entry, so it fits
+  `func_override`) that remembers the last value it saw. When the byte just wrapped (29 → 20 or 20 → 29) or stepped
+  onto a stage with no built versus file, it moves the byte on to the next stage in the list "20–29, then each 30–39
+  whose `content/pp-stages/a2-e<5s+1>.bin` exists", in the direction of travel, before the preview is drawn. The
+  preview is the disc's own MENU_TIM 52 + (stage − 20), which exists for all 20 stages (project note
+  `pp-stages-grid.md`). With that in place the test switch in `acg_stage_files.c` can go. Open: confirm that
+  `0x800A777C` reads the byte to pick the picture (if it reads a copy, hook the copy instead), and that VS START
+  (`0x800A4720` … `0x800A4750` read the byte) passes it unchanged to player block +0x25D.
+- The owner wants stage pickers by picture only with "n / N"; PP's SELECT MAP already shows only the picture.
 
 ## 6b. Sundown Desert (PP 31): versus file from its link file (code; `arena_to_vs.py --from-link`)
 
@@ -242,11 +264,11 @@ handler tests both players either way, so a swapped order changes nothing.
 
 - **#360** (needs the owner's PC): after the PP-stage step, versus on Snow Town (PP 35): both ACs start at the
   table-4 spots facing each other, the arena's sound boxes hum, no crash on exit.
-- **#362**: versus on Abandoned Factory (PP 32), Chrome Test Lab (34), Snow Town (35) with the built files: the
+- **#367**: versus on Abandoned Factory (PP 32), Chrome Test Lab (34), Snow Town (35) with the built files: the
   stage loads, both ACs start at the table-4 spots, area boxes and sound boxes work (32 / 35), no crash on exit.
+- **#366**: MoA Pillar Hall (22) through the pack: lit like MoA (set 0 and 3 are shared), area boxes absent on purpose.
 - **#364**: versus on Sundown Desert (PP 31) with the file `arena_to_vs.py --stage 31 --from-link --replay` builds:
   loads, both ACs start at the table-4 spots, stepping out of the play area works as on other stages, replay plays.
-- **#361**: MoA Pillar Hall (22) through the pack: lit like MoA (set 0 and 3 are shared), area boxes absent on purpose.
 
 ## Open
 

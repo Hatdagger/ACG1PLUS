@@ -157,14 +157,32 @@
  ],
  "events": [
   {
+   "id": "begin",
+   "when": {
+    "ticks_after_load": 0
+   },
+   "do": [],
+   "once": true,
+   "src": "code",
+   "note": "The hook's first pass. The line clock (0x800A8778) starts at its file value 60 and lines left (0x800A8774) at 2, so wave 1's line needs 60 radio-idle passes from here (the start sequence's line 151 holds it)"
+  },
+  {
    "id": "line_w1_a",
    "when": {
     "all": [
      {
-      "ticks_after_control": 0
+      "idle_ticks": {
+       "after_event": "begin",
+       "ticks": 60
+      }
      },
      {
-      "radio_idle": true
+      "not": {
+       "destroyed": [
+        4,
+        5
+       ]
+      }
      }
     ]
    },
@@ -175,20 +193,25 @@
    ],
    "once": true,
    "src": "code",
-   "note": "0x800A1F0C-0x800A1FA0: while lines left (0x800A8774) > 0: the line clock (0x800A8778) counts down only on passes when the radio is idle (0x80058480); at 0 the wave's line is shown (0x80058B1C(0, 0, n)), the clock is set to 60 and lines left drops by 1. Lines left starts at 2 for each wave, so waves 1-3 have their gate line twice. First: 60 radio-idle passes from the first hook pass (the start sequence's line 151 holds it). Gate Three"
+   "note": "0x800A1F0C-0x800A1FA0, checked only while the current pair is not both destroyed (on the pass a pair goes down the hook moves the wave on and skips the line code): while lines left > 0, the line clock counts down only on passes when the radio is idle (0x80058480); at 0 the wave's gate line is shown (0x80058B1C(0, 0, n), table 0x800A8760), the clock is set to 60 again and lines left drops by 1. So 'idle_ticks' 60 after the previous step, and 'not destroyed' drops a line still waiting when its wave is down. Gate Three, first time"
   },
   {
    "id": "line_w1_b",
    "when": {
     "all": [
      {
-      "ticks_after": {
-       "event": "line_w1_a",
+      "idle_ticks": {
+       "after_event": "line_w1_a",
        "ticks": 60
       }
      },
      {
-      "radio_idle": true
+      "not": {
+       "destroyed": [
+        4,
+        5
+       ]
+      }
      }
     ]
    },
@@ -199,7 +222,7 @@
    ],
    "once": true,
    "src": "code",
-   "note": "the same line again, 60 radio-idle passes later (unless wave 1 is already down)"
+   "note": "Gate Three again (lines left was 2)"
   },
   {
    "id": "wave2",
@@ -226,13 +249,18 @@
    "when": {
     "all": [
      {
-      "ticks_after": {
-       "event": "wave2",
+      "idle_ticks": {
+       "after_event": "wave2",
        "ticks": 60
       }
      },
      {
-      "radio_idle": true
+      "not": {
+       "destroyed": [
+        6,
+        7
+       ]
+      }
      }
     ]
    },
@@ -243,7 +271,36 @@
    ],
    "once": true,
    "src": "code",
-   "note": "Gate One; shown twice, 60 radio-idle passes apart, as wave 1"
+   "note": "Gate One, first time (the wave step set the clock to 60 and lines left to 2, 0x800A1EF0-0x800A1F08)"
+  },
+  {
+   "id": "line_w2_b",
+   "when": {
+    "all": [
+     {
+      "idle_ticks": {
+       "after_event": "line_w2",
+       "ticks": 60
+      }
+     },
+     {
+      "not": {
+       "destroyed": [
+        6,
+        7
+       ]
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "message": 71
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "Gate One again"
   },
   {
    "id": "wave3",
@@ -269,13 +326,18 @@
    "when": {
     "all": [
      {
-      "ticks_after": {
-       "event": "wave3",
+      "idle_ticks": {
+       "after_event": "wave3",
        "ticks": 60
       }
      },
      {
-      "radio_idle": true
+      "not": {
+       "destroyed": [
+        8,
+        9
+       ]
+      }
      }
     ]
    },
@@ -286,7 +348,36 @@
    ],
    "once": true,
    "src": "code",
-   "note": "Gate Two; shown twice, as wave 1"
+   "note": "Gate Two, first time"
+  },
+  {
+   "id": "line_w3_b",
+   "when": {
+    "all": [
+     {
+      "idle_ticks": {
+       "after_event": "line_w3",
+       "ticks": 60
+      }
+     },
+     {
+      "not": {
+       "destroyed": [
+        8,
+        9
+       ]
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "message": 72
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "Gate Two again"
   },
   {
    "id": "hustler",
@@ -310,17 +401,10 @@
   {
    "id": "line_hustler",
    "when": {
-    "all": [
-     {
-      "ticks_after": {
-       "event": "hustler",
-       "ticks": 60
-      }
-     },
-     {
-      "radio_idle": true
-     }
-    ]
+    "idle_ticks": {
+     "after_event": "hustler",
+     "ticks": 60
+    }
    },
    "do": [
     {
@@ -329,12 +413,12 @@
    ],
    "once": true,
    "src": "code",
-   "note": "Gate Four, once only: showing it sets the wave word to 4, which ends the wave and line logic"
+   "note": "Gate Four, once only: showing it with the wave word at 3 sets the word to 4 (0x800A1F6C-0x800A1F80), which ends the wave and line logic. No 'not destroyed' guard: at wave 3 the pair check reads table entry 3 (73, 71, past the placement table), which is never 'both destroyed'"
   },
   {
    "id": "hustler_hit",
    "when": {
-    "note": "Hustler One's AP (object +0x168) differs from his placement's AP (record +0x1A, 18,000)"
+    "damaged": 10
    },
    "do": [
     {
@@ -343,7 +427,7 @@
    ],
    "once": true,
    "src": "code",
-   "note": "0x800A1FB8-0x800A2014, checked from wave 3 on: 'Why are you here?'"
+   "note": "0x800A1FB8-0x800A2014, checked once the wave word is 3 or more (Hustler One made on the same pass): his object's AP (+0x168) is not his placement record's AP (+0x1A, 18,000), and the hit line was not shown yet (0x800A877C). 'Why are you here?'"
   },
   {
    "id": "win",
@@ -422,7 +506,6 @@
  "unsure": [
   "Player start: placement 0 (guess, as on every mission).",
   "Each wave's gate line plays twice (lines left = 2 per wave); read so, odd enough to watch for (live test 117).",
-  "The line clock counts only radio-idle passes, so 'ticks_after' 60 is a floor, not exact.",
   "Placements 11-13 (no-model props on the player's team at gates 1-3): taken to be aim targets, not followed into the picker.",
   "Cutscene 0's 1002 8002, 100D, E / FFE0 / 0 A 3 FF and 1006 commands not decoded.",
   "When the wave word is 3 the 'both destroyed' check reads table entry 3 (73, 71: past the placement table); harmless on the disc, an engine copy should skip it.",
@@ -430,7 +513,7 @@
  ],
  "src": {
   "objectives": "code",
-  "events": "code (read in full, chat 4u)",
+  "events": "code (read in full, chat 4u; gate lines and the hit check re-read against the disc 2026-12-10 to match ACR's copy)",
   "units": "code + data",
   "points": "data (waypoint groups from code)",
   "player": "guess"

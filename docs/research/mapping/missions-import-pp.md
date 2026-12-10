@@ -153,7 +153,8 @@ The results screen calls the mission module's **hook +0x0C** with two pointers a
 - **Hidden parts:** item events (block 9, kinds 5/6/7) carry an **owned-parts index**. HD-HELM (MoA 12 → PP 12)
   and P/CV (MoA 118 → PP 118) keep their numbers; **WX-ED2 (MoA 212)** gets whatever PP back slot it is given
   (`content-data.md` §5). That is a data patch of the map's block 9. The pickup also checks owned/shop bytes,
-  MoA `0x80036FEC` / `0x800370EC` = PP `0x800342F0` / `0x800343F0` (shop: guess, `content-data.md` §4b).
+  MoA `0x80036FEC` / `0x800370EC` = PP `0x800342F0` / `0x800343F0` (stock = owned + 0x100 on both discs,
+  read in each MoA module's own check, 2026-12-10: `mail-earned-parts-pp.md` §3a).
 
 ## 3. Textures (data)
 

@@ -2,7 +2,10 @@
 
 Map (AC1 FDAT 2n+1, 19 blocks of [u32 size][bytes]):
   - block 10 (view table, 14-byte records): AC1's engine reads 256, PP's 1,024 -> pad with the filler record
-  - block 9 (event points, 32 bytes on disc): hidden-part items carry an owned-parts index at +0x18 -> PP index
+  - block 9 (event points, 32 bytes on disc): pickups carry an owned-parts index -> PP index. A point's two events
+    sit at +16 and +24 (kind byte, arg byte, part u16 at +18 / +26; mapping/missions.md "Event points"); only
+    points whose class (block 8 record +6) is a pickup class (below 0xF0) have events there. On boxes, zones and
+    markers (classes 0xF0 and up) the same bytes are box limits.
 Common file (FDAT 200 for an AC1 mission) = Phantasma's FDAT 200 with
   - blocks 4-6 (message sets, one per COM voice) = AC1's lines at AC1's own numbers (see MESSAGES below)
   - block 3 sound-id records 56-255 = AC1's (ids 0-55 are the same on both and stay PP's: decision §9.2)
@@ -14,7 +17,12 @@ PP_VIEW_RECORDS = 1024
 
 # AC1 owned-parts index -> PP index for the 11 hidden parts (import-outlook.md §2; content.md §3 bases).
 HIDDEN_PART = {95: 159, 72: 112, 2: 2, 142: 231, 122: 201, 67: 99, 136: 225, 109: 178, 89: 145, 125: 209, 146: 240}
+# event kinds that give part b: 5 (and end complete), 6 (and end 0x100), 7 (hidden-part pickup). Event dispatcher
+# 0x80090934, mapping/missions.md. Scan of all AC1 maps (2026-12-10): on pickup-class points these are exactly the
+# 11 parts above (ten kind 7, RZT-333 kind 6 in slot 17).
 ITEM_KINDS = (5, 6, 7)
+EVENTS = (16, 24)
+BOX_CLASSES = 0xF0
 
 # Messages. The outlook (§4) proposed AC1's 200 lines placed 50 later, matching the engine's own lines
 # (PP 151/155/171/195 = AC1 101/105/121/145). But AC1 mission code, its scripts and the timer record ask for
@@ -49,16 +57,24 @@ def fix_map(data):
     if len(v) // 14 < PP_VIEW_RECORDS:
         bl[10] = v + FILLER14 * (PP_VIEW_RECORDS - len(v) // 14)
         notes.append('block 10: %d -> %d records' % (len(v) // 14, PP_VIEW_RECORDS))
-    pts = bytearray(bl[9])
+    pts, classes = bytearray(bl[9]), bl[8]
     for i in range(len(pts) // 32):
-        if struct.unpack_from('<h', pts, 32 * i + 6)[0] == -1:
+        t = struct.unpack_from('<h', pts, 32 * i + 6)[0]
+        if t == -1:
             continue
-        if pts[32 * i + 0x16] in ITEM_KINDS:
-            ix = struct.unpack_from('<H', pts, 32 * i + 0x18)[0]
+        if 4 + 24 * t + 8 > len(classes):
+            raise ValueError('event point %d: type %d has no class record' % (i, t))
+        if struct.unpack_from('<H', classes, 4 + 24 * t + 6)[0] >= BOX_CLASSES:
+            continue
+        for e in EVENTS:
+            kind = pts[32 * i + e]
+            if kind not in ITEM_KINDS:
+                continue
+            ix = struct.unpack_from('<H', pts, 32 * i + e + 2)[0]
             if ix not in HIDDEN_PART:
-                raise ValueError('event point %d: item kind %d with part index %d not in the table' % (
-                    i, pts[32 * i + 0x16], ix))
-            struct.pack_into('<H', pts, 32 * i + 0x18, HIDDEN_PART[ix])
+                raise ValueError('event point %d event %d: kind %d gives part index %d, not in the table' % (
+                    i, EVENTS.index(e) + 1, kind, ix))
+            struct.pack_into('<H', pts, 32 * i + e + 2, HIDDEN_PART[ix])
             notes.append('event point %d: hidden part %d -> %d' % (i, ix, HIDDEN_PART[ix]))
     bl[9] = bytes(pts)
     # the tail after the 19 blocks is never read (sector filler); keep it so the file keeps its shape

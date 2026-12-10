@@ -1,0 +1,127 @@
+# What the last seven MoA missions still need (2026-12-10)
+
+Missions 3, 5, 6, 7, 13, 16 and 19 have full specs (ACG1PLUS PR #74). This page lists what an engine still needs
+to play them, from ACR's spec checker run on those specs, plus two small readings done in this run. Docs only.
+
+## Gaps by mission (ACR checker, specs from PR #74)
+
+| Mission | Missing in the engine | Notes |
+|---|---|---|
+| m3 Destroy Cannon | `carrier` (drop ships), `flyer-gun-missile`, show_sections, extra_models, screen_flash | drop ship decoded in `drop-ship.md` |
+| m5 Enemy Fortress | `carrier`, `drone-missile` | drop ship as m3 (same bytes) |
+| m6 Assist Marine Lab | `big-mt`, conditions `all_destroyed_except` and `placement_below_y` | big MT fully read in `enemy-units.md` §8c; conditions read in the spec |
+| m7 Retrieve Secret Files | `vehicle` (the Armored Car), `emitter-3` | emitter read (§8, table); vehicle partly mapped below |
+| m13 Assault Transports | `vehicle` (trucks), `flyer-gun-missile`, `carrier` | drop ship differs from m3 in keys 1 and 2 |
+| m16 Eliminate Intruders | nothing listed | but see "Boss release" |
+| m19 Final Mission | nothing listed | but see "Boss release" |
+
+**Boss release (m16, m19):** both specs freeze the boss and then say only in a note that "its type handler runs
+again (it fights)". An engine reading the specs' actions alone would leave the boss frozen. The specs need an
+action word for "run the type handler again" (unfreeze), or the engine must treat that note as one. Not changed
+here because another thread owns `mission-spec.md`.
+
+## m6: the large MT's per-tick during its entrance (`0x800A5F5C`)
+
+The hook gives the large MT (placement 6) this routine while cutscene 3 films it rising from the water; its real
+fighting routines come back afterwards (type handler run again). Each pass it:
+- takes two spots on its model (from model points 8 and 11) and, while it is under the water line (y above 0,
+  down is +), makes a splash effect at each (`0x80090294`) and sets its +0x42 to 0x20 (as the hook does for the
+  player under water; meaning still not read), else +0x42 = 0;
+- runs the normal fall / move step (`0x8007E238`) and clears its +0x2E;
+- every second pass, when it is within 256 of the water line, starts a spray (`0x8007E120`, 100 / 3 / 300 / 75)
+  whose strength grows as it nears the line (about 2.7 x (256 - distance)); within 64 of the line it also plays a
+  sound at its position (`0x80052B24`, sound 64).
+
+So it is only the surfacing show: an engine can skip it with the cutscene (as ACR skips cutscenes) and lose
+nothing in play.
+
+## m7 / m13: the route vehicle (read 2026-12-10)
+
+Mission 7's Armored Car (type 3, handler `0x800A2720`) and mission 13's trucks (type 2, handler `0x800A30EC`)
+are the same code; only the starting point and the speed differ.
+
+- **Handler:** team 2, animation 0, four routines: per-tick `0x800A25F0` (fall / move step, then the engine mover
+  `0x8007CEBC` with the vehicle's drive routine `0x800A2350`), messages `0x800A2640` (message 5, "blocked",
+  resets its think byte +0x4A; others ignored), `0x800A26A0` (in its +0x49 state it is removed once out of the
+  area table at `0x800AB15C`), hit `0x800A26E8` (the common damage routine, only while its +0x168 is 0).
+- **Where it heads:** object +0x118 points at a map point record (the engine's point table at `0x801E49D8`,
+  52 bytes a point). The handler sets the first one: **point 6** for m7's car (`0x801E4B10`), **point 4** for
+  m13's trucks (`0x801E4AA8`).
+- **Each pass (drive routine `0x800A2350`):**
+  - it snaps to the floor: looks for a floor in a box 50 either side of it, from 200 above to 4,096 below, and
+    takes that floor's height;
+  - it turns toward the point: the direction to the point is worked out and each of its three angles turns toward
+    it by at most **96 a pass**;
+  - it drives along its facing: the mover gets a speed of **0x600 (1,536)** for the car and **0x400 (1,024)**
+    for the trucks, in the mover's units (the distance a pass was not measured);
+  - it plays its engine sound (129) at its position (volume 100, heard from 8,000 to 8,500);
+  - **arrival:** when it is within 64 of the point on x and z and between 72 above and 64 below it, the next point
+    is the point record's link byte (+0x28). Link 0 = the end of the route: the mission's event routine is called
+    with 0 (m7: the car escaped, the mission fails; m13: a truck reached the tunnel).
+- So the route itself is map data: each point names the next. The spec's orders (m7 6 > 7 > 8 > 5 > 14 > 15 > 18 >
+  17 > 16 > 19 > 11 > 12 > 13; m13 4 > 5) come from those links.
+- The helpers after the handler (`0x800A27D8`-`0x800A2B1C`) and `0x800A2B20` belong to m7's guard MTs (type 4),
+  not to the car.
+
+**For an engine:** keep a "next point" per vehicle, starting at 6 (m7) or 4 (m13); turn toward it at 96 a pass on
+each angle; drive forward at the vehicle's speed; follow the floor; when inside the arrival box take the point's
+link; at link 0 fire the mission's escape event.
+
+## m16 / m19: how the bosses start fighting
+
+"Its type handler runs again" means: the freeze had cleared the unit's five routines (object +0x54 ... +0x64),
+and calling its type handler again puts them all back, so it thinks, moves and fires as made. There is no other
+switch. Mission 11 does the same for its intro (freeze for cutscene 0, then the handler again), and its spec writes
+the freeze only as a note, so engines never freeze those ACs.
+
+- m16: freeze and release happen in the same step, around cutscene 0 (door 24 opens). An engine that skips the
+  film can skip both: Nineball simply fights from the moment the door opens.
+- m19: the boss is frozen from load and released at "control", 20 passes after the radio goes quiet.
+
+**Suggested spec word** (for whoever owns `mission-spec.md`): an action `{"unfreeze": [n]}` = "run placement
+n's type handler again: its routines come back". Put it in m16's door step after the cutscene and in m19's
+control step. Until then, the m16 / m19 specs read by actions alone leave the boss frozen.
+
+## For the ACG1P import (Phantasma's missions engine)
+
+The import plan (`docs/research/mapping/missions-import-pp.md`) converts each MoA mission module to run on
+Phantasma's engine. Its §7b lists the MoA-only engine routines (no Phantasma twin, each needs our own small
+routine) and the low-confidence twins to read by hand. A scan of the call instructions in the seven modules
+(a straight pass over each module, so a stray data word could be counted; treat as a first count):
+
+| Mission | FDAT | Engine calls (routines) | MoA-only routines called | Low-confidence twins called |
+|---|---|---|---|---|
+| m3 | 15 | 365 (109) | damage level 3, screen rect 2, Raven beaten 1, spark type 4 1 | `0x80053320` 4, `0x80090734` 3, `0x80093844` 3, `0x8008FA6C` 3 |
+| m5 | 25 | 307 (95) | damage level 2, Raven beaten 1 | `0x80053320` 2, `0x80093844` 1, `0x8008FA6C` 3 |
+| m6 | 30 | 404 (104) | damage level 4, Raven beaten 2 | `0x8008D914` 2, `0x80090294` 3, `0x80093844` 5, `0x8009105C` 1, `0x8008FA6C` 3 |
+| m7 | 35 | 335 (103) | damage level 2, screen rect 1, Raven beaten 1, `0x8008E794` 1 | `0x8008D914` 1, `0x80093844` 1, `0x8009105C` 1, `0x8008FA6C` 3 |
+| m13 | 65 | 356 (97) | damage level 4, screen rect 1 | `0x80053320` 2, `0x8008FA6C` 3 |
+| m16 | 80 | 300 (94) | damage level 3, screen rect 1 | `0x8008D914` 1, `0x8009105C` 1, `0x80093844` 1, `0x8008FA6C` 3 |
+| m19 | 95 | 372 (86) | damage level 4, screen rect 1 | `0x8008FA6C` 4, `0x80093844` 2 |
+
+What this means:
+- **Correction to the first count:** by MoA-only calls, m13, m16 and m19 look easiest (only the two routines every
+  converted mission needs). But the harder part of conversion is the object fields that moved (§7d). Running the
+  plan's own tools (`moa_mission_refs.py`, `moa_mission_types.py`) on the work packs:
+
+  | Mission | Live moved-field sites | Decided as object | **Undecided** | Engine calls: low-confidence / MoA-only |
+  |---|---|---|---|---|
+  | m0 (pilot 1) | 70 | 54 | **12** | 4 / 1 |
+  | m15 (pilot 2) | 118 | 109 | **9** | 3 / 1 |
+  | m13 | 218 | 184 | **34** | 2 / 2 |
+  | m16 | 325 | 168 | **151** | 4 / 2 |
+  | m19 | 397 | 275 | **116** | 2 / 2 |
+
+  So **m13 is the next easiest after the two pilots**; m16 and m19 each have 10 times the pilots' undecided sites
+  and should wait until the type pass decides more (its rules grow with each pilot).
+- Converting any MoA mission needs the pieces in the import plan §6 first (a MoA version of
+  `tools/ac1import/mission_code.py`, the file-load redirect hook, the mission rows); none is built for MoA yet, and
+  the plan's pilot is m0. The order stays: m0, m15, then m13.
+- **m7 is the only one of the seven that needs `0x8008E794`** (one call): the emitter's MoA-only shot kind
+  (`enemy-units.md`, `emitter-3`), still not decoded.
+- **m3 is the only one that needs the spark with type 4** (`0x8009043C`).
+- m6's three calls to `0x80090294` (low-confidence twin of Phantasma `0x80087BDC`) are the big MT's splashes read
+  above: show only, so a wrong twin there would cost a splash, not the mission.
+- The route vehicles (m7, m13) and the drop ship call the mission's own event routine through the module header
+  pointer (`0x800A0DB4` +8), not an engine routine: the converter must keep that pointer at the same place.
+- "Raven beaten" (`0x800907D0`) is owner decision 4 in the import plan (§9): m3, m5, m6 and m7 call it.

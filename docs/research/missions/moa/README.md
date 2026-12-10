@@ -8,7 +8,7 @@ Chat 1 of 4 of the plan in Project doc `claude/moa-missions-acr-plan.md` (2026-1
 | File | What |
 |---|---|
 | `mission-spec.md` | the spec format (`acg1-mission-spec/1`), the rules every mission shares, the unit-kind catalogue, section gimmicks, map-chunk leftovers |
-| `specs/moa-m00.json` … `moa-m19.json` | the logic half of all 20 missions: **m00, m01, m02, m08, m11, m12, m14 and m15 are full** (every hook read; see the chat sections below); the other 12 are **outlines** (objectives, failures, spawns and steps from `../../mapping/missions.md`, units from the survey) |
+| `specs/moa-m00.json` … `moa-m19.json` | the logic half of all 20 missions: **all 20 are full** since 2026-12-07 (every hook read; see the chat sections below) |
 | `engine-routines.md` | the 127 engine / exe routines MoA missions call, with plain names (121 named, 6 `?`) |
 | `../../../tools/mapping/missions/moa_mission_data.py` | makes the data half on the player's PC (positions, AP, texts, cutscene headers); never commit its output |
 | `../../../tools/mapping/missions/moa_spec_check.py` | checks every spec against the data half (all 20 pass) |
@@ -121,6 +121,39 @@ Armored-CoreR PRs #172–#176 (stacked). **Mission 2 (Destroy Berserk MTs) is `f
 Tests **73–81** in `../../mapping/ROUND1.md` (pilot wins, radio timing, the gate hint, half damage, the tank's
 smoke and missiles, the start sequence, the tick rate, the player drop, block 10). New RAM rows (MoA-US missions
 engine) are at the end of `../../ram-map.toml`.
+
+## 2026-12-07: the last seven outlines read (m3, m5, m6, m7, m13, m16, m19)
+
+Every spec is now `full`. All seven every-tick hooks read line by line, plus the parts of each module they lean on;
+each step in the specs carries its disc address. What changed against the outlines, in plain words:
+
+- **Drop ships (m3, m5, m13).** These three missions have no start sequence because a drop ship brings the player
+  in: it freezes the fight, shows its own lines (148 or 92, then 151 "combat system engaged"), lowers the player and
+  lets go, and only then does the mission start (m3's clock starts on that pass). It is one piece of code (m3 type 1,
+  m5 type 4, m13 type 4, compared) playing a key table, then it flies off and removes itself. m13's "placement 15
+  flyover" was this ship. So line 151 is not only shown by the start sequence (§3.1 note).
+- **m3 Destroy Cannon:** the bombs are four map sections you "use" (143 / 146 / 147 / 150); each one shows its
+  bomb, removes its radar marker point and gives "bomb planted". Toll-Keeper comes in his own drop ship 360 passes
+  after the fourth bomb (line 30 at 160); lines 31 / 32 follow. The win waits 220 passes after his kill (line 33 and
+  the clock stop at 40, a fade, then the pick-up ship and cutscene 2). The cannon steals the clock at 10 left.
+- **m5 Enemy Fortress:** reinforcements 20 passes after fewer than 10 records are left; Stalker's line 20 at 19 and
+  his cutscene at 159 passes after only he is left; line 21 20 passes after; the win 30 passes after his kill. Doors
+  182 / 183 and lift 181 sit at his spot.
+- **m6 Assist Marine Lab:** the doors open silently once the five MTs are down; opening door 132 plays three
+  cutscenes in one go (Fritz leaves, Barrel, the large MT) then line 37. Barrel down or fallen gives line 123 and
+  rank 18. If Barrel is still alive at the win there is a different ending (fade, cutscene 4, no line 153).
+- **m7 Retrieve Secret Files:** the car is held still until you stand on lift 39; the plane (placement 12) is made by
+  the hook at that moment. A fire / smoke effect burns at points 22 / 23 every pass. Line 153 uses the plain box.
+- **m13 Assault Transports:** the counting starts from the first pass; the win comes 29 passes after the last one.
+- **m16 Eliminate Intruders:** lines 64-66 are on a clock from control (19 / 139 / 259), not tied to the door. Two
+  lift switches (31, 37) are an ambush: pressing one blows a wall open and lets out MTs 4-5 or 6-8. Lines 69 / 70
+  and the win come 40 / 160 / 300 passes after Nine-Ball's kill.
+- **m19 Final Mission:** the intro rides lift 221 down, closes doors 226 / 227, then blows the lift up (no way back)
+  and locks the doors, with four cutscenes; the fight starts 20 passes after the radio clears. The win is 72 passes
+  after the boss's AP reaches 0 (a 40-pass fade), no line 153.
+- New condition words: `all_destroyed_except`, `placement_below_y` (m6), in `mission-spec.md` §2.3 and the checker.
+- Not read: the cutscene commands and cutscene hooks, the final boss's own routines, a few point handlers; each
+  spec's `unsure` lists them.
 
 ## Chat 4u (2026-12-06): Defend Laboratory (m17) read in full
 

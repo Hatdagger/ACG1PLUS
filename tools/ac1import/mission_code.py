@@ -36,6 +36,58 @@ CHECKED_LOW = {
     0x8004ECA8: (0x8004D280, 'step an animation frame: same code, AC1 keeps an unused stack frame'),
     0x800869F0: (0x80084598, 'same code, registers renamed; callees pair (80086854, 80014D78)'),
     0x800873F8: (0x80084F44, 'same code: other stack layout and engine addresses, all of them paired ones'),
+    # 2026-12-10 (AC1 content thread): read side by side, registers and stack layout ignored
+    0x800889B4: (0x800864D4, 'same code, 4 register + 2 stack args (frame 88 vs 80); bit test 0x03000000 vs '
+                             'srl 24 & 3 (same bits); blez vs beq on a byte (same); callees and the engine '
+                             'tables 0x8008EC88 / 0x8008FC48 all pair (PP 0x8008DBB4 / 0x8008EB80)'),
+    0x80027480: (0x800298C0, 'same 12 words reordered: copies 3 halfwords around a call 0x30 into both'),
+    0x800784F8: (0x80076258, 'same code, registers renamed; callees pair; reads 0x801A5DC0 where PP reads '
+                             '0x801E64E8 and adds 7936 to it on both sides'),
+    0x80075BC0: (0x80073904, 'same switch on the mode byte +220 (a0 0-3, modes 4/5/6), vector out at a1, '
+                             'branches reordered; callee 8001380C pairs 80014260; default vector 0x80039C78 '
+                             'pairs 0x8003BCA4 (high)'),
+    0x80071DC4: (0x8006FB60, 'same wrapper: r = f(a0, 1); return r ? g(a0) : 0 (AC1 masks, PP branches). '
+                             'f pairs 8006F874 (low, but fills the same scratchpad words 0x1F800048 / 4C / 84 '
+                             'and calls on the same way), g pairs 8006FAE8 (medium)'),
+    0x80089C30: (0x80087BDC, 'same code: AC1 copies 4 bytes from 0x8004C160 (all zero) to sp+16, PP zeroes them '
+                             'with BIOS A(0x2B) memset; callback 0x80089B44 pairs 0x80087AF4 (high); first callee '
+                             '0x80089ECC is PP 0x80087E60 here and in 0x800889B4 (functions.tsv says 0x80087E88)'),
+    0x8008C2FC: (0x8008A558, 'cutscene play (a0 = flags | cutscene, a1 = callback for 0x100): same steps in the '
+                             'same order: store a1 if 0x100, start 0x8008C178 / PP 0x8008A3E8, per-frame loop with '
+                             'a post-decrement counter (AC1 0x801D0B52, PP state +14), 0x400 wait, 0x200 restore. '
+                             'PP adds a vibration stop (0x800179B0) and a 0x800 branch; the 12 AC1 call sites pass '
+                             '0, 0x100, 0x204, 0x301, 0x600, 0x601 (never 0x800)'),
+    0x8008A778: (0x800886DC, 'setter, 3 stores: a0 -> 0x8019F52C (PP 0x80097A2C, high), a1 -> cutscene state +2, '
+                             'a2 -> cutscene state +0 (AC1 0x801D0B44, PP 0x801F4588; +16 is the field both '
+                             'cutscene-play routines use, see 0x8008C2FC)'),
+    0x8004D178: (0x8004B80C, 'play sound (id, 3 args + stack): same steps; looks the id up in the sound table, skips '
+                             '-1 / 254, finds a free voice slot, calls the paired exe sound routines (800215AC / '
+                             '80022C1C / 80020C74 = PP 80023438 / 80024794 / 80022B08). Only the slot array is '
+                             'internal and different (AC1 22 x 10 B at 0x80041DE0, PP 23 x 16 B at 0x80041798). '
+                             'MoA\'s play sound goes to the same PP routine (missions-import-pp.md 7b); AC1 sound '
+                             'ids 56+ come from the common file (decision 9.2)'),
+    0x80086DDC: (0x80084958, 'same code: 10 args (6 on the stack, frame 104 vs 96, every stack arg read at the same '
+                             'arg number), callees 80014D78 / 8002A4A0 (rand) / 80086C9C pair with PP 80015774 / '
+                             '8002CC30 / 80084820'),
+    0x80086BC4: (0x8008475C, 'spawn: same code, 3 stack args stored at +24 / +26 / +28, same callees (80089ECC is '
+                             'PP 80087E60 as in 0x800889B4), callback 0x80085394 stored at +20 and called once on '
+                             'both sides (PP 0x80082FE4)'),
+    # data: AC1 0x8008DCC4, an 8-word grey ramp (FAFAFA, E2E2E2, ... 575757) that slots 20 and 42 overwrite with 8
+    # words of their own before a cutscene. functions.tsv counts it inside routine 0x8008D928 (data read as code).
+    # The same 32 bytes, and the 32 before them, sit once in PP's engine at 0x8008C3A4 (-6432, like its neighbours).
+    0x8008DCC4: (0x8008C3A4, '8-word colour ramp, same bytes at PP 0x8008C3A4 (only match)'),
+    # data: AC1 0x801D0B28 = 0x801D0B68 - 64, the lower bound of a range check over the 64-byte records at
+    # 0x801D0B68 (high pair, PP 0x801BC328); the upper bound is base + 64 x count 0x801E8B6C (slots 7, 15). Same
+    # -84032 shift for all three, which also confirms the 0x801E8B6C pair below.
+    0x801D0B28: (0x801BC2E8, 'base - 64 of the 0x801D0B68 record array (PP 0x801BC328, high)'),
+    # data: AC1 0x801E8B6C, a count the missions read (lw, -1, loop). Its block moves as one piece: 0x801E8B74
+    # (15 uses) and 0x801E8B90 (10 uses) pair at high confidence with the same -84032 shift (PP 0x801D4334 /
+    # 0x801D4350), so PP 0x801D432C; the other candidate 0x801A16CC has no neighbours that agree.
+    0x801E8B6C: (0x801D432C, 'count in the 0x801E8B68 block, same -84032 shift as its high-confidence neighbours'),
+    # data: AC1 0x801A5DC0 / C4 (globals low). Used the same way as PP 0x801E64E8 / EC in the 0x800784F8 pair
+    # above (load the pointer, +7936, pass as stack arg) and in its 156 + 36 mission sites.
+    0x801A5DC0: (0x801E64E8, 'global pointer: same use in 0x800784F8 / 0x80076258'),
+    0x801A5DC4: (0x801E64EC, 'the word after 0x801A5DC0, same +0x40728 shift'),
 }
 
 # AC1 engine routines whose Phantasma twin behaves differently. A copy of AC1's own routine is put at the end of
@@ -44,13 +96,35 @@ CHECKED_LOW = {
 HELPERS = {
     0x8004EBF8: (84, 'animation at its end? AC1 also answers for animations playing backwards (speed <= 0); '
                      "PP's twin 8004D1EC only checks forwards"),
+    0x80074280: (92, 'pointer check: AC1 also accepts event-point pointers (0x80198B08 block) and returns them; PP\'s '
+                     '0x80072018 only knows the object pool, so mission code passing a point would get 0',
+                 'lui'),
+    0x8008A798: (116, 'fade step n: AC1 does nothing for n >= 21 and switches the effect off at n = 20; PP\'s '
+                      '0x80088718 always computes ((20 - n) * 256 - 10) / 20, so counters that run past 20 would '
+                      'leave it on. Its lui / byte stores (0x801AC8A0 .. A3) are mapped like any mission address',
+                 'lui'),
 }
 # Addresses whose pair depends on how they are used. Indexed reads (base + computed offset) of these mean the
 # table below, not the globals.tsv pair (which is for a register base the engine keeps nearby).
 INDEXED = {
     0x801AC860: (0x801A8000, 'bit set, one bit per id: PP engine 0x8005C5C4 reads 0x801A15B8 + 0x6A48 '
                              '(AC1 twin 0x8005E434 reads 0x801AC860 directly); same -0x4860 shift as its neighbours'),
+    # The hidden-part check every AC1 mission with item points carries (same 14 words in all 14 missions,
+    # 2026-12-10): "if kind == 7 and (owned[b] or stock[b]) the point goes", b = the event's part argument. The
+    # map fix (mission_data.py) already turns b into PP's owned index, so these read PP's arrays. Accepted only at
+    # that exact site shape (PART_SITE below).
+    0x80031A94: (0x800342F0, 'owned count per part id: PP owned_parts (ram-map), index already PP\'s'),
+    0x80031B34: (0x800343F0, 'shop stock per part id: PP shop_stock (ram-map), index already PP\'s'),
 }
+# Engine tables that mission code indexes itself ((x & 0xF00) >> 8, then lh +0 of the record). Compared on the
+# discs (2026-12-10): AC1 0x8008FB58 .. 0x8008FEE7 equals PP 0x8008EA90 .. 0x8008EE1F byte for byte (24-byte and
+# 40-byte records, 16 each), and the 36-byte table after it has the same field +0 in records 0-7; only field +22
+# differs (records 0-6), which these reads don't touch. AC1 leaves records 8-15 zero; PP fills 8 and 9 (its two
+# new kinds), which an AC1 mission's own data can't name. All 87 sites in AC1 missions are "lh +0".
+SAME_TABLES = {0x8008FB58: 'lh +0, 16 x 24 B, same bytes', 0x8008FC48: 'lh +0, 16 x 40 B, same bytes',
+               0x8008FEE8: 'lh +0, 36 B records, field 0 same for AC1 kinds 0-7'}
+# li v0,7; bne a0,v0; li v0,1; lui at,0x8003; addu at,at,a1; lbu v0,0x1A94(at) ... (the load is at word 5)
+PART_SITE = (0x24020007, 0x1482000E, 0x24020001, 0x3C018003, 0x00250821)
 ACCEPT_CONF = ('high', 'medium')
 CALLEE_SAVED = {16, 17, 18, 19, 20, 21, 22, 23, 28, 29, 30}
 LOADSTORE = set(range(32, 47))
@@ -324,7 +398,7 @@ class Mapper:
 
     def uniform(self, v, span=0x40):
         """an indexed access through v is safe only where the area around v moves as one piece"""
-        if self.img.inside(v):
+        if self.img.inside(v) or v in SAME_TABLES:
             return True
         cl, _, note = R.classify(v, self.img, self.T)
         return cl == 'data' and (note.split()[0] in ('point', 'event', 'object', 'placement', 'section', 'run')
@@ -338,7 +412,17 @@ def pp_routine_start(t, pp_exe, pp_eng):
     if o < 8 or o + 4 > len(buf):
         return False
     w2, w1, w0 = (struct.unpack_from('<I', buf, o + 4 * k)[0] for k in (-2, -1, 0))
-    return w2 == 0x03E00008 or w1 == 0x03E00008 or (w0 >> 16) == 0x27BD or w2 >> 26 == 2
+    if w2 == 0x03E00008 or w1 == 0x03E00008 or (w0 >> 16) == 0x27BD or w2 >> 26 == 2:
+        return True
+    # 16-byte aligned leaf routines (GTE helpers, math): the previous routine ends with "jr ra; delay slot" and
+    # then up to two zero words of padding. Seen for PP 0x80029760, 0x80029520, 0x8002AFC0 (2026-12-10): the
+    # words before them are jr ra, nop, nop, nop, and the AC1 twins have exactly the same layout.
+    word = lambda x: struct.unpack_from('<I', buf, x)[0]
+    for j in (3, 4):  # jr ra at o-4j, its delay slot at o-4(j-1), then j-2 zero words of padding
+        if o - 4 * j >= 0 and word(o - 4 * j) == 0x03E00008 and all(
+                word(o - 4 * m) == 0 for m in range(1, j - 1)):
+            return True
+    return False
 
 
 _AC1_EXE = {}
@@ -376,13 +460,13 @@ def add_helpers(data, ac1_eng):
     words += [0] * ((end - AC1_BASE) // 4 - len(words))
     placed = {}
     for t in want:
-        n, _ = HELPERS[t]
+        n, allow = HELPERS[t][0], HELPERS[t][2:]
         o = t - 0x8004ADA0
         body = list(struct.unpack_from('<%dI' % (n // 4), ac1_eng, o))
         new = AC1_BASE + 4 * len(words)
         for i, w in enumerate(body):
             op = w >> 26
-            if op == 3 or op == 15 or (op == 0 and w & 63 == 9):
+            if op == 3 or (op == 15 and 'lui' not in allow) or (op == 0 and w & 63 == 9):
                 raise Undecided('helper %08X is not a plain leaf routine' % t)
             if op == 2:
                 jt = ((w & 0x3FFFFFF) << 2) | 0x80000000
@@ -460,6 +544,11 @@ def convert(data, pp_exe, pp_eng, ac1_exe=None, ac1_eng=None):
         try:
             for u, k, v in uses:
                 if k == 'idx' and v in INDEXED:
+                    if v in (0x80031A94, 0x80031B34):
+                        start = u - 20 if v == 0x80031A94 else u - 44
+                        if not src.inside(start) or tuple(src.word(start + 4 * n) for n in range(5)) != PART_SITE:
+                            raise Undecided('indexed access at %08X through %08X outside the hidden-part check'
+                                            % (u, v))
                     new.append((u, k, v, INDEXED[v][0])); continue
                 nt, why = M.map(v)
                 if k == 'idx' and not M.uniform(v):
