@@ -60,6 +60,12 @@ CHECKED_LOW = {
     0x8008A778: (0x800886DC, 'setter, 3 stores: a0 -> 0x8019F52C (PP 0x80097A2C, high), a1 -> cutscene state +2, '
                              'a2 -> cutscene state +0 (AC1 0x801D0B44, PP 0x801F4588; +16 is the field both '
                              'cutscene-play routines use, see 0x8008C2FC)'),
+    0x8004D178: (0x8004B80C, 'play sound (id, 3 args + stack): same steps; looks the id up in the sound table, skips '
+                             '-1 / 254, finds a free voice slot, calls the paired exe sound routines (800215AC / '
+                             '80022C1C / 80020C74 = PP 80023438 / 80024794 / 80022B08). Only the slot array is '
+                             'internal and different (AC1 22 x 10 B at 0x80041DE0, PP 23 x 16 B at 0x80041798). '
+                             'MoA\'s play sound goes to the same PP routine (missions-import-pp.md 7b); AC1 sound '
+                             'ids 56+ come from the common file (decision 9.2)'),
     # data: AC1 0x801A5DC0 / C4 (globals low). Used the same way as PP 0x801E64E8 / EC in the 0x800784F8 pair
     # above (load the pointer, +7936, pass as stack arg) and in its 156 + 36 mission sites.
     0x801A5DC0: (0x801E64E8, 'global pointer: same use in 0x800784F8 / 0x80076258'),
