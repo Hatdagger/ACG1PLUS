@@ -66,6 +66,12 @@ CHECKED_LOW = {
                              'internal and different (AC1 22 x 10 B at 0x80041DE0, PP 23 x 16 B at 0x80041798). '
                              'MoA\'s play sound goes to the same PP routine (missions-import-pp.md 7b); AC1 sound '
                              'ids 56+ come from the common file (decision 9.2)'),
+    0x80086DDC: (0x80084958, 'same code: 10 args (6 on the stack, frame 104 vs 96, every stack arg read at the same '
+                             'arg number), callees 80014D78 / 8002A4A0 (rand) / 80086C9C pair with PP 80015774 / '
+                             '8002CC30 / 80084820'),
+    0x80086BC4: (0x8008475C, 'spawn: same code, 3 stack args stored at +24 / +26 / +28, same callees (80089ECC is '
+                             'PP 80087E60 as in 0x800889B4), callback 0x80085394 stored at +20 and called once on '
+                             'both sides (PP 0x80082FE4)'),
     # data: AC1 0x801E8B6C, a count the missions read (lw, -1, loop). Its block moves as one piece: 0x801E8B74
     # (15 uses) and 0x801E8B90 (10 uses) pair at high confidence with the same -84032 shift (PP 0x801D4334 /
     # 0x801D4350), so PP 0x801D432C; the other candidate 0x801A16CC has no neighbours that agree.
@@ -82,6 +88,9 @@ CHECKED_LOW = {
 HELPERS = {
     0x8004EBF8: (84, 'animation at its end? AC1 also answers for animations playing backwards (speed <= 0); '
                      "PP's twin 8004D1EC only checks forwards"),
+    0x80074280: (92, 'pointer check: AC1 also accepts event-point pointers (0x80198B08 block) and returns them; PP\'s '
+                     '0x80072018 only knows the object pool, so mission code passing a point would get 0',
+                 'lui'),
     0x8008A798: (116, 'fade step n: AC1 does nothing for n >= 21 and switches the effect off at n = 20; PP\'s '
                       '0x80088718 always computes ((20 - n) * 256 - 10) / 20, so counters that run past 20 would '
                       'leave it on. Its lui / byte stores (0x801AC8A0 .. A3) are mapped like any mission address',
