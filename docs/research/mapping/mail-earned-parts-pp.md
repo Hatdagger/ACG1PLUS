@@ -108,15 +108,36 @@ arrival"), delivered by the same hook as MoA's chapter mails (§2b).
 | 5 | Mail source picker and group filter | 0.8.x |
 | 6 | AC1 mail (slots 34+) and its shop line-up gifts | with AC1 missions (0.8.x) |
 
-### 4a. Built so far (2026-12-10, not run)
-- `game/acg_mail.c`: our own mail triggers for slots 14-63, read from `content/mail/mail.txt`
-  (`acg1plus-mail 1`, then `slot group kind value` lines), written back into S+0x40 on entry to the due-check
-  `0x80093C04` and the delivery `0x80093D84`, so the screen's reload of the disc table (§2d) can't wipe them.
-  Slots 0-13 (Phantasma's) are never touched; no file = no change. `acg_mail_group(slot)` gives the group for the
-  picker (step 5). Still missing for a MoA mail to show: its subject and pages (step 3).
+### 4a. Built so far (2026-12-10, compiles, not run)
+- **`tools/mail/moa_mail_pack.py`** makes `content/mail/` on the player's PC from their own MoA disc (work pack):
+  `mail.txt` (format 2), the 20 subjects (`moa-sNN.bin`, 32 bytes each) and text pages (`moa-pNNN.bin`, MIS.T
+  387-406, 2,048 bytes each), and `earned.txt`. Game data: it never goes in the repo. Tried on the work pack:
+  20 mails, slots 14-33.
+- **`game/acg_mail.c`** (code read for each hook on the PP disc, FDAT 201):
+  - MIS.T 818's callback `0x80093A58(buffer)` copies 0x420 words to S+0x110, then the 64 trigger pairs to S+0x40,
+    clears the busy byte S+0xC4 and frees the buffer. On its entry our triggers, subjects and page records go into
+    the buffer, so the game copies them itself. Triggers are also written on entry to the due-check and the
+    delivery (LOAD puts the save's triggers back after the table load).
+  - Text pages: the screen loads page n with `0x8004F478(19, 0x333 + n, 0x80095584)` (six call sites from
+    `0x80095A00`; pictures use the callback `0x80095708`). The text callback copies the buffer up to `>` into the
+    screen's work area and frees it. Our pages are n = 0x100 + k: such a load is turned into a load of entry 819
+    (2,048 bytes, the size of every MoA page) and the buffer is overwritten with our page on the callback's entry.
+  - Kind 4 = "MoA chapter": in story mode (T+4 = 1), due once that many MoA missions (engine numbers 20-39, read
+    from T+0xBC4 per slot, completed = T+0x38 bit 1) are completed. Delivered as the game does (flags = 1 |
+    order << 2, S+0xC0 + 1), with the mail's gift on arrival (credits to `0x8003BCD0`, capped at 99,999,999; a
+    part to owned). MoA's chapter-5 and chapter-14 gifts ride on the Arena Registration and Promotion mails:
+    50,000 credits each; the parts only with `--with-part-gifts` once MoA's parts are in (LS-1000W = PP owned
+    241; WG-RF/E has no PP slot yet).
+  - Earned parts: the new-game parts init `0x8005895C` (copies `0x800B41D4` / `0x800B42D4` to owned / stock) is
+    called only from `0x8009EA6C`; the next call is `0x800AE088`, hooked when it returns to `0x8009EA7C`: every
+    index in `earned.txt` gets stock 0 (HD-HELM 12, P/CV 118, LS-1000W 241; WX-ED2 has no PP slot yet). Today these
+    are DUMMY slots, already stock 0, so this only matters once MoA's parts are imported.
+  - Not done: mail pictures (MoA mails 3 and 9); MoA's extra chapter waits on arena rank; the source picker.
+    The page waiting for its callback is kept outside guest RAM, so a rewind in the middle of a page load could
+    show a Phantasma page once (netplay: the file stands aside).
 - Defaults chosen while the questions below are open (each easy to flip): earned-part shop removal on **new
   games only**; MoA prizes PP already sells **stay in the shop**; unread counts **wanted** on the picker; MoA
-  chapter mails **on MoA's chapter rule** (kind 4+, our hook).
+  chapter mails **on a MoA-missions-completed count** (kind 4, our hook).
 
 ## 5. Questions for the owner (from the old handover, still open)
 1. Shop removal for earned parts: new games only, or existing saves too? (Owned parts stay owned either way.)

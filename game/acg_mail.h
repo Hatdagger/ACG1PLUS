@@ -10,6 +10,10 @@ extern "C" {
 
 enum AcgMailGroup { ACG_MAIL_PHANTASMA = 0, ACG_MAIL_MOA = 1, ACG_MAIL_AC1 = 2 };
 
+/* Our own trigger kind (the game never delivers kinds 4 and up): due once that many Master of Arena missions are
+ * completed, standing in for MoA's story chapter. */
+#define ACG_MAIL_KIND_MOA_CHAPTER 4u
+
 /* Which game a mail slot belongs to (for the Mail screen's source picker, not built yet), or -1 for an unused
  * slot. Slots 0 .. 13 are Phantasma's; the others come from content/mail/mail.txt. */
 int acg_mail_group(unsigned slot);
