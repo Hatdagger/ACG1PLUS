@@ -72,6 +72,10 @@ CHECKED_LOW = {
 HELPERS = {
     0x8004EBF8: (84, 'animation at its end? AC1 also answers for animations playing backwards (speed <= 0); '
                      "PP's twin 8004D1EC only checks forwards"),
+    0x8008A798: (116, 'fade step n: AC1 does nothing for n >= 21 and switches the effect off at n = 20; PP\'s '
+                      '0x80088718 always computes ((20 - n) * 256 - 10) / 20, so counters that run past 20 would '
+                      'leave it on. Its lui / byte stores (0x801AC8A0 .. A3) are mapped like any mission address',
+                 'lui'),
 }
 # Addresses whose pair depends on how they are used. Indexed reads (base + computed offset) of these mean the
 # table below, not the globals.tsv pair (which is for a register base the engine keeps nearby).
@@ -429,13 +433,13 @@ def add_helpers(data, ac1_eng):
     words += [0] * ((end - AC1_BASE) // 4 - len(words))
     placed = {}
     for t in want:
-        n, _ = HELPERS[t]
+        n, allow = HELPERS[t][0], HELPERS[t][2:]
         o = t - 0x8004ADA0
         body = list(struct.unpack_from('<%dI' % (n // 4), ac1_eng, o))
         new = AC1_BASE + 4 * len(words)
         for i, w in enumerate(body):
             op = w >> 26
-            if op == 3 or op == 15 or (op == 0 and w & 63 == 9):
+            if op == 3 or (op == 15 and 'lui' not in allow) or (op == 0 and w & 63 == 9):
                 raise Undecided('helper %08X is not a plain leaf routine' % t)
             if op == 2:
                 jt = ((w & 0x3FFFFFF) << 2) | 0x80000000
