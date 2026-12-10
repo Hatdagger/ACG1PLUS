@@ -197,6 +197,28 @@ def analyse(m, code):
         entry = new
     return bases
 
+# Sites the dataflow pass can't decide, settled by reading the code by hand (mission, address): (type, why).
+# FX = an effect record, ABS = a fixed engine address (pair it like a global).
+# MSG = a message-box record (MoA ring 0x800AE5D8, not a mission object: its offsets don't move).
+HAND = {
+    (0, 0x800A1704): ('OBJ', 'routine 0x800A16E4 is the state routine handed to the engine mover 0x8007CEBC with the object'),
+    (0, 0x800A1870): ('OBJ', 'same base: +0x58 per-tick slot, +0x6C animation, +0xD4 speed'),
+    (0, 0x800A1880): ('OBJ', 'same base as 0x800A1870'),
+    (0, 0x800A1C7C): ('OBJ', 'a0 just went to the target picker 0x8007931C; +0x4A is the think byte'),
+    (0, 0x800A275C): ('SEC', 'controller +0x38 = its map section record (copied into controller +0x1C..+0x27 next to it)'),
+    (0, 0x800A27C0): ('SEC', 'same: controller +0x38 record'),
+    (0, 0x800A304C): ('MSG', 'message box ring 0x800AE5D8 +0xA4 = box on screen, +0x10 its text (engine-routines.md)'),
+    (15, 0x800A19F4): ('OBJ', 'a0 just went to the target picker 0x8007931C (message-style routine 0x800A19CC)'),
+    (15, 0x800A1A04): ('OBJ', 'same base as 0x800A19F4'),
+    (15, 0x800A1C30): ('OBJ', 'a0 goes to the target picker 0x8007931C a few lines on (routine 0x800A1C10)'),
+    (15, 0x800A1C54): ('OBJ', 'same base as 0x800A1C30'),
+    (15, 0x800A2260): ('OBJ', 'a0 just went to the target picker 0x8007931C (routine 0x800A2238)'),
+    (15, 0x800A2270): ('OBJ', 'same base as 0x800A2260'),
+    (15, 0x800A1858): ('ABS', 'base is 0x801CFAB0 + 0x10000: the engine global 0x801DFAC0, not a field (globals.tsv: PP 0x801D4338, low)'),
+    (15, 0x800A2058): ('ABS', 'same global as 0x800A1858'),
+    (15, 0x800A24B8): ('FX', 'the record 0x8008CA14 (spawn smoke puff) returns, not a mission object'),
+}
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--work', default='/home/claude/work'); ap.add_argument('--mods', default=','.join(map(str, range(20))))
@@ -212,7 +234,7 @@ def main():
         for ad in sorted(live):
             w = m.word(ad); op = w >> 26; rs = (w >> 21) & 31; im = w & 0xFFFF
             if op in R.LOADSTORE and rs not in (0, 28, 29) and im < 0x400 and (im in moved or 0x3A <= im <= 0x42):
-                t = bases.get(ad) or 'unknown'
+                t = bases.get(ad) or HAND.get((n, ad), ('unknown',))[0]
                 if isinstance(t, tuple): t = 'ABS'
                 c[t] += 1
                 if t in ('unknown', 'MIX'): unk.append(ad)

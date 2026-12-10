@@ -3,29 +3,42 @@
  "game": "moa",
  "slot": 3,
  "name": "Destroy Cannon",
- "detail": "outline",
+ "detail": "full",
  "data": "moa-m03.json",
  "module": {
-  "every_tick": "0x800A5508"
+  "every_tick": "0x800A5508",
+  "init": "0x800A47AC (stub)",
+  "event": "0x800A47B4 (the four bombs)",
+  "results": "0x800A47A4 (stub)",
+  "on_destroy": "0x800A47A4 (stub)",
+  "map_setup": "0x800A47A4 (stub)",
+  "note": "Module FDAT 15 (2026-12-07). Header 0x800A0DD0: types 1-4 at +0x24..+0x30 (0x800A1BD0, 0x800A22E0, 0x800A38BC, 0x800A395C), section handler 0 at +0x60 (0x800A3A70), point handlers 1-3 at +0xA4..+0xAC (0x800A3B74, 0x800A3CB4, 0x800A4038). 0x800A4070(n) clears placement n's object +0x54..+0x64 (frozen, as m17's 0x800A1D3C). State words (file values): 0x800AB828 bombs planted 0, 0x800AB82C cannon stage 0, 0x800AB830 Toll-Keeper clock -1, 0x800AB834 win clock -1, 0x800AB888 Toll-Keeper line clock -1, 0x800AB88C first-pass freeze byte 1, 0x800AB890 fade-in counter 0, 0x800AB894 cannon guard byte 1.",
+  "hook_gate": "The hook runs only while M+0x0C (0x800A0DBC) has none of 0x381 and the player's AP (0x801E73B0) is not 0. It never calls the start sequence 0x8009105C."
  },
  "player": {
   "start": {
    "placement": 0,
    "src": "guess"
-  }
+  },
+  "drop": "The player arrives under the drop ship (placement 6): while the ship's key action is 0 the player object (0x801E7248) is put at the ship's x / y / z each pass (0x800A1A0C); action 1 lowers the player under it (0x800A1A3C: +0xD6 grows by 0x100 a pass, y = ship y + (+0xD6 >> 6)); action 2 lets go (0x800A1A84: player +0x4A = 0x4B, M+0x0C bits 0x2400 cleared, M+0x12 = 0xFFFE). The hook then counts that as control.",
+  "src": "code (0x800A1600)"
  },
  "units": [
   {
    "type": 1,
-   "kind": "prop",
+   "kind": "carrier",
    "role": "prop",
-   "note": "placements 6, 7 (AP 20,000; 7 flag 0x40)"
+   "note": "placement 6 = the drop ship that brings the player (made at load, AP 20,000); placement 7 = the ship that picks the player up at the end (flag 0x40, made by the win step, then frozen by 0x800A4070 and moved only by cutscene 2)",
+   "rules": "Handler 0x800A1BD0: team 1 (+0x36), per-tick 0x800A1600, +0x64 0x800A1B58, key 0, animation 0; marks the placement record +0x14 |= 0x80; freezes the fight (M+0x12 = 0xFFFF, M+0x0C |= 0x2400, byte 0x801BA72C = 0) and takes the camera (0x801EAA28 +8 |= 1, the camera's spot from the player's). Per-tick 0x800A1600 plays a key table at 0x800AAFF0 (16 bytes a key: +0..+5 movement x / y / z, +8 length in passes, +0xA action, +0xB line index into 0x800AB0F4 (255 none), +0xC / +0xD angles, +0xE sound, +0xF animation). Keys 1-13: 20, 40 (line 148), 80, 40, 40, 40 (line 151), 20 (sound 183, action 1: lower the player), 1 (action 2: let go), then 20, 40, 40, 120, 900 with action 9 (fly off; the ship removes itself, 0x8007EE04, once past +/-32,000 on x or z). Shot down (+0x49 not 255) it falls 50 a pass to the floor and blows up (0x8007B0D8 with 0x800AB0D0).",
+   "src": "code"
   },
   {
    "type": 2,
-   "kind": "prop",
+   "kind": "carrier",
    "role": "prop",
-   "note": "placement 4 (AP 20,000, flag 0x40)"
+   "note": "placement 4 (flag 0x40, AP 20,000) = Toll-Keeper's drop ship. Made by cutscene 1 (the cutscene 'takes' it); its own key table then drops Toll-Keeper (placement 5)",
+   "rules": "Handler 0x800A22E0: team 2, per-tick 0x800A1CDC, +0x64 0x800A2268. The same key player as type 1 with an 18-byte key table at 0x800AB0F8 (line byte +0xC into 0x800AB22C). Keys 1-14: 20, 40, 80, 40, 40, 40, 20 (sound 183), 15 with action 1 and argument 5 (0x800A20FC: makes placement 5 if it is not made yet, clears its flag 0x40, puts it at the ship's spot, its +0x4C = 20, +0x4A / +0x45 = 0x4B, +0x46 = 0xC0, and lowers it), 19 (action 9), 1 (action 2: let go), then 40, 40, 120, 900 with action 9 (fly off, removed past +/-32,000).",
+   "src": "code"
   },
   {
    "type": 3,
@@ -42,10 +55,33 @@
    "note": "placement 5",
    "name": "Toll-Keeper",
    "brain": "0x800AB2E4",
-   "ac": {"record_offset": "0xA514", "model": 209, "team": 2, "team_word": "0x102", "state": "biped", "waypoint_group": 0, "fly_height_range": 3000, "fly_height_from": "own floor", "src": "enemy-ac.md"}
+   "ac": {
+    "record_offset": "0xA514",
+    "model": 209,
+    "team": 2,
+    "team_word": "0x102",
+    "state": "biped",
+    "waypoint_group": 0,
+    "fly_height_range": 3000,
+    "fly_height_from": "own floor",
+    "src": "enemy-ac.md"
+   }
   }
  ],
- "gimmicks": [],
+ "gimmicks": [
+  {
+   "sections": [
+    143,
+    146,
+    147,
+    150
+   ],
+   "kind": "bomb_spot",
+   "handler": 0,
+   "note": "Section handler 0 (0x800A3A70) gives each a controller whose message routine is 0x800A39B4: on message 0x8100 ('used', spec section 3.7) from an object whose +0x0C & 7 is 2 it runs the section's stored event through 0x80090934 (kind 9, b = 0 / 1 / 2 / 3: the mission's event hook with that number), plays its sound byte +7 (0 here) and, as byte +6 is 1, clears its own controller (once)",
+   "src": "code + data"
+  }
+ ],
  "points": [
   {
    "points": [
@@ -54,8 +90,27 @@
     10,
     11
    ],
-   "role": "bomb",
-   "note": "touch all four: each calls hook +0x08 with 0-3, counter 0x800AB828"
+   "role": "marker",
+   "note": "Point type 1 (class 0xF4, watcher shape, handler 0x800A3B74 → per-tick 0x800A3AA8): count byte +0x23 = 0, so they never remove themselves. The event hook removes point 8 + n (+0x06 = -1) when bomb n is set. One marker per bomb spot (likely shown on the radar, guess)",
+   "src": "code"
+  },
+  {
+   "points": [
+    0,
+    1,
+    2
+   ],
+   "role": "area",
+   "note": "point type 3, handler 0x800A4038 → 0x800A3CEC (area boxes, as m1; not compared)",
+   "src": "data"
+  },
+  {
+   "points": [
+    29
+   ],
+   "role": "sound",
+   "note": "point type 2, handler 0x800A3CB4 → 0x800A3BD4 (sound box, as m1; not compared)",
+   "src": "data"
   }
  ],
  "objectives": [
@@ -78,29 +133,121 @@
  ],
  "fail": [
   {
-   "id": "clock",
+   "id": "cannon",
    "fail_when": {
     "timer_left_le": 10
    },
-   "note": "the cannon fires: flash, cutscene 0x100, COM 158"
+   "note": "the cannon fires: flash, cutscene 0, fade, COM 158, end 0x100"
   }
  ],
  "events": [
   {
-   "id": "clock",
+   "id": "fade_in",
    "when": {
-    "ticks_after_control": 0
+    "ticks_after_load": 0
    },
    "do": [
     {
-     "start_timer": {
-      "ticks": 6600
+     "fade": {
+      "ticks": 20,
+      "from": "black"
      }
     }
    ],
    "once": true,
    "src": "code",
-   "note": "started when the intro ends; 6,600 ticks = 5:00 on the HUD"
+   "note": "0x800A5544-0x800A555C: the counter 0x800AB890 (0 in the file) is passed to the fade-in 0x80090FF4 every pass and raised by 1 up to 0x1000 (the routine fades over its first 20 values)"
+  },
+  {
+   "id": "freeze",
+   "when": {
+    "ticks_after_load": 0
+   },
+   "do": [
+    {
+     "note": "fight frozen: byte 0x801BA72C = 0, M+0x12 = 0xFFFF, M+0x0C |= 0x2400 (the same freeze as the start sequence's tick 0, no line)"
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A55B0-0x800A55DC: byte 0x800AB88C is 1 in the file and cleared here, so this runs on the first pass only. The drop ship's handler does the same freeze when it is made"
+  },
+  {
+   "id": "drop",
+   "when": {
+    "ticks_after_load": 0
+   },
+   "do": [
+    {
+     "note": "the drop ship (placement 6) flies its keys: line 148 about 21 passes in, line 151 about 221, the player is lowered from about 261 (sound 183) and let go about 281 (pass counts from the key lengths; the exact first pass not watched)"
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "type 1 per-tick 0x800A1600, key table 0x800AAFF0"
+  },
+  {
+   "id": "clock",
+   "when": {
+    "after_event": "drop"
+   },
+   "do": [
+    {
+     "start_timer": {
+      "ticks": 6600,
+      "message": 139,
+      "code": "0x100"
+     }
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A5560-0x800A558C: when M+0x12 is 0xFFFE (only the drop ship's let-go key writes that, 0x800A1AE8) the hook sets M+0x12 = 0 and byte 0x801BA72C = 1 and starts the clock (0x80090FD8(6600, 0x100, 139)). This pass is control. 6,600 ticks = 5:00 on the HUD. Line 139 is empty and the clock never runs out on its own: the cannon step takes over at 10 left"
+  },
+  {
+   "id": "line29",
+   "when": {
+    "ticks_after_control": 30
+   },
+   "do": [
+    {
+     "message": 29
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A5590-0x800A55AC: M+0x12 == 30 (the engine adds 1 a pass, 0x800527D4). Lana: energy is going into the cannon, set the bombs"
+  },
+  {
+   "id": "bomb",
+   "when": {
+    "hook_event": "0..3"
+   },
+   "do": [
+    {
+     "sound": {
+      "id": 77,
+      "at_section": "154 + n"
+     }
+    },
+    {
+     "note": "section 154 + n: clear bit 0x800 of word +0x30 (the bomb shows, guess)"
+    },
+    {
+     "remove_point": "8 + n"
+    },
+    {
+     "set_flag": "bombs + 1"
+    },
+    {
+     "message": 162,
+     "box": 0,
+     "note": "163 instead when this makes 4"
+    }
+   ],
+   "once": false,
+   "src": "code",
+   "note": "Event hook 0x800A47B4 with n = 0-3 (from the bomb spots, sections 143 / 146 / 147 / 150): 0x800A47F8 / 0x800A4844 / 0x800A4890 / 0x800A48DC, then 0x800A4924-0x800A4968: count 0x800AB828 + 1, COM 162 ('bomb planted'), or COM 163 ('all bombs planted') when the count is 4"
   },
   {
    "id": "bombs_4",
@@ -109,21 +256,89 @@
    },
    "do": [
     {
-     "message": 30
-    },
-    {
-     "cutscene": 1,
-     "note": "takes placement 4"
-    },
-    {
-     "note": "Toll-Keeper (5) appears; COM 98, 31, 32"
+     "note": "the Toll-Keeper clock 0x800AB830 = 360, the bomb count = -1"
     }
    ],
    "once": true,
-   "src": "code"
+   "src": "code",
+   "note": "0x800A571C-0x800A5740"
   },
   {
-   "id": "win",
+   "id": "line30",
+   "when": {
+    "ticks_after": {
+     "event": "bombs_4",
+     "ticks": 160
+    }
+   },
+   "do": [
+    {
+     "message": 30
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A5744-0x800A5768: the clock loses 1 a pass (0x800A57A4); line 30 at 200. Lana: an unknown unit is coming"
+  },
+  {
+   "id": "tollkeeper_in",
+   "when": {
+    "ticks_after": {
+     "event": "bombs_4",
+     "ticks": 360
+    }
+   },
+   "do": [
+    {
+     "cutscene": 1
+    },
+    {
+     "message": 98
+    },
+    {
+     "note": "the line clock 0x800AB888 = 0"
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A5770-0x800A579C: at 0. Cutscene 1 makes placement 4 (Toll-Keeper's drop ship), whose keys then drop placement 5 (Toll-Keeper). Line 98 is his pilot's taunt"
+  },
+  {
+   "id": "line31",
+   "when": {
+    "ticks_after": {
+     "event": "tollkeeper_in",
+     "ticks": 120
+    }
+   },
+   "do": [
+    {
+     "message": 31
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A57B4-0x800A57F4: the clock 0x800AB888 counts up 1 a pass only while the win clock is below 0 (Toll-Keeper alive); line 31 at 120 (Lana names Toll-Keeper)"
+  },
+  {
+   "id": "line32",
+   "when": {
+    "ticks_after": {
+     "event": "tollkeeper_in",
+     "ticks": 240
+    }
+   },
+   "do": [
+    {
+     "message": 32
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A5800-0x800A5820: line 32 at 240, then the clock is -1 (Lana: no pick-up while he is around, beat the clock). Both dropped if he is already down"
+  },
+  {
+   "id": "tollkeeper_down",
    "when": {
     "destroyed": [
      5
@@ -134,27 +349,88 @@
      "raven_beaten": 29
     },
     {
+     "note": "win clock 0x800AB834 = 220"
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A5828-0x800A5854: placement 5's record byte (0x801E6824) is 3 while the win clock is -1"
+  },
+  {
+   "id": "line33",
+   "when": {
+    "ticks_after": {
+     "event": "tollkeeper_down",
+     "ticks": 40
+    }
+   },
+   "do": [
+    {
      "stop_timer": true
     },
     {
      "message": 33
-    },
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A585C-0x800A5888: the win clock loses 1 a pass; at 180 M+0x14 = 0 (clock stopped) and line 33 (Lana: coming to pick you up)"
+  },
+  {
+   "id": "fade_out",
+   "when": {
+    "ticks_after": {
+     "event": "tollkeeper_down",
+     "ticks": 160
+    }
+   },
+   "do": [
+    {
+     "fade": {
+      "ticks": 60,
+      "to": "black"
+     }
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A58E4-0x800A5918: while the win clock is 60 ... 1 the fade bytes 0x801BA7C0-C2 = (60 - clock) x 8, held to 255, mode byte 0x801BA7C3 = 2 (fully dark about 28 passes before the end; 'to black' is a guess from the rising value)"
+  },
+  {
+   "id": "win",
+   "when": {
+    "ticks_after": {
+     "event": "tollkeeper_down",
+     "ticks": 220
+    }
+   },
+   "do": [
     {
      "spawn": [
       7
      ]
     },
     {
+     "freeze": [
+      7
+     ]
+    },
+    {
      "cutscene": 2,
-     "code": "0x102"
+     "code": "0x102",
+     "hook": "0x800A52CC"
     },
     {
      "end": "complete",
      "code": "0x80"
+    },
+    {
+     "note": "M+0x10 = 1 (meaning not read); win clock -2"
     }
    ],
    "once": true,
-   "src": "code"
+   "src": "code",
+   "note": "0x800A5890-0x800A58E0: at 0. The pick-up ship (placement 7) is made and frozen (0x800A4070(7)); cutscene 2 (300 ticks) moves it; byte 0x801BA7C4 = 0; end 0x80 with no line 153"
   },
   {
    "id": "cannon",
@@ -163,14 +439,73 @@
    },
    "do": [
     {
-     "note": "screen flash"
+     "stop_timer": true
+    },
+    {
+     "note": "cannon stage 0x800AB82C = 1"
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A55E0-0x800A5618: guard byte 0x800AB894 (1 in the file) is set and M+0x14 - 1 is below 10 (1 ... 10 ticks left): the guard is cleared, M+0x14 = 0 (clock stopped before it runs out), stage 1"
+  },
+  {
+   "id": "cannon_fires",
+   "when": {
+    "after_event": "cannon"
+   },
+   "do": [
+    {
+     "note": "screen flash: two screen rectangles (0x8005CCF0: 0x150, 0, 16, 64 and 0x170, 0, 16, 64, colour 16 / 8)"
+    },
+    {
+     "music": 20
+    },
+    {
+     "note": "word +0x10 of the record at 0x800AE67C = 0"
     },
     {
      "cutscene": 0,
-     "code": "0x100"
+     "code": "0x100",
+     "hook": "0x800A4980"
     },
     {
-     "message": 158
+     "note": "byte 0x801BA7C4 = 0, stage 2"
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A5630-0x800A56B8 (stage 1)"
+  },
+  {
+   "id": "cannon_fade",
+   "when": {
+    "after_event": "cannon_fires"
+   },
+   "do": [
+    {
+     "fade": {
+      "ticks": 17,
+      "from": "black"
+     }
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A56BC-0x800A56F8: stages 2-18, one a pass: fade bytes = (18 - stage) x 16, held to 255, mode 1 (the same fade-in as m4's after its film)"
+  },
+  {
+   "id": "cannon_failed",
+   "when": {
+    "ticks_after": {
+     "event": "cannon_fires",
+     "ticks": 17
+    }
+   },
+   "do": [
+    {
+     "message": 158,
+     "box": 200
     },
     {
      "end": "failed",
@@ -179,41 +514,68 @@
    ],
    "once": true,
    "src": "code",
-   "note": "guard byte 0x800AB894 starts at 1, so it always runs at time-out"
+   "note": "0x800A56FC-0x800A5718: stage 19; stage back to 0"
   }
  ],
  "cutscenes": [
   {
    "n": 0,
+   "code": "0x100",
+   "played_by": "cannon_fires",
    "ticks": 290,
-   "takes": []
+   "takes": [],
+   "hook": "0x800A4980",
+   "hook_does": "draws the cannon's shot from the map's extra models 72-74 (0x800A4694, 0x800A44D8) and its sounds: film only"
   },
   {
    "n": 1,
+   "played_by": "tollkeeper_in",
    "ticks": 310,
    "takes": [
     4
-   ]
+   ],
+   "note": "code word 1, no hook (a1 is left over from earlier, not read). Makes Toll-Keeper's drop ship; Toll-Keeper himself comes from the ship's keys"
   },
   {
    "n": 2,
+   "code": "0x102",
+   "played_by": "win",
    "ticks": 300,
    "takes": [
     7
-   ]
+   ],
+   "hook": "0x800A52CC",
+   "hook_does": "smoke puffs (0x8008CA14) at random spots and sounds (0x800A4F10 / 0x800A4F34 / 0x800A5250 / 0x800A4FA4 not read): film only"
   }
  ],
  "effects": [
   {
+   "kind_was": "bomb_model",
+   "sections": [
+    154,
+    155,
+    156,
+    157
+   ],
+   "kind": "show_sections",
+   "note": "The planted bombs. The event hook clears bit 0x800 of section word +0x30 on section 154 + n when bomb n is set (probably 'not drawn' until then, guess) and plays sound 77 at its spot (0x80052D88)",
+   "src": "code"
+  },
+  {
    "kind": "extra_models",
-   "note": "map extra chunk models 72-74, drawn by the module (0x800A44D8 / 0x800A4694) in the cannon sequence"
+   "note": "map extra chunk models 72-74, drawn by cutscene 0's hook (0x800A44D8 / 0x800A4694): the cannon's shot"
+  },
+  {
+   "kind": "screen_flash",
+   "note": "two screen rectangles when the cannon fires (0x800A5638-0x800A567C)"
   }
  ],
  "raven": [
   {
    "placement": 5,
    "arena_rank": 29,
-   "name": "Toll-Keeper"
+   "name": "Toll-Keeper",
+   "when": "on the kill pass (0x800A5850)"
   }
  ],
  "results": {
@@ -223,14 +585,23 @@
   "next_mission": null
  },
  "unsure": [
-  "Outline: built from missions.md \"How each mission is won\" (every-tick hook read) and the data half; delays, radio timing and cutscene contents still to read.",
-  "How placement 5 is made (cutscene 1 takes 4; ACR thought 4 and 5).",
-  "Delays between the win steps (ACR: 220 ticks with a fade)."
+  "Player start: placement 0 (guess); in practice the drop ship carries the player in from its own spot.",
+  "Who first sets M+0x12 = 0xFFFE: only the drop ship's let-go key was found writing it (0x800A1AE8); that control is exactly that pass rests on it.",
+  "Pass numbers of lines 148 / 151 / the let-go are added up from the key lengths, not watched (live test).",
+  "Section word +0x30 bit 0x800 on the bomb models: taken to be 'hidden', not checked in the renderer.",
+  "The drop ships' movement keys (x / y / z steps scaled by the key's progress) are listed by address only; an engine can fly them as a stand-in.",
+  "Toll-Keeper's ship drops him about 14 key-passes after it appears; whether cutscene 1 runs the ship's keys during the film or only after it was not followed.",
+  "Fade colours: 'from black' / 'to black' are read from the value rising or falling, not from the renderer's mode byte (1 and 2).",
+  "M+0x10 = 1 at the win and the record at 0x800AE67C +0x10 = 0 at the cannon: meaning not read.",
+  "Point handlers 2 and 3 (sound box, area boxes) assumed to be m1's code, not compared."
  ],
  "src": {
   "objectives": "code",
-  "events": "code (missions.md)",
-  "units": "code (survey) + data",
-  "player": "guess"
- }
+  "events": "code (read in full, 2026-12-07)",
+  "units": "code + data",
+  "points": "code + data",
+  "player": "code (drop) + guess (start)"
+ },
+ "start_sequence": false,
+ "start_sequence_src": "code: no jal 0x8009105C in module 15. The opening is the drop ship (placement 6, type 1) instead: it freezes the fight itself and shows lines 148 and 151 from its own key table (byte table 0x800AB0F4 = 148, 151). So line 151 is not only shown from inside 0x8009105C, as spec section 3.1 says: m3's drop ship shows it too."
 }

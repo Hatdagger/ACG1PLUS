@@ -3,16 +3,25 @@
  "game": "moa",
  "slot": 13,
  "name": "Assault Transports",
- "detail": "outline",
+ "detail": "full",
  "data": "moa-m13.json",
  "module": {
-  "every_tick": "0x800A4FA0"
+  "every_tick": "0x800A4FA0",
+  "init": "0x800A4F14",
+  "event": "0x800A4F50 (a truck escapes)",
+  "results": "0x800A4F0C (stub)",
+  "on_destroy": "0x800A4F0C (stub)",
+  "map_setup": "0x800A4F0C (stub)",
+  "note": "Module FDAT 65 (2026-12-07). Header 0x800A0DD0: types 1-4 at +0x24..+0x30 (0x800A2C74, 0x800A30EC, 0x800A3FC0, 0x800A4964), point handlers at +0xA8 / +0xB0 (0x800A4B50, 0x800A4ED4); no section handlers. State words (file values): 0x800AABEC reinforcement list (11-14), 0x800AABFC escape done 0, 0x800AAC00 win clock 0, 0x800AAC04 reinforcements made 0, 0x800AAC08 first-pass freeze byte 1, 0x800AAC0C fade-in counter 0, 0x800AABB4 'ship still carrying' 1.",
+  "hook_gate": "The hook runs only while M+0x0C has none of 0x381 and the player's AP is not 0. It never calls the start sequence 0x8009105C."
  },
  "player": {
   "start": {
    "placement": 0,
    "src": "guess"
-  }
+  },
+  "drop": "The drop ship (placement 15) carries the player, lowers it and lets go (M+0x12 = 0xFFFE), as m3 (moa-m03.json player.drop)",
+  "src": "code (0x800A4378)"
  },
  "units": [
   {
@@ -38,9 +47,11 @@
   },
   {
    "type": 4,
-   "kind": "prop",
-   "role": "cutscene",
-   "note": "placement 15: flyover, takes the camera on spawn and removes itself"
+   "kind": "carrier",
+   "role": "prop",
+   "note": "placement 15 (AP 20,000) = the drop ship that brings the player. It was read before as a flyover that takes the camera: it is m3's drop ship. It removes itself once past +/-32,000, so it never holds up the 'everything destroyed' win",
+   "rules": "Handler 0x800A4964 = m3's type-1 handler (compared, only addresses differ), per-tick 0x800A4378 = m3's 0x800A1600 with two changes: the let-go key also clears word 0x800AABB4, and while that word is set (from load until the let-go) every pass also calls 0x800A409C, a small sequence player of this module (16-byte steps at 0x800AA9C4, clocks 0x800AAAC4, step numbers 0x800AAACC, point-based; likely the camera showing the trucks during the drop, not decoded). Key table 0x800AAAD4: m3's keys except key 1 lasts 140 passes (m3: 20); line table 0x800AABDC = 92, 151. So line 92 about 141 passes in, 151 about 321, let-go about 381 (worked out, not watched)",
+   "src": "code"
   }
  ],
  "gimmicks": [],
@@ -51,6 +62,9 @@
     5
    ],
    "role": "route"
+  },
+  {
+   "note": "point handlers 0x800A4B50 / 0x800A4ED4 not read"
   }
  ],
  "objectives": [
@@ -73,6 +87,64 @@
  ],
  "events": [
   {
+   "id": "fade_in",
+   "when": {
+    "ticks_after_load": 0
+   },
+   "do": [
+    {
+     "fade": {
+      "ticks": 20,
+      "from": "black"
+     }
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A4FE0-0x800A4FFC, counter 0x800AAC0C, as m3"
+  },
+  {
+   "id": "freeze",
+   "when": {
+    "ticks_after_load": 0
+   },
+   "do": [
+    {
+     "note": "fight frozen (byte 0x801BA72C = 0, M+0x12 = 0xFFFF, M+0x0C |= 0x2400), as m3"
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A5020-0x800A5048, byte 0x800AAC08"
+  },
+  {
+   "id": "drop",
+   "when": {
+    "ticks_after_load": 0
+   },
+   "do": [
+    {
+     "note": "the drop ship (placement 15) flies its keys: line 92 (Lana: the trucks must not reach the tunnel), then 151, then lets the player go"
+    }
+   ],
+   "once": true,
+   "src": "code"
+  },
+  {
+   "id": "control",
+   "when": {
+    "after_event": "drop"
+   },
+   "do": [
+    {
+     "note": "M+0x12 = 0, byte 0x801BA72C = 1"
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A5000-0x800A501C: M+0x12 is 0xFFFE. No clock in this mission"
+  },
+  {
    "id": "reinforce",
    "when": {
     "left_below": 8
@@ -87,11 +159,13 @@
       12,
       13,
       14
-     ]
+     ],
+     "note": "list 0x800AABEC"
     }
    ],
    "once": true,
-   "src": "code"
+   "src": "code",
+   "note": "0x800A50A4-0x800A5130: each pass from the first (not only after control) the hook counts placements 4-63 with type not -1 and byte +0 not 3. Fewer than 8 (and not 0) with the list not made yet: line 93 (Lana: reinforcements) and the four made. 12 records count at the start (trucks 4-6, MTs 7-10, the unmade 11-14, the ship 15), so 5 must go: in play the ship (once it has flown off) and 4 of the 7 trucks and MTs (worked out, not watched)"
   },
   {
    "id": "escape",
@@ -100,7 +174,8 @@
    },
    "do": [
     {
-     "message": 158
+     "message": 158,
+     "box": 200
     },
     {
      "end": "failed",
@@ -109,12 +184,29 @@
    ],
    "once": true,
    "src": "code",
-   "note": "flag 0x800AABFC; the truck is removed"
+   "note": "Event hook 0x800A4F50 with 0 (a truck at its route's end), once (0x800AABFC). Removing the truck is the truck's own code"
+  },
+  {
+   "id": "all_down",
+   "when": {
+    "all_destroyed": true
+   },
+   "do": [
+    {
+     "note": "win clock 0x800AAC00 = 1"
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A50A4-0x800A50B8: the count is 0"
   },
   {
    "id": "win",
    "when": {
-    "all_destroyed": true
+    "ticks_after": {
+     "event": "all_down",
+     "ticks": 29
+    }
    },
    "do": [
     {
@@ -127,7 +219,8 @@
     }
    ],
    "once": true,
-   "src": "code"
+   "src": "code",
+   "note": "0x800A5138-0x800A5168: the clock gains 1 a pass; at 30"
   }
  ],
  "cutscenes": [],
@@ -140,13 +233,19 @@
   "next_mission": null
  },
  "unsure": [
-  "Outline: built from missions.md \"How each mission is won\" (every-tick hook read) and the data half; delays, radio timing and cutscene contents still to read.",
-  "Placement 15's camera takeover (M+0x12 = 0xFFFF, M+0x0C bits 0x2400) while it flies."
+  "Player start: placement 0 (guess); the drop ship carries the player in.",
+  "The drop-time sequence 0x800A409C (tables 0x800AA9C4) not decoded: taken to be a camera move.",
+  "Drop ship timings added up from the key lengths, not watched.",
+  "Init's screen rectangle record not followed.",
+  "Point handlers not read; the trucks' own route code is enemy-units / missions.md 'Routes'."
  ],
  "src": {
   "objectives": "code",
-  "events": "code (missions.md)",
-  "units": "code (survey) + data",
-  "player": "guess"
- }
+  "events": "code (read in full, 2026-12-07)",
+  "units": "code + data",
+  "player": "code (drop) + guess (start)"
+ },
+ "start_sequence": false,
+ "start_sequence_src": "code: no jal 0x8009105C in module 65. As m3 / m5, a drop ship (placement 15) brings the player and shows lines 92 and 151 from its own key table.",
+ "init_does": "0x800A4F14: one screen rectangle record (0x8005CCF0(0x170, 0, 16, 128) with 1, 1, 1); not followed"
 }

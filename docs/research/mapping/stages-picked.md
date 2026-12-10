@@ -202,7 +202,7 @@ replay files yet (the replay engine's load call `0x8004DFDC` in FDAT 206 needs i
 **Does the versus engine mind stages 30–39? (code)** FDAT 204 reads the stage byte `0x8008F5B0` (`lbu -0xA50(…)`)
 in exactly four places: the three loads (`0x8004DFB0`, `0x8004E0A4`, `0x8004E0C0`) and the sprite-page lookup at
 `0x8007FD10` (u16 table `0x8008ADE8`, 40 entries, value 56 for every stage 30–39, like most others). So nothing else
-in the engine depends on the stage number: once the files are there, 30–39 should play (test 362).
+in the engine depends on the stage number: once the files are there, 30–39 should play (test 367).
 
 **In the recomp** (`game/acg_stage_files.c`, called first from the file-load hook in `acg_mission_files.c`): when
 the versus engine loads FDAT 5s + 1 for a stage 30–39 (call `0x8004E0B4`, return `0x8004E0BC`, a0 = 2, a2 =
@@ -210,15 +210,15 @@ the versus engine loads FDAT 5s + 1 for a stage 30–39 (call `0x8004E0B4`, retu
 `content/pp-stages/a2-e<5s+1>.bin` if the tool built one. Each of the three versus loads reads the stage byte
 `0x8008F5B0` again, so a **test switch** (`content/pp-stages/vs-test-stage.txt`, one number 20–39) sets that byte at
 the first load (RTIM, call `0x8004DFB4`) and every versus match plays that stage. Off during netplay. Still to do:
-the versus stage picker listing 30+ (§5 step 4) so the switch can go. Test 362.
+the versus stage picker listing 30+ (§5 step 4) so the switch can go. Test 367.
 
 ## Tests (added to `ROUND1.md`)
 
 - **#360** (needs the owner's PC): after the PP-stage step, versus on Snow Town (PP 35): both ACs start at the
   table-4 spots facing each other, the arena's sound boxes hum, no crash on exit.
-- **#362**: versus on Abandoned Factory (PP 32), Chrome Test Lab (34), Snow Town (35) with the built files: the
+- **#367**: versus on Abandoned Factory (PP 32), Chrome Test Lab (34), Snow Town (35) with the built files: the
   stage loads, both ACs start at the table-4 spots, area boxes and sound boxes work (32 / 35), no crash on exit.
-- **#361**: MoA Pillar Hall (22) through the pack: lit like MoA (set 0 and 3 are shared), area boxes absent on purpose.
+- **#366**: MoA Pillar Hall (22) through the pack: lit like MoA (set 0 and 3 are shared), area boxes absent on purpose.
 
 ## Open
 

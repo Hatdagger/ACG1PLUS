@@ -3,10 +3,17 @@
  "game": "moa",
  "slot": 7,
  "name": "Retrieve Secret Files",
- "detail": "outline",
+ "detail": "full",
  "data": "moa-m07.json",
  "module": {
-  "every_tick": "0x800A48A8"
+  "every_tick": "0x800A48A8",
+  "init": "0x800A474C",
+  "event": "0x800A47D0 (the car escapes)",
+  "results": "0x800A4744 (stub)",
+  "on_destroy": "0x800A4744 (stub)",
+  "map_setup": "0x800A4744 (stub)",
+  "note": "Module FDAT 35 (2026-12-07). Header 0x800A0DD0: types 1-5 at +0x24..+0x34 (0x800A1F40, 0x800A22C4, 0x800A2720, 0x800A31A0, 0x800A31FC), section handlers 0-3 at +0x60..+0x6C (0x800A38BC = m18's door code, 0x800A3DC0 = m18's lift code, both compared; 0x800A3E58 = a switch, routine 0x800A3ADC; 0x800A419C = m11's breakable code, its routine 0x800A3F8C compared with m11's 0x800A1C84), point handlers at +0xA4 / +0xAC (0x800A42B4, 0x800A4638). Helpers: 0x800A4670(n) clears placement n's five routines (frozen), 0x800A46C8(n) runs its type handler again, 0x800A4788 is cutscene 0's hook. State words (file values): 0x800AC158 Lucky Hopper marked 0, 0x800AC15C win done 0, 0x800AC160 car stage 0, 0x800AC164 line clock -1, 0x800AC168 smoke toggle 0.",
+  "hook_gate": "The smoke step runs on every pass, before the gate. The rest runs only while M+0x0C has none of 0x381 and the player's AP is not 0; it calls the start sequence 0x8009105C every pass."
  },
  "player": {
   "start": {
@@ -19,7 +26,7 @@
    "type": 3,
    "kind": "vehicle",
    "role": "target",
-   "note": "placement 5: the Armored Car, drives route points 6>7>8>5>14>15>18>17>16>19>11>12>13"
+   "note": "placement 5 (flag 0x80, AP 3,000): the Armored Car, drives route points 6>7>8>5>14>15>18>17>16>19>11>12>13. Frozen by the hook every pass until the player stands on section 39; then its type handler is run again and it drives. Reaching the route's end calls the event hook with 0 (the escape)"
   },
   {
    "type": 5,
@@ -28,7 +35,17 @@
    "note": "placement 4, optional",
    "name": "Lucky Hopper",
    "brain": "0x800ABC08",
-   "ac": {"record_offset": "0xAE38", "model": 205, "team": 2, "team_word": "0x102", "state": "glider", "waypoint_group": 0, "fly_height_range": 0, "fly_height_from": "target height", "src": "enemy-ac.md"}
+   "ac": {
+    "record_offset": "0xAE38",
+    "model": 205,
+    "team": 2,
+    "team_word": "0x102",
+    "state": "glider",
+    "waypoint_group": 0,
+    "fly_height_range": 0,
+    "fly_height_from": "target height",
+    "src": "enemy-ac.md"
+   }
   },
   {
    "type": 4,
@@ -36,7 +53,18 @@
    "role": "enemy",
    "note": "placements 6-8, 11, 13 (AP 3,500-4,000)",
    "brain": "0x800AB6C4",
-   "ac": {"record_offset": "0xA8F4", "model": 165, "team": 2, "team_word": "0x2", "state": "biped", "waypoint_group": 0, "fly_height_range": 0, "fly_height_from": "target height", "src": "enemy-ac.md", "layer": "five guard units with MT bodies. The mission's own think 0x800A2B20 and per-tick 0x800A2FC4 swap between two records every 10 ticks (20% to the move record 0x800AB6C4, 70% back to the hold record 0x800AB180); while holding it stands, turns to the player 64 a tick and uses weapon 1"}
+   "ac": {
+    "record_offset": "0xA8F4",
+    "model": 165,
+    "team": 2,
+    "team_word": "0x2",
+    "state": "biped",
+    "waypoint_group": 0,
+    "fly_height_range": 0,
+    "fly_height_from": "target height",
+    "src": "enemy-ac.md",
+    "layer": "five guard units with MT bodies. The mission's own think 0x800A2B20 and per-tick 0x800A2FC4 swap between two records every 10 ticks (20% to the move record 0x800AB6C4, 70% back to the hold record 0x800AB180); while holding it stands, turns to the player 64 a tick and uses weapon 1"
+   }
   },
   {
    "type": 2,
@@ -49,11 +77,64 @@
   {
    "type": 1,
    "kind": "prop",
-   "role": "cutscene",
-   "note": "placement 12 (flag 0x40), appears near the route end (a plane? guess)"
+   "role": "vehicle",
+   "note": "placement 12 (flags 0xC0, AP 3,000): the plane by the route's end. Made by the hook when the player reaches section 39 (not by a cutscene); cutscene 0 (the escape) films it and the cutscene's hook raises its object +0x118 by 2 a tick up to 500 (its speed, guess)"
   }
  ],
- "gimmicks": [],
+ "gimmicks": [
+  {
+   "sections": [
+    22,
+    23,
+    25,
+    26,
+    37
+   ],
+   "kind": "door",
+   "handler": 0,
+   "src": "code + data"
+  },
+  {
+   "sections": [
+    39
+   ],
+   "kind": "lift",
+   "handler": 1,
+   "note": "m18's lift code. Standing on it (the player's floor section, object +0x30, is 39) is what starts the car",
+   "src": "code"
+  },
+  {
+   "sections": [
+    40
+   ],
+   "kind": "switch",
+   "handler": 2,
+   "note": "used (message 0x8100 from the player) it calls 0x800A39C4 on the section its link +0x28 names, with its parameter byte (72): likely the lift's call button (not read)",
+   "src": "code (0x800A3ADC)"
+  },
+  {
+   "sections": [
+    170,
+    171,
+    212,
+    213,
+    214,
+    228,
+    229,
+    235,
+    236,
+    239,
+    240,
+    241,
+    242,
+    244
+   ],
+   "kind": "breakable",
+   "handler": 3,
+   "note": "m11's breakable code",
+   "src": "code + data"
+  }
+ ],
  "points": [
   {
    "points": [
@@ -72,6 +153,25 @@
     19
    ],
    "role": "route"
+  },
+  {
+   "points": [
+    22,
+    23
+   ],
+   "role": "smoke",
+   "note": "every pass the hook makes effect 39 (0x8008CE48) at point 22 or 23, alternating (toggle 0x800AC168), moved by rand(64) - 32 on x and z and 32 down: numbers 400, 200, 20, 40, -10, -20, 30, -1, 0, effect +0x16 = 6. Both points sit by the type-2 units 9 / 10 (section 33)",
+   "src": "code (0x800A48C8-0x800A49AC)"
+  },
+  {
+   "points": [
+    0,
+    1,
+    2
+   ],
+   "role": "area",
+   "note": "point type 3 (class 0xF9), not read",
+   "src": "data"
   }
  ],
  "objectives": [
@@ -91,25 +191,44 @@
    "fail_when": {
     "hook_event": 0
    },
-   "note": "the car reached the end of its route"
+   "note": "the car reaches the end of its route"
   }
  ],
  "events": [
   {
-   "id": "car_parked",
+   "id": "smoke",
    "when": {
-    "ticks_after_control": 0
+    "ticks_after_load": 0
    },
    "do": [
     {
-     "note": "the car waits until the player stands in map section 39"
+     "note": "effect 39 at point 22 / 23, alternating each pass"
     }
    ],
-   "once": true,
+   "once": false,
    "src": "code"
   },
   {
-   "id": "chase",
+   "id": "park_car",
+   "when": {
+    "not": {
+     "after_event": "car_go"
+    }
+   },
+   "do": [
+    {
+     "freeze": [
+      5
+     ],
+     "note": "each pass while the car has an object"
+    }
+   ],
+   "once": false,
+   "src": "code",
+   "note": "0x800A4A30-0x800A4A44: placement 5's object slot (record +1) not 0"
+  },
+  {
+   "id": "car_go",
    "when": {
     "player_in_section": [
      39
@@ -120,16 +239,78 @@
      "message": 38
     },
     {
-     "note": "car handler re-run, route restarts at point 6"
+     "note": "placement 5: type handler run again (0x800A46C8): the car drives"
     },
     {
      "spawn": [
       12
      ]
+    },
+    {
+     "note": "car stage 0x800AC160 = 1"
     }
    ],
    "once": true,
-   "src": "code"
+   "src": "code",
+   "note": "0x800A49EC-0x800A4A28: player object +0x30 (0x801E7278) is 39. Line 38: Lana, the airport is ahead, stop him"
+  },
+  {
+   "id": "line_clock",
+   "when": {
+    "all": [
+     {
+      "ticks_after": {
+       "event": "car_go",
+       "ticks": 9
+      }
+     },
+     {
+      "radio_idle": true
+     }
+    ]
+   },
+   "do": [
+    {
+     "note": "line clock 0x800AC164 = 260, stage -1"
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A4A50-0x800A4A7C: the stage gains 1 a pass to 10, then waits for an idle radio (0x80058480)"
+  },
+  {
+   "id": "line39",
+   "when": {
+    "ticks_after": {
+     "event": "line_clock",
+     "ticks": 20
+    }
+   },
+   "do": [
+    {
+     "message": 39
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A4A88-0x800A4AB0: the clock loses 1 a pass; at 240. Lana names Lucky Hopper"
+  },
+  {
+   "id": "line40",
+   "when": {
+    "ticks_after": {
+     "event": "line_clock",
+     "ticks": 140
+    }
+   },
+   "do": [
+    {
+     "message": 40
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "0x800A4ABC-0x800A4AD8: at 120; clock -2"
   },
   {
    "id": "hopper_down",
@@ -144,31 +325,8 @@
     }
    ],
    "once": true,
-   "src": "code"
-  },
-  {
-   "id": "escape",
-   "when": {
-    "hook_event": 0
-   },
-   "do": [
-    {
-     "note": "car stopped"
-    },
-    {
-     "cutscene": 0,
-     "code": "0x900"
-    },
-    {
-     "message": 158
-    },
-    {
-     "end": "failed",
-     "code": "0x100"
-    }
-   ],
-   "once": true,
-   "src": "code"
+   "src": "code",
+   "note": "0x800A4AE0-0x800A4B0C. No line"
   },
   {
    "id": "win",
@@ -179,8 +337,7 @@
    },
    "do": [
     {
-     "message": 153,
-     "box": 200
+     "message": 153
     },
     {
      "end": "complete",
@@ -188,16 +345,56 @@
     }
    ],
    "once": true,
-   "src": "code"
+   "src": "code",
+   "note": "0x800A4B10-0x800A4B50: line 153 in box 0 here (not 200)"
+  },
+  {
+   "id": "escape",
+   "when": {
+    "hook_event": 0
+   },
+   "do": [
+    {
+     "freeze": [
+      5
+     ]
+    },
+    {
+     "note": "player object +0x32 |= 0x8000 during the cutscene"
+    },
+    {
+     "cutscene": 0,
+     "code": "0x900",
+     "hook": "0x800A4788"
+    },
+    {
+     "note": "camera reset"
+    },
+    {
+     "message": 158,
+     "box": 200
+    },
+    {
+     "end": "failed",
+     "code": "0x100"
+    }
+   ],
+   "once": true,
+   "src": "code",
+   "note": "Event hook 0x800A47D0 with 0 (the car's route end), only while no end bit is set and the player has AP"
   }
  ],
  "cutscenes": [
   {
    "n": 0,
+   "code": "0x900",
+   "played_by": "escape",
    "ticks": 404,
    "takes": [
     12
-   ]
+   ],
+   "hook": "0x800A4788",
+   "hook_does": "placement 12's object +0x118 += 2 a tick, up to 500"
   }
  ],
  "effects": [],
@@ -205,7 +402,8 @@
   {
    "placement": 4,
    "arena_rank": 27,
-   "name": "Lucky Hopper"
+   "name": "Lucky Hopper",
+   "when": "on the kill pass; optional"
   }
  ],
  "results": {
@@ -215,14 +413,17 @@
   "next_mission": null
  },
  "unsure": [
-  "Outline: built from missions.md \"How each mission is won\" (every-tick hook read) and the data half; delays, radio timing and cutscene contents still to read.",
-  "COM 39 / 40 name Lucky Hopper (when they play not pinned).",
-  "Which of types 4 / 5 is Lucky Hopper: placement 4 is type 5."
+  "Player start: placement 0 (guess).",
+  "Init's screen rectangle record and the switch's routine 0x800A39C4 not followed.",
+  "Effect 39's look at points 22 / 23 (smoke or fire) not checked in the effect code.",
+  "Cutscene 0's commands not decoded.",
+  "Point handlers 0x800A42B4 / 0x800A4638 not read."
  ],
  "src": {
   "objectives": "code",
-  "events": "code (missions.md)",
-  "units": "code (survey) + data",
+  "events": "code (read in full, 2026-12-07)",
+  "units": "code + data",
   "player": "guess"
- }
+ },
+ "init_does": "0x800A474C: one screen rectangle record (0x8005CCF0(0x160, 0, 32, 64) with 0, 1, 1); what it is for was not followed"
 }
