@@ -74,9 +74,9 @@ Link play uses k 0, which every picked stage has.
 | PP 28 | 0 1 2 3 | A V | nothing |
 | PP 29 | 0 1 2 3 | A V | nothing |
 | PP 31 | 0 2 | A V | **versus + replay written fresh; arena too**: its arena file is built for the wrong address (`stages.md` §1) |
-| PP 32 | 0 2 | A V | **versus: built from its arena file** (§6); replay still to do |
-| PP 34 | 0 2 | A V | **versus: built from its arena file** (§6); replay still to do |
-| PP 35 | 0 2 | A V | **versus: built from its arena file** (§6); replay still to do |
+| PP 32 | 0 2 | A V | **versus + replay: built from its arena file** (§6) |
+| PP 34 | 0 2 | A V | **versus + replay: built from its arena file** (§6) |
+| PP 35 | 0 2 | A V | **versus + replay: built from its arena file** (§6) |
 
 PP's versus engine also only offers stages 20–29 in its menu, and PP's arena list is the table at `0x800BD6D4`
 (`stages.md` §1), so new stages also need menu entries (the recomp's own stage picker, per the owner: pictures
@@ -187,8 +187,12 @@ byte − 2), `0x80193A70` → `0x80199C90`, `0x8019A008` → `0x801A03A0`, `0x80
 pointers `0x801E9B18` / `0x801E84A0`, and both are used twice by their engine). Stage 34 needs none of these.
 
 **Not built:** stage 30 (uses `0x801AE330`, not matched yet; not a pick) and **31** (its arena file is built for
-`0x801C9DD8` and calls engine routines of another build: Sundown Desert needs a file written fresh). Versus
-**replay** files (k 3, load `0x8008F828`, FDAT 206) can be learned the same way from the k 1 / k 3 pairs: next step.
+`0x801C9DD8` and calls engine routines of another build: Sundown Desert needs a file written fresh). **Versus replay files** (k 3, load `0x8008F828`, calls FDAT 206) are built the same way from the built versus file
+(`--replay`): a second table (versus → replay), learned from all ten stages 20–29, rebuilds every one of the disc's
+ten replay files word for word. It also confirms two §6 guesses: the replay files' versus twins include `0x8006A1E0`,
+`0x80086C9C` and `0x801E8480`. Words moved by the switch-arm rule in the first step are moved again in the second
+(a versus file's small displacements can't be told from field offsets on their own). The recomp doesn't serve the
+replay files yet (the replay engine's load call `0x8004DFDC` in FDAT 206 needs its own check words).
 
 **In the recomp** (`game/acg_stage_files.c`, called first from the file-load hook in `acg_mission_files.c`): when
 the versus engine loads FDAT 5s + 1 for a stage 30–39 (call `0x8004E0B4`, return `0x8004E0BC`, a0 = 2, a2 =
