@@ -7,7 +7,11 @@
  * content/pp-stages/a2-e<5n+1>.bin; this serves it when the engine asks for that entry. The versus replay
  * engine (FDAT 206) does the same with FDAT 5n + 3 (to 0x8008F828; built with --replay).
  *
- * Test switch until the stage picker lists these stages: content/pp-stages/vs-test-stage.txt with a stage number
+ * SELECT MAP (menu, FDAT 201): the map byte 0x8003BCDC is the stage; the arrows step it by one and wrap 29 -> 20 /
+ * 20 -> 29, then call 0x800A777C, which loads MENU_TIM stage + 32 as the preview. A pre-hook there moves the byte on to
+ * the next stage that can be played: 20-29, then each 30-39 whose versus file is built (stages-picked.md §7).
+ *
+ * Test switch (kept for now, overrides the picker): content/pp-stages/vs-test-stage.txt with a stage number
  * (20-39) makes every versus match load that stage (the byte is set at the first stage load, the RTIM one).
  *
  * Project Phantasma USA addresses; the code words around each call are checked first, so another module or disc
@@ -18,6 +22,7 @@
 #include "acg_stage_files.h"
 
 #include "cpu_state.h"
+#include "func_override.h"
 #include "mod_netplay.h"
 #include "mod_plugins.h"   /* psx_mod_read/write_* */
 
@@ -141,4 +146,57 @@ int acg_stage_files_load(struct CPUState* cpu)
     }
 
     return serve_code(cpu, psx_mod_read_byte(VS_STAGE_BYTE), 1u, VS_CODE_DEST, "versus");
+}
+
+/* ---- SELECT MAP: list the built stages 30-39 after 20-29 -------------------------------------------------- */
+
+#define MENU_MAP_BYTE   0x8003BCDCu
+#define MENU_PREVIEW    0x800A777Cu   /* preview reload; reads the map byte at 0x800A77B4 */
+
+static int built(int stage)
+{
+    if (stage >= 20 && stage < 30) return 1;
+    if (stage < 30 || stage >= 40) return 0;
+    char name[24];
+    snprintf(name, sizeof name, "a2-e%03d.bin", 5 * stage + 1);
+    FILE* f = open_stage_file(name, "rb");
+    if (f) fclose(f);
+    return f != NULL;
+}
+
+static int step(int from, int dir)   /* next playable stage from `from` in direction dir, wrapping 20..39 */
+{
+    int s = from;
+    for (int n = 0; n < 20; n++) {
+        s += dir;
+        if (s > 39) s = 20;
+        if (s < 20) s = 39;
+        if (built(s)) return s;
+    }
+    return from;
+}
+
+static int s_last = -1;
+
+static int preview(struct CPUState* cpu)
+{
+    (void)cpu;
+    if (psx_mod_netplay_is_active()) return 0;
+    if (psx_mod_read_word(0x800A77B4u) != 0x9045BCDCu || psx_mod_read_word(0x800A77C0u) != 0x24A50020u) return 0;
+    const int cur = psx_mod_read_byte(MENU_MAP_BYTE);
+    int want = cur;
+    if (s_last >= 20 && s_last < 40) {
+        if (cur == s_last + 1 || (s_last == 29 && cur == 20)) want = step(s_last, +1);       /* Right */
+        else if (cur == s_last - 1 || (s_last == 20 && cur == 29)) want = step(s_last, -1);  /* Left */
+    }
+    if (want != cur) psx_mod_write_byte(MENU_MAP_BYTE, (uint8_t)want);
+    s_last = want;
+    return 0;                                     /* the game's routine loads the picture for the byte */
+}
+
+PSX_MOD_CONSTRUCTOR(acg_stage_files_register)
+{
+    static const uint32_t words[2] = { 0x27BDFFE8u, 0xAFBF0010u };
+    if (func_override_add_guarded("acg:stages:select-map", MENU_PREVIEW, preview, words, 2, 0) != FO_OK)
+        note("could not register the SELECT MAP hook");
 }
