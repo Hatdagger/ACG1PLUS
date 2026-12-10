@@ -226,17 +226,60 @@ unless AC + 0x3D is 0x10, clears AC + 0x18 / 0x1A / 0x1C first.
 | 205 | arena | `0x80074854` |
 | 206 | (replay) | `0x80072BF0` |
 
-**Only 17 of the 57 animations are started through it**, the same 17 in the missions, VS and arena engines:
-**1, 2, 3, 4, 5, 6, 8, 9, 11, 12, 14, 15, 16, 17, 18, 19, 56** (34 calls in VS). They come in start / loop pairs:
-each walk or strafe direction has one call site that starts the first number and one that moves on to the second
-(2→3, 4→5, 6, 14→15, 16→17, 18→19, 8 / 9, 11 / 12), which fits Lane 2's walks (2 / 4 / 6 / 9 / 12) and back starts
-(14 / 16 / 18). Animation 1 (two calls, a2 from a register) is likely the stand / idle; 56 (VS `0x8007CAE8`,
-`0x8007E7B8`) is started outside the walking code (likely landing or kneel; not named yet).
+This routine is one of several thin wrappers round the two low setters `0x8004D038` (cut) and `0x8004D13C`
+(cross-fade; both write AC + 0x64 and its time). §8b follows every wrapper back to the code that picks the number.
 
-The VS calls sit in two blocks: `0x8007B8D8`–`0x8007BFF8` (one pair per direction) and a switch at
-`0x8007C450`–`0x8007C664` (one case per direction, each also writing 0x200 to the cross-fade step AC + 0x72).
-The other 40 animations (boost, jump, fire poses, hit reactions, blade, ...) must be written another way (direct
-stores to AC + 0x64: VS has 21 `sw` / 5 `sh` at that offset, or the second layer AC + 0x65). That is the next step.
+## 8b. The 57 animations by AC state (2026-12-10, static, PP USA, VS engine; missions and arena the same)
+
+**How the choice is made.** At match start the VS engine (`0x8007B250`–`0x8007B298`) gives each AC one of two
+**movement kits**, function pointers on the AC object (+0x50 set state, +0x54, +0x58, +0x5C hit reaction):
+body frame 0 / 3 (two-legged, two-legged Human PLUS; player block +0x280) gets kit A (`0x8007D200`: set-state
+routine **`0x8007B42C`**), frame 1 / 2 (caterpillar, four-legged) gets kit B (`0x8007F13C`: **`0x8007D8B8`**). Both share
+the hit reaction `0x80079FE8`. The set-state routine is called with the wanted **AC state** (+0x3C, the state byte
+of `battle-system.md`) and switches on it (table `0x80049654`, 130 entries, `0x8007B87C`); each case starts that
+state's animation. Kit B starts the same numbers with a softer cross-fade (256 in place of 512) and has no
+boost-from-walk step. The missions (202) and arena (205) engines start exactly the same set of numbers.
+
+**Walk directions.** States 1–8 are the eight walk directions; each has a **start** animation played once, then a
+**loop** (the case starts the loop once the start has run out, `0x8004D174`). Live check 2026-11-28 saw 1 then 2 while
+walking forward. Which of 4 / 5 is left or right, and of 2 / 3, 7 / 8, is `?` (by order: left first).
+
+| Anim | State | What | Where it is started (VS) |
+|---|---|---|---|
+| 0 | 0 | **Stand** | `0x80072AF0` (case 0 `0x8007C008`) |
+| 1 / 2 | 1 | Walk **forward**: start / loop | case `0x8007B884` |
+| 3 / 4 | 2 | Walk forward-left `?`: start / loop | case `0x8007B980` |
+| 5 / 6 | 3 | Walk forward-right `?`: start / loop | case `0x8007BA70` |
+| 8 / 9 | 4 | Walk left `?`: start / loop | case `0x8007BE30` |
+| 11 / 12 | 5 | Walk right `?`: start / loop | case `0x8007BEF0` |
+| 14 / 15 | 6 | Walk **back**: start / loop | case `0x8007BB60` |
+| 16 / 17 | 7 | Walk back-left: start / loop (Lane 2) | case `0x8007BC50` |
+| 18 / 19 | 8 | Walk back-right: start / loop (Lane 2) | case `0x8007BD40` |
+| 21 | 10 | One-shot move with root motion (`0x80072BC8`, cross-fade 512; movement mode 3) `?` which move | case `0x8007C0D8` |
+| 22 | 64 (0x40) | **Jump take-off** | `0x80072FE8`, case `0x8007C174` |
+| 23 | 96 (0x60) | **Landing** (standing still; landing while a direction is held goes straight back to that walk loop) | `0x80072B5C`, case `0x8007C3C4` |
+| 36 | 97 (0x61) | **Heavy landing** `guess` (the second landing state) | `0x80072B5C`, case `0x8007C7B0` |
+| 26 / 27 / 28 / 29 / 32 / 33 / 34 / 35 | 0x41 | **In the air** after leaving the ground, by direction: forward / back / dir 4 / dir 5 / dir 2 / dir 3 / dir 7 / dir 8 (from the walk or boost playing at that moment, table `0x80049524`) | `0x80077CE8` (sets state 0x41) |
+| 30 / 31 | 0x49 / 0x4A | In the air out of animation 21: 30 when movement mode +0x3D = 2, else 31 | `0x8007B668` |
+| 24 | 0x41 | In the air out of the kneel (45 / 46) | `0x8007B700` |
+| 48 / 52 / 53 / 50 / 51 / 49 / 54 / 55 | 48–55 (0x30–0x37) | **Ground boost**, by the walk direction it starts from (states 1 → 48, 2 → 49, … 8 → 55; table `0x80049604`). Anim: forward 48, back 49, dir 4 50, dir 5 51, dir 2 52, dir 3 53, dir 7 54, dir 8 55 | `0x80077D94`, `0x8007B7B4`–`0x8007B850` (kit A only) |
+| 56 | 32 (0x20) | **Blade, ground slash** | case `0x8007CA68` (`blade.md`) |
+| 47 | 33 (0x21) | **Blade, air slash** | `0x80073B00`, case `0x8007CB34` |
+| 45 / 46 | 34 / 35 (0x22 / 0x23) | **Kneel for a back cannon** (left / right cannon; number = aim table + 42, kept in player block +0x1A) and standing up from it | cases `0x8007CB98` / `0x8007CBE0` (`back-cannons-quad-cat.md` §3.8) |
+| 37 / 39 / 38 / 40 | 128 (0x80) | **Hit stagger**, by the quarter the hit came from (quarter 0 / 1 / 2 / 3 of the hit angle; which is front `?`) | hit reaction `0x8007A2F0`–`0x8007A3CC` |
+| 41 / 43 / 42 / 44 | 129 (0x81) | **Big or airborne hit**, same four quarters (AC in the air, or the hit's knock below −29) | `0x8007A1E4`–`0x8007A2E0` |
+| 7, 10, 13, 20, 25 | – | **Started by no code found** in any fight engine (each sits after a walk pair: likely unused stop / turn moves left in the archive) | – |
+
+States 9 and 65–75 (0x41–0x4B, rising and falling) start no animation of their own: the air animation chosen
+on leaving the ground keeps playing. States 128 / 129 also re-start whatever +0x64 already holds when set from
+elsewhere. Earlier live reading (`animation-fields.md`: 1 → 37 / 41 / 23 with states 128 / 129 / 96 while starting to
+walk in AC TEST) fits this table if the AC was being hit and landing at the time (`?` re-check, test 361).
+
+**For Kaze "Both sides" and ACR:** the walk / boost / air / hit groups are the same for every two-legged and
+reverse-joint body, so swapping animation sets is safe as long as both sets have all 57 slots (unused ones included).
+
+Tool: `tools/mapping/pa/anim_calls.py <FDAT.T> [engine]` follows every wrapper of the two setters back to the
+constant (addresses and numbers only).
 
 Tool: `tools/mapping/pa/anim_calls.py <FDAT.T> [engine] [routine]` prints the census (addresses only).
 Live check (test 360): in VS, walk forward, back, left and right and watch AC + 0x64 show 2 / 3, 14 / 15, ... .
