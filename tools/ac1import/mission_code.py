@@ -52,6 +52,11 @@ CHECKED_LOW = {
     0x80089C30: (0x80087BDC, 'same code: AC1 copies 4 bytes from 0x8004C160 (all zero) to sp+16, PP zeroes them '
                              'with BIOS A(0x2B) memset; callback 0x80089B44 pairs 0x80087AF4 (high); first callee '
                              '0x80089ECC is PP 0x80087E60 here and in 0x800889B4 (functions.tsv says 0x80087E88)'),
+    0x8008C2FC: (0x8008A558, 'cutscene play (a0 = flags | cutscene, a1 = callback for 0x100): same steps in the '
+                             'same order: store a1 if 0x100, start 0x8008C178 / PP 0x8008A3E8, per-frame loop with '
+                             'a post-decrement counter (AC1 0x801D0B52, PP state +14), 0x400 wait, 0x200 restore. '
+                             'PP adds a vibration stop (0x800179B0) and a 0x800 branch; the 12 AC1 call sites pass '
+                             '0, 0x100, 0x204, 0x301, 0x600, 0x601 (never 0x800)'),
     # data: AC1 0x801A5DC0 / C4 (globals low). Used the same way as PP 0x801E64E8 / EC in the 0x800784F8 pair
     # above (load the pointer, +7936, pass as stack arg) and in its 156 + 36 mission sites.
     0x801A5DC0: (0x801E64E8, 'global pointer: same use in 0x800784F8 / 0x80076258'),
