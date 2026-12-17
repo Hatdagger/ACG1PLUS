@@ -18,7 +18,8 @@
  "player": {
   "start": {
    "placement": 0,
-   "src": "guess"
+   "src": "data",
+   "note": "Placement 0 (1250, -20250, 1250) stands on lift 221 (box x 750..1750, y -20438..-20000, z 750..1750; checked 2026-12-17). The lift takes the player down during the intro states, moved by the hook's write to its controller (event intro0), not by a film: the four intro films are camera and radio only. `rides_lift` is not written here because that word means a lift a film command moves (m1); an engine needs lift 221 to run from intro0 with the player on it."
   }
  },
  "units": [
