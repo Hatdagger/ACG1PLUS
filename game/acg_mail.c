@@ -274,6 +274,7 @@ static int load_picture(struct CPUState* cpu)
 
 static int loader(struct CPUState* cpu)
 {
+    if (acg_ac1_campaign_page_load(cpu)) return 1;               /* AC1 story: AC1's briefing pages */
     if ((cpu->gpr[4] & 0xFFFFu) != ARCHIVE_MIS || psx_mod_netplay_is_active()) return 0;
     if (cpu->gpr[6] == G_PICT_CB) return load_picture(cpu);
     if (cpu->gpr[6] != G_TEXT_CB) return 0;
@@ -355,6 +356,7 @@ static int moa_mail_due(void)
  * mail must answer yes here, or the Mail screen never opens to deliver it (found in the first run, 2026-12-17). */
 static int due_check(struct CPUState* cpu)
 {
+    acg_ac1_campaign_leave_menu();   /* AC1 story: Phantasma's mission table header back before the mail reads it */
     if (psx_mod_netplay_is_active()) return 0;
     load();
     write_triggers(MAIL_TRIGGERS);
@@ -366,6 +368,7 @@ static int due_check(struct CPUState* cpu)
 static int deliver(struct CPUState* cpu)
 {
     (void)cpu;
+    acg_ac1_campaign_leave_menu();
     if (psx_mod_netplay_is_active()) return 0;
     load();
     write_triggers(MAIL_TRIGGERS);
