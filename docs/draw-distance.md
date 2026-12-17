@@ -126,8 +126,9 @@ All with ASPECT 16:9, DRAW DISTANCE FAR, MODEL DETAIL VERY FAR and FOG DISTANCE 
 | Garage A.C. TEST (engine 202) | not read | runs at 16:9, picture fine |
 
 The game printed `model detail: larger distance in use` in every run, and never `original distance
-for now`: the guard did not have to act. **Not done:** forcing the guard
-(`ACG1PLUS_MODEL_DETAIL_RESERVE=0x20000` is there for it), a side-by-side picture where the detailed
+for now`: the guard did not have to act. Forced (`ACG1PLUS_MODEL_DETAIL_RESERVE=0x20000`, VS
+forest): `buffer 8676 of 135168 bytes used, original distance for now`, the match keeps running,
+peak 96,048. **Not done:** a side-by-side picture where the detailed
 model visibly reaches further, a real mission, arena (205), 203, VS replay (206).
 
 **FOG DISTANCE has not been seen acting yet.** `ACG1PLUS_FOG_TRACE=1` prints the routine's calls: in
