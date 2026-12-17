@@ -21,6 +21,14 @@
  * 5. Prizes: the game pays MoA's prize money itself. A MoA part prize whose part Phantasma has (arena.txt
  *    "prize" lines) is added to the owned parts when the payout starts, without the picture window: Phantasma's
  *    prize screen only knows its own 9 pictures.
+ * 6. Opponent panel: ✕ on a line opens the panel with the Raven's description, emblem and pilot portrait. The
+ *    list input reads the text through its own small loader 0x800AF46C(entry) and the two pictures through the
+ *    menu's picture loader 0x8004F4D4(4, entry), all from MENU_TIM (232 + n text, 282 + n emblem, 332 + n
+ *    portrait; the player's line: 432 + line text, 381 portrait). MoA keeps the same four groups in the same
+ *    forms (same picture sizes and screen places), so while MoA's ladder is shown both loaders hand over MoA's
+ *    (text.bin, emblems.bin, portraits.bin) instead of queueing a disc read: the text goes into a buffer from
+ *    the menu's own allocator, a picture goes through the menu's own "picture arrived" routine 0x8004F900.
+ *    These three files are optional: without them the panel keeps Phantasma's for the same line.
  *
  * Files in content/moa-arena/, made on the player's PC from their own discs by tools/arenaimport/
  * moa_arena_pack.py. No files = nothing changes. Project Phantasma USA addresses; every hook checks its code
@@ -49,6 +57,17 @@
 #define T_PRIZES        0xA8u         /* task +0x7C +0x2C: prize records, 50 x 8 */
 #define T_NAMES         0xACu         /* task +0x7C +0x30: name pairs, 100 x 24 */
 #define HDR_TEXT        0x8004BDF0u   /* "CHALLENGE" (12 bytes with padding) */
+#define G_PANEL_TEXT    0x800AF46Cu   /* (entry): MENU_TIM entry -> new heap buffer (queued read), returns it */
+#define G_PANEL_TEXT_RA 0x800AF494u   /* its return address after the allocator call */
+#define G_TIM_QUEUE     0x8004F4D4u   /* (archive, entry): queue a picture read; 0x8004F900 shows it */
+#define G_TIM_QUEUE_RA  0x8004F4FCu
+#define G_TIM_ARRIVED   0x8004F900u   /* (buffer): picture into video memory, wait, free the buffer */
+#define G_MENU_ALLOC    0x8004F0C4u   /* (bytes) -> buffer; waits until there is room */
+#define ARC_MENU_TIM    4u
+#define E_TEXT          232u          /* 50: opponent n; 281 = opponent 0 once beaten */
+#define E_EMBLEM        282u
+#define E_PORTRAIT      332u          /* 50: opponent n; 381 = the player */
+#define E_OWN_TEXT      432u          /* 50: the player's own, by ladder line */
 
 /* arena engine (FDAT 205) */
 #define G_AI_SETUP      0x8004DDBCu
@@ -70,6 +89,10 @@
 #define PRIZE_BYTES     (LINES * 8u)
 #define BUILD_BYTES     (LINES * 64u)
 #define AI_BYTES        (OPPONENTS * 60u)
+#define TEXT_SLOT       160u
+#define TEXT_BYTES      (2 * LINES * TEXT_SLOT)
+#define EMBLEM_BYTES    2112u
+#define PORTRAIT_BYTES  15904u
 
 enum { LADDER_PP = 0, LADDER_MOA = 1 };
 
@@ -80,6 +103,9 @@ static void note(const char* what) { fprintf(stderr, "[acg moa arena] %s\n", wha
 static int s_pack = -1;                       /* -1 not read, 0 missing / bad, 1 ready */
 static uint8_t s_names[NAMES_BYTES], s_prizes[PRIZE_BYTES], s_builds[BUILD_BYTES], s_ai[AI_BYTES];
 static int s_prize_part[OPPONENTS];           /* owned index, or -1 */
+static uint8_t* s_text;                       /* panel: 100 x 160, or NULL */
+static uint8_t* s_emblems;                    /* 50 x 2,112, or NULL */
+static uint8_t* s_portraits;                  /* 50 x 15,904, or NULL */
 
 static FILE* open_pack(const char* name, const char* mode)
 {
@@ -97,6 +123,17 @@ static int read_exact(const char* name, uint8_t* out, size_t n)
     fclose(f);
     if (got != n || extra) fprintf(stderr, "[acg moa arena] %s is not %u bytes\n", name, (unsigned)n);
     return got == n && !extra;
+}
+
+/* An optional file of exactly n bytes, kept for the session; NULL when it is absent or another size. */
+static uint8_t* read_optional(const char* name, size_t n)
+{
+    FILE* f = open_pack(name, "rb");
+    if (!f) return NULL;
+    fclose(f);
+    uint8_t* p = (uint8_t*)malloc(n);
+    if (p && !read_exact(name, p, n)) { free(p); p = NULL; }
+    return p;
 }
 
 static int pack_ready(void)
@@ -123,6 +160,11 @@ static int pack_ready(void)
         note("pack incomplete, the MoA ladder is off");
         return 0;
     }
+    s_text = read_optional("text.bin", TEXT_BYTES);
+    s_emblems = read_optional("emblems.bin", LINES * EMBLEM_BYTES);
+    s_portraits = read_optional("portraits.bin", LINES * PORTRAIT_BYTES);
+    if (!s_text || !s_emblems || !s_portraits)
+        note("no MoA panel texts / pictures in the pack (run moa_arena_pack.py again): Phantasma's are shown");
     s_pack = 1;
     note("pack ready: L1 / R1 on the arena list switches to Master of Arena's ladder");
     return 1;
@@ -138,6 +180,7 @@ static Ladder s_pp_saved;                     /* Phantasma's, while MoA's is in 
 static Ladder s_moa;
 static int s_moa_loaded;
 static int s_fight_moa;                       /* the fight that runs / just ran is a MoA ladder fight */
+static int s_screen_open;                     /* between the arena screen's opener and its way out */
 static uint32_t s_last_held = PAD_L1 | PAD_R1;   /* a button already down on open doesn't count */
 
 static void load_moa_ladder(void)
@@ -283,6 +326,7 @@ static int opener(struct CPUState* cpu)
     (void)cpu;
     if (!active()) return 0;
     s_task = 0;                                 /* new screen: buffers come fresh from the disc */
+    s_screen_open = 1;
     s_last_held = PAD_L1 | PAD_R1;
     if (s_mode == LADDER_MOA) set_header(k_challenge, k_moa_label);
     return 0;
@@ -319,6 +363,7 @@ static int list_input(struct CPUState* cpu)
 static int exit_screen(struct CPUState* cpu)
 {
     (void)cpu;
+    s_screen_open = 0;
     if (active()) swap_out();
     return 0;
 }
@@ -326,6 +371,7 @@ static int exit_screen(struct CPUState* cpu)
 static int launch(struct CPUState* cpu)
 {
     (void)cpu;
+    s_screen_open = 0;
     if (!active()) return 0;
     if (s_in_ram == LADDER_MOA) {
         s_fight_moa = 1;
@@ -340,6 +386,55 @@ static int textures(struct CPUState* cpu)
     const uint32_t builds = cpu->gpr[4];
     if (guest_ptr(builds)) copy_in(builds, s_builds, BUILD_BYTES);
     return 0;
+}
+
+/* ---- opponent panel: MoA's texts and pictures ------------------------------------------------------------ */
+
+static int panel_on(void) { return s_screen_open && s_mode == LADDER_MOA && active(); }
+
+/* The panel's text loader: (entry) -> buffer. Ours: a buffer from the same allocator (the panel frees it as
+ * usual), filled at once; no disc read is queued. */
+static int panel_text(struct CPUState* cpu)
+{
+    if (!panel_on() || !s_text) return 0;
+    const uint32_t entry = cpu->gpr[4] & 0xFFFFu;
+    uint32_t slot;
+    if (entry >= E_TEXT && entry < E_TEXT + LINES) slot = entry - E_TEXT;
+    else if (entry >= E_OWN_TEXT && entry < E_OWN_TEXT + LINES) slot = LINES + entry - E_OWN_TEXT;
+    else return 0;
+    const uint8_t* text = s_text + TEXT_SLOT * slot;
+    if (!text[0]) return 0;                     /* not in the pack: Phantasma's */
+    cpu->gpr[4] = 2048u;                        /* the size of the disc entry the panel expects */
+    func_override_guest_call(cpu, G_MENU_ALLOC, G_PANEL_TEXT_RA);
+    const uint32_t buf = cpu->gpr[2];
+    if (!guest_ptr(buf)) return 1;
+    copy_in(buf, text, TEXT_SLOT);
+    return 1;                                   /* v0 = the buffer */
+}
+
+/* The menu's picture loader: (archive, entry). Ours: the picture goes straight through the routine that runs
+ * when a read arrives (into video memory, then the buffer is freed). */
+static int panel_picture(struct CPUState* cpu)
+{
+    if ((cpu->gpr[4] & 0xFFFFu) != ARC_MENU_TIM || !panel_on()) return 0;
+    const uint32_t entry = cpu->gpr[5] & 0xFFFFu;
+    const uint8_t* tim;
+    uint32_t bytes;
+    if (entry >= E_EMBLEM && entry < E_EMBLEM + LINES && s_emblems) {
+        tim = s_emblems + EMBLEM_BYTES * (entry - E_EMBLEM); bytes = EMBLEM_BYTES;
+    } else if (entry >= E_PORTRAIT && entry < E_PORTRAIT + LINES && s_portraits) {
+        tim = s_portraits + PORTRAIT_BYTES * (entry - E_PORTRAIT); bytes = PORTRAIT_BYTES;
+    } else return 0;
+    if (tim[0] != 0x10) return 0;               /* not in the pack: Phantasma's */
+    cpu->gpr[4] = bytes;
+    func_override_guest_call(cpu, G_MENU_ALLOC, G_TIM_QUEUE_RA);
+    const uint32_t buf = cpu->gpr[2];
+    if (!guest_ptr(buf)) return 1;
+    copy_in(buf, tim, bytes);
+    cpu->gpr[4] = buf;
+    func_override_guest_call(cpu, G_TIM_ARRIVED, G_TIM_QUEUE_RA);
+    cpu->gpr[2] = 0;
+    return 1;
 }
 
 static int payout(struct CPUState* cpu)
@@ -377,6 +472,8 @@ PSX_MOD_CONSTRUCTOR(acg_moa_arena_register)
     static const uint32_t g_launch[2] = { 0x27BDFFE0u, 0xAFB20018u };
     static const uint32_t g_tex[2] = { 0x27BDFFE0u, 0x30A500FFu };
     static const uint32_t g_ai[2] = { 0x27BDFFC0u, 0x3C048004u };
+    static const uint32_t g_ptext[2] = { 0x27BDFFD8u, 0x3085FFFFu };
+    static const uint32_t g_ptim[2] = { 0x27BDFFD8u, 0x3084FFFFu };
     static const struct { const char* id; uint32_t at; FuncOverrideFn fn; const uint32_t* g; int32_t credit; } hooks[] = {
         { "acg:moa-arena:opener", G_OPENER, opener, g_opener, 0 },
         { "acg:moa-arena:builder", G_BUILDER, builder, g_builder, FO_CREDIT_SELF },
@@ -386,6 +483,8 @@ PSX_MOD_CONSTRUCTOR(acg_moa_arena_register)
         { "acg:moa-arena:launch", G_LAUNCH, launch, g_launch, 0 },
         { "acg:moa-arena:textures", G_TEXTURES, textures, g_tex, 0 },
         { "acg:moa-arena:ai", G_AI_SETUP, ai_setup, g_ai, 0 },
+        { "acg:moa-arena:panel-text", G_PANEL_TEXT, panel_text, g_ptext, 0 },
+        { "acg:moa-arena:panel-picture", G_TIM_QUEUE, panel_picture, g_ptim, 0 },
     };
     for (size_t i = 0; i < sizeof hooks / sizeof hooks[0]; i++)
         if (func_override_add_guarded(hooks[i].id, hooks[i].at, hooks[i].fn, hooks[i].g, 2, hooks[i].credit) != FO_OK)
