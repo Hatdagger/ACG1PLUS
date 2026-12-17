@@ -63,26 +63,42 @@ def switch_cases(m, a, w, code):
 def run_func(m, entry, argt, code):
     """dataflow over one routine. argt = dict reg->type at entry. Returns base type per memory op,
     argument types passed to internal callees, and callbacks stored into records."""
-    states = {entry: dict(argt)}; work = [entry]; base = {}; calls = collections.defaultdict(list); cbs = []
+    st0 = dict(argt)
+    for r in (4, 5, 6, 7):
+        if r not in st0: st0[('o', r)] = r      # origin: still the value this routine was handed in r
+        st0[('v', r)] = ('in', entry, r)        # value id: which definition the register holds (VALUES below)
+    states = {entry: st0}; work = [entry]; base = {}; calls = collections.defaultdict(list); cbs = []; ev = []
+    vals = {}
     guard = 0
     while work and guard < 300000:
         a = work.pop(); guard += 1
         if not m.inside(a): continue
         st = dict(states[a]); w = m.word(a); op = w >> 26; rt = (w >> 16) & 31; fn = w & 63
         if is_delay(w):
-            if m.inside(a + 4): step(m, a + 4, m.word(a + 4), st, base, calls, cbs)
+            if m.inside(a + 4): step(m, a + 4, m.word(a + 4), st, base, calls, cbs, ev, vals)
             if op == 3:
                 t = ((w & 0x3FFFFFF) << 2) | 0x80000000
-                if m.inside(t): calls[t].append({r: st.get(r) for r in (4, 5, 6, 7)})
+                for r in (4, 5, 6, 7):
+                    if st.get(('o', r)) is not None: ev.append(('arg', t, r, st[('o', r)], a))
+                    if st.get(('v', r)) is not None: ev.append(('val', t, r, st[('v', r)], a))
+                if m.inside(t):
+                    c = {r: st.get(r) for r in (4, 5, 6, 7)}
+                    for r in (4, 5, 6, 7):
+                        if st.get(('v', r)) is not None: c[('v', r)] = st[('v', r)]
+                    for k in range(4):                  # arguments 5-8 go on the stack at sp+0x10..
+                        if st.get(('spf', 0x10 + 4 * k)): c[('stkf', k)] = st[('spf', 0x10 + 4 * k)]
+                    calls[t].append(c)
                 else:
+                    calls[('eng', t)].append({r: st.get(r) for r in (4, 5, 6, 7)})
                     for r in (4, 5, 6, 7):
                         f = st.get(('fn', r))
                         if f: calls[('ext', f)].append(None)
-                for r in CALLER_SAVED: st.pop(r, None); st.pop(('hi', r), None); st.pop(('fn', r), None); st.pop(('k', r), None)
+                for r in CALLER_SAVED: drop(st, r)
                 if t in RET: st[2] = RET[t]
+                st[('v', 2)] = ('ret', a)
                 nxt = [a + 8]
             elif op == 0 and fn == 9:
-                for r in CALLER_SAVED: st.pop(r, None); st.pop(('hi', r), None); st.pop(('fn', r), None); st.pop(('k', r), None)
+                for r in CALLER_SAVED: drop(st, r)
                 nxt = [a + 8]
             elif op == 0 and fn == 8: nxt = switch_cases(m, a, w, code)
             elif op == 2: nxt = [((w & 0x3FFFFFF) << 2) | (a & 0xF0000000)]
@@ -90,7 +106,7 @@ def run_func(m, entry, argt, code):
                 t = a + 4 + 4 * s16(w & 0xFFFF)
                 nxt = [t] if (op == 4 and (w >> 16) & 0x3FF == 0) else [a + 8, t]
         else:
-            step(m, a, w, st, base, calls, cbs); nxt = [a + 4]
+            step(m, a, w, st, base, calls, cbs, ev, vals); nxt = [a + 4]
         for n in nxt:
             if not m.inside(n): continue
             if n in states:
@@ -98,16 +114,69 @@ def run_func(m, entry, argt, code):
                 if new != old: states[n] = new; work.append(n)
             else:
                 states[n] = dict(st); work.append(n)
-    return base, calls, cbs
+    m.vals = vals
+    return base, calls, cbs, ev
+
+# Mission object +0x110 (REC_SLOT): in every MoA mission it holds either a counter / timer of the mission's own,
+# or a pointer the type handler sets to a record in the mission file itself (enemy-ac.md: the enemy AC record).
+# The engine's object routines never touch it. A word loaded from there and used as a base is such a record
+# ('MREC': part of the mission file, its offsets stay). Only used in a module where every store into the slot
+# is checked: zero, a small constant, a counter step, or an address inside the module (rec_check).
+REC_SLOT = 0x110
+
+
+def rec_check(m, evs):
+    bad = []
+    for f, ev in evs.items():
+        for e in ev:
+            if e[0] != 'rec': continue
+            _, a, rt, k, v, c = e
+            if rt == 0 or c or (k is not None and (m.inside(k) or k < 0x10000)):
+                continue
+            if isinstance(v, int) and m.inside(v):
+                dw = m.word(v); dop = dw >> 26; drs = (dw >> 21) & 31; dim = dw & 0xFFFF
+                if dop in (9, 13) and drs == 0: continue                    # a constant
+                if dop == 9 and dim < 0x100: continue                      # a counter step (load +0x110, +1)
+                if dop == 35 and dim == REC_SLOT: continue                  # copied from another object's slot
+            bad.append(a)
+    return bad
+
 
 def drop(st, r):
-    for k in (r, ('hi', r), ('fn', r), ('k', r)): st.pop(k, None)
+    for k in (r, ('hi', r), ('fn', r), ('k', r), ('o', r), ('v', r), ('c', r)): st.pop(k, None)
 
-def step(m, a, w, st, base, calls, cbs):
+def dest(w):
+    op = w >> 26
+    if op == 0: return (w >> 11) & 31 if (w & 63) not in (8, 24, 25, 26, 27, 17, 19) else None
+    if op in (8, 9, 10, 11, 12, 13, 14, 15) or op in (32, 33, 34, 35, 36, 37, 38): return (w >> 16) & 31
+    return None
+
+def step(m, a, w, st, base, calls, cbs, ev, vals):
+    """one instruction; afterwards a register it wrote that didn't get a value id from a copy gets the id of
+    this instruction (VALUES)."""
+    rs = (w >> 21) & 31
+    if (w >> 26) in R.LOADSTORE and rs not in (0, 28, 29):
+        v = st.get(('v', rs))
+        old = vals.get(a, v)
+        vals[a] = v if old == v else 'MIX'
+    c = (st.get(('c', rs)) and (w >> 26) == 9 and abs(s16(w & 0xFFFF)) < 0x100) or \
+        ((w >> 26) == 35 and (w & 0xFFFF) == REC_SLOT and st.get(rs) == 'OBJ')
+    _step(m, a, w, st, base, calls, cbs, ev)
+    d = dest(w)
+    # 'c': fine to store into REC_SLOT: a small constant, the slot's own value, or that value stepped by a little
+    # (a counter). Kept across joins only when every path agrees.
+    if d and ((w >> 26) in (9, 13) and rs == 0 or c): st[('c', d)] = True
+    if d and ('v', d) not in st: st[('v', d)] = a
+
+def _step(m, a, w, st, base, calls, cbs, ev):
     op = w >> 26; rs = (w >> 21) & 31; rt = (w >> 16) & 31; rd = (w >> 11) & 31; im = w & 0xFFFF
     if op == 15:
         drop(st, rt); st[('hi', rt)] = im << 16; st[('k', rt)] = im << 16; return
     if op in R.LOADSTORE:
+        if op == 43 and im == REC_SLOT and st.get(rs) == 'OBJ':
+            ev.append(('rec', a, rt, st.get(('k', rt)), st.get(('v', rt)), st.get(('c', rt))))
+        if rs not in (0, 28, 29) and st.get(('o', rs)) is not None:
+            ev.append(('use', a, st[('o', rs)], op, im, st.get(('fn', rt)) if op == 43 else None))
         if rs not in (0, 28, 29):
             k = st.get(('k', rs))
             t = ('ABS', (k + s16(im)) & 0xFFFFFFFF) if k is not None else st.get(rs)
@@ -118,14 +187,24 @@ def step(m, a, w, st, base, calls, cbs):
         if op == 43 and st.get(rs) == 'CTL' and im in (0, 4) and st.get(('fn', rt)):
             cbs.append((st[('fn', rt)], 'CTLOWNER'))
         if rs == 29 and op == 43:
-            st[('sp', im)] = st.get(rt); return
+            st[('sp', im)] = st.get(rt); st[('spo', im)] = st.get(('o', rt)); st[('spf', im)] = st.get(('fn', rt))
+            st[('spv', im)] = st.get(('v', rt)); return
         if rs == 29 and op == 35:
-            v = st.get(('sp', im)); drop(st, rt)
+            v = st.get(('sp', im)); o = st.get(('spo', im)); f = st.get(('spf', im)); drop(st, rt)
             if v: st[rt] = v
+            if o is not None: st[('o', rt)] = o
+            if f is not None: st[('fn', rt)] = f
+            if st.get(('spv', im)) is not None: st[('v', rt)] = st[('spv', im)]
             return
         if op in (32, 33, 34, 35, 36, 37, 38):
-            k = st.get(('k', rs)); drop(st, rt)
+            k = st.get(('k', rs)); obj = st.get(rs) == 'OBJ'; drop(st, rt)
+            if op == 35 and im == REC_SLOT and obj and getattr(m, 'rec_ok', False): st[rt] = 'MREC'
             if k is not None and op == 35 and ((k + s16(im)) & 0xFFFFFFFF) == CUR_OBJ: st[rt] = 'OBJ'
+        return
+    if op == 9 and rs == 29 and rt == 29 and im & 0x8000:
+        n = 0x10000 - im                        # addiu sp, sp, -n: caller's stack arguments now sit at sp+n+0x10..
+        for k in range(4):
+            if st.get(('stkf', k)): st[('spf', n + 0x10 + 4 * k)] = st[('stkf', k)]
         return
     if op in (9, 13):
         k = st.get(('k', rs)); t = st.get(rs)
@@ -139,21 +218,35 @@ def step(m, a, w, st, base, calls, cbs):
             elif PTS[0] <= v < PTS[1] and (v - PTS[0]) % 52 == 0: st[rt] = 'PT'
             elif PLC[0] <= v < PLC[1] and (v - PLC[0]) % 44 == 0: st[rt] = 'PLC'
             return
+        o = st.get(('o', rs)) if (op == 9 and im == 0) else None
+        v = st.get(('v', rs)) if (op == 9 and im == 0) else None
         if op == 9 and im == 0 and t: st[rt] = t
+        if o is not None: st[('o', rt)] = o
+        if v is not None: st[('v', rt)] = v
         return
     if op == 0:
         fn = w & 63
         if fn in (33, 37, 32) and (rt == 0 or rs == 0):
             src = rs if rt == 0 else rt
-            vals = {k: st.get(k) for k in ('t', 'hi', 'fn', 'k')}
-            t = st.get(src); f = st.get(('fn', src)); h = st.get(('hi', src)); k = st.get(('k', src))
+            t = st.get(src); f = st.get(('fn', src)); h = st.get(('hi', src)); k = st.get(('k', src)); o = st.get(('o', src))
+            v = st.get(('v', src))
             drop(st, rd)
+            if o is not None: st[('o', rd)] = o
+            if v is not None: st[('v', rd)] = v
             if t: st[rd] = t
             if f is not None: st[('fn', rd)] = f
             if h is not None: st[('hi', rd)] = h
             if k is not None: st[('k', rd)] = k
             return
         if fn in (8, 9, 24, 25, 26, 27, 17, 19): return
+        if fn in (32, 33) and rs and rt and (st.get(('k', rs)) is None) != (st.get(('k', rt)) is None):
+            k = st.get(('k', rs)) if st.get(('k', rs)) is not None else st.get(('k', rt))
+            drop(st, rd)
+            if k & 0xFFFF and not m.inside(k):
+                # fixed address + a computed index: an entry of a record array (the start of the mission object
+                # pool, map sections, event points, placements) or of some other engine table
+                st[rd] = {POOL[0]: 'OBJ', SEC[0]: 'SEC', PTS[0]: 'PT', PLC[0]: 'PLC'}.get(k, ('IDX', k))
+            return
         drop(st, rd); return
     if op == 3:
         t = ((w & 0x3FFFFFF) << 2) | 0x80000000
@@ -187,26 +280,42 @@ def analyse(m, code):
             if m.inside(t): entry.setdefault(t, {})
     for i, v in enumerate(m.w):
         if m.inside(v) and v in code and (m.word(v) >> 16) == 0x27BD: entry.setdefault(v, {})
+    spilled = {}                                # 'addiu sp' right after argument spills: the routine starts earlier
     for a in code:
         if (m.word(a) >> 16) == 0x27BD and (m.word(a) & 0x8000) and a not in entry:
             entry[a] = {}
+            b = a
+            while (b - 4) in code and (m.word(b - 4) >> 21) == (43 << 5 | 29) and 4 <= (m.word(b - 4) >> 16) & 31 <= 7:
+                b -= 4
+            if b != a: spilled[a] = b
     for (mn, f), (role, _why) in ROOTS.items():
         if mn == getattr(m, 'mission', None) or mn is None:
             if m.inside(f) and f in code: entry.setdefault(f, {})[4] = role
     fixed = {k: dict(v) for k, v in entry.items()}
-    bases = {}
-    for it in range(6):
+    bases = {}; engargs = collections.defaultdict(list); m.engargs = engargs; m.rec_ok = False
+    valty = {}
+    for it in range(12):
         callargs = collections.defaultdict(list); cbroles = collections.defaultdict(set)
-        bases = {}
+        bases = {}; evs = {}; engargs.clear(); sitev = {}
         for f, args in entry.items():
-            b, calls, cbs = run_func(m, f, args, code)
+            b, calls, cbs, ev = run_func(m, f, args, code)
+            evs[f] = ev
+            for a, v in m.vals.items():
+                if v is None: continue
+                sitev[a] = v if sitev.get(a, v) == v else 'MIX'
             for a, t in b.items():
                 if t is None: continue          # an entry that doesn't know the register says nothing
                 if bases.get(a) is not None and bases[a] != t: bases[a] = 'MIX'
                 else: bases[a] = t
             for t, lst in calls.items():
+                if isinstance(t, tuple) and t[0] == 'eng':
+                    engargs[t[1]].extend(lst); continue
                 if isinstance(t, tuple): cbroles[t[1]].add('OBJ'); continue
-                lst = [c for c in lst if c]
+                lst = [dict(c) for c in lst if c]
+                for c in lst:                       # an argument whose value is typed by VALUES
+                    for r in (4, 5, 6, 7):
+                        if c.get(r) is None and valty.get(c.get(('v', r))) not in (None, 'MIX'):
+                            c[r] = valty[c[('v', r)]]
                 callargs[t].extend(lst)
             for fn, role in cbs:
                 if role == 'CTLOWNER': role = args.get(4) if args.get(4) in ('SEC', 'PT') else 'SEC'
@@ -220,11 +329,108 @@ def analyse(m, code):
                 for r in (4, 5, 6, 7):
                     vals = {c.get(r) for c in callargs[f]}
                     if len(vals) == 1 and None not in vals and r not in args: args[r] = vals.pop()
+                for k in range(4):
+                    vals = {c.get(('stkf', k)) for c in callargs[f]}
+                    if len(vals) == 1 and None not in vals: args[('stkf', k)] = vals.pop()
             if f in cbroles and len(cbroles[f]) == 1 and 4 not in args: args[4] = next(iter(cbroles[f]))
+            # what the routine itself does with an argument it hasn't changed (USE_RULES): fills in arguments
+            # nobody else decided; when it disagrees with what the callers say, the argument is left undecided
+            for r, ts in used_as(m, evs.get(f, ()), entry).items():
+                if r in fixed.get(f, {}):
+                    continue
+                if len(ts) > 1 or (r in args and args[r] not in ts):
+                    args[r] = 'MIX'
+                elif r not in args:
+                    args[r] = next(iter(ts))
             new[f] = args
-        if new == entry: break
-        entry = new
+        for a, b in spilled.items():            # once the real start is known, the mid-routine one goes
+            if b in new and a in new and not fixed.get(a): del new[a]
+        nvt = value_types(m, evs, new, bases, sitev)
+        m.rec_bad = rec_check(m, evs)
+        rec_changed = (not m.rec_bad) != m.rec_ok
+        m.rec_ok = not m.rec_bad                # REC_SLOT rule: switched on for the next round
+        if new == entry and nvt == valty and not rec_changed: break
+        entry = new; valty = nvt
+    m.entry = entry
+    for a, v in sitev.items():                  # sites the forward pass left open, typed by their value
+        if bases.get(a) is None and valty.get(v) not in (None, 'MIX'):
+            bases[a] = valty[v]
     return bases
+
+
+def value_types(m, evs, entry, bases, sitev):
+    """VALUES: a register value (one definition: a load, a return, an argument as handed in) that is passed
+    to an ENG_ARG routine, or to a mission routine whose argument is decided, has that type at every place the
+    same value is used. Places the forward pass already typed count as evidence too, so a value with two
+    different kinds of evidence is 'MIX' (left undecided)."""
+    ty = collections.defaultdict(set)
+    for f, ev in evs.items():
+        for e in ev:
+            if e[0] != 'val': continue
+            _, t, p, v, _a = e
+            if v == 'MIX': continue
+            k = ENG_ARG.get((t, p)) if not m.inside(t) else entry.get(t, {}).get(p)
+            if k and k != 'MIX' and isinstance(k, str): ty[v].add(k)
+    for a, v in sitev.items():
+        b = bases.get(a)
+        if v != 'MIX' and isinstance(b, str) and b != 'MIX' and v in ty: ty[v].add(b)
+    return {v: (next(iter(ts)) if len(ts) == 1 else 'MIX') for v, ts in ty.items()}
+
+# USE_RULES: engine routines that are handed one kind of record in an argument register: (routine, register): type.
+# Read from all 20 MoA missions together (every call where the pass knew the type agreed, no call disagreed:
+# `--eng-args` prints the counts again) and checked in the engine (FDAT 207) where the routine reads that
+# argument at offsets only a mission object has (from +0x40 on: sections are 64 bytes, points 52, placements 44).
+# A routine that passes its own, unchanged argument to one of these takes that type itself.
+ENG_ARG = {
+    (0x8007931C, 4): 'OBJ',   # target picker: 35 calls OBJ; reads +0x50
+    (0x80079508, 4): 'OBJ',   # 13 calls OBJ
+    (0x8007A1BC, 4): 'OBJ',   # 60 calls OBJ; reads +0x68
+    (0x8007A3E4, 4): 'OBJ',   # 15
+    (0x8007A580, 4): 'OBJ',   # 15
+    (0x8007A870, 4): 'OBJ',   # 6; reads +0x5C, +0x72
+    (0x8007AB64, 4): 'OBJ',   # 30; reads +0x72
+    (0x8007ABF0, 4): 'OBJ',   # 4; reads +0x43, +0x72
+    (0x8007B024, 4): 'OBJ',   # 51
+    (0x8007B0D8, 4): 'OBJ',   # 49
+    (0x8007B354, 4): 'OBJ',   # 36; reads +0x16C (AP damage level)
+    (0x8007B38C, 4): 'OBJ',   # 24
+    (0x8007B598, 4): 'OBJ',   # 2; reads +0x4A, +0xF4..+0x103
+    (0x8007B684, 4): 'OBJ',   # 1; reads +0x4A, +0xF4..+0x103 (same family as 0x8007B598)
+    (0x8007B6FC, 4): 'OBJ',   # 16; reads +0x4A, +0xF4..+0x103
+    (0x8007B7B0, 4): 'OBJ',   # 1; reads +0xE4..+0xF0
+    (0x8007BBAC, 4): 'OBJ',   # 21
+    (0x8007C104, 4): 'OBJ',   # 21; reads +0x46, +0x54, +0xE4..+0x100 (stores a per-tick routine, ROOTS m13)
+    (0x8007C134, 4): 'OBJ',   # 14
+    (0x8007CD04, 4): 'OBJ',   # 12
+    (0x8007CEBC, 4): 'OBJ',   # 5; reads +0x5C, +0x70, +0x78 (the mover, HAND m0)
+    (0x8007D160, 4): 'OBJ',   # 24; reads +0x45, +0x5C, +0x70, +0x78
+    (0x8007D4BC, 4): 'OBJ',   # 12
+    (0x8007D50C, 4): 'OBJ',   # 18
+    (0x8007D774, 4): 'OBJ',   # 79
+    (0x8007DEA4, 4): 'OBJ',   # 14
+    (0x8007DF0C, 4): 'OBJ',   # 20; reads +0x68
+    (0x8007E238, 4): 'OBJ',   # 43
+    (0x8007EE04, 4): 'OBJ',   # 52
+    (0x80082674, 4): 'OBJ',   # 16; reads +0x164
+    (0x80072FD0, 4): 'SEC',   # 27 calls SEC
+    (0x800785E8, 4): 'SEC',   # 9
+    (0x8007ECEC, 4): 'PLC',   # spawn from placement record: 30 calls PLC
+}
+
+
+def used_as(m, ev, entry):
+    """argument register -> set of types, from what the routine does with the value it was handed:
+    passes it on unchanged to an ENG_ARG routine or to a mission routine whose argument is decided, or stores
+    one of its own routines into an object callback slot (+0x54..+0x64) through it."""
+    out = collections.defaultdict(set)
+    for e in ev:
+        if e[0] == 'arg':
+            _, t, p, o, _a = e
+            ty = ENG_ARG.get((t, p)) if not m.inside(t) else entry.get(t, {}).get(p)
+            if ty and ty != 'MIX':
+                out[o].add(ty)
+    return out
+
 
 # Routines whose first argument the dataflow pass can't see, read by hand: (mission or None, routine): (a0 type, why).
 ROOTS = {

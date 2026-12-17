@@ -4,8 +4,11 @@ Master of Arena (MoA) missions running on Phantasma's missions engine, the same 
 (`ac1-import.md`). Research behind it: `research/missions/moa/` (`last-seven-needs.md`, `pilot-unsorted-spots.md`,
 `drop-ship.md`) and the cross-disc tables in `research/xdisc/`.
 
-**Status (2026-12-17):** missions 15, 0, 13, 12 and 2 convert with nothing undecided.
-The game side loads a MoA pack beside the AC1 one. **Both play in the sandbox** (below).
+**Status (2026-12-17):** missions 0, 1, 2, 12, 13 and 15 convert with nothing undecided. The type pass now places almost
+every object field by itself (2,201 undecided spots across the 20 missions → 117; 256 once the switch-table walk
+found much more live code), so most missions are down to a handful of shared engine questions (table below).
+The game side loads a MoA pack beside the AC1 one. **m1 plays in the sandbox** (below).
+m15, m0, m13, m12 and m2 play in the sandbox too (runs below).
 
 ## Sandbox run (2026-12-10)
 
@@ -132,6 +135,64 @@ ship's let-go keys (`research/missions/moa/drop-ship.md`).
 **Not checked:** killing all trucks (the win path) and the gunship; that the AP-level routine's result shows on
 screen (it feeds an object field the mission reads later); speed with the background compiler.
 
+## Mission 1 in the sandbox (2026-12-17)
+
+Linux build in a throwaway copy (test disc from the packs), pack `--missions 1,0 --test-mission 1`, driven by pad
+input, screenshots and RAM reads over the debug port.
+
+- **First runs failed at once** (results screen, no reward). Read from RAM: the player started at height 506 inside
+  the submarine's hull, below the sea line of m1's fail rule (height above 256 = fell into the sea), so the mission
+  failed itself on its first tick. In MoA the intro cutscene raises the lift the player stands on; the converter
+  skips cutscenes, so the lift never moved.
+- **Fix: a stand-in for the intro** (`CUTSCENE_STANDINS` in `moa_code.py`): our routine sends the two section
+  commands the cutscene sends (hatch 57 open, lift 58 up, as the dispatcher's kind 10 does), holds the fail rule
+  for the 120 ticks the lift takes, and keeps the player counted inside the combat area meanwhile (the engine's
+  out-of-area test would otherwise end it with 0x101: the cutscene normally holds that test).
+- **Now:** the lift carries the player from 617 up to -256 onto the deck, the fight starts (HUD, night sea, the
+  cruiser alongside, enemies on the radar), the AC moves and fires, no crash over a minute.
+- **Not checked:** the guns attacking, the win (all three guns down, then standing on the hull), the hull-loss end,
+  the radio lines the intro would show (22-24, skipped with it).
+
+m0 was played again after the 6 address fixes: the tunnel, the HUD, Lana's radio line, moving and firing all fine.
+
+## Type pass: how it places fields by itself (2026-12-17)
+
+`tools/mapping/missions/moa_mission_types.py` decides, for every load / store, what kind of record the base
+register points at. Before, it only followed what callers hand over; now it also looks at what a routine **does**
+with a value. Every new rule was checked against the old result: no spot the old pass had decided changed, and
+none contradicts a `HAND` row. Missions 0, 13 and 15 come out byte for byte the same (m0 apart from the fix below).
+
+- **Engine routines that take an object** (`ENG_ARG`): 33 engine routines are always handed one kind of record in
+  a0 (counted over all 20 missions, no call disagrees; for the object ones the engine code reads offsets only an
+  object has). A value passed to one of them is that kind of record everywhere else it is used.
+- **Values, not just registers:** each register value gets an id (the instruction that made it, or "argument n of
+  routine r"), so evidence found at one use (passed to the target picker, say) types all other uses of it.
+- **Arguments 5-8** (on the stack) are followed into the routine, so a routine handed over as the 6th argument and
+  passed on to the engine's per-tick setter is known to get the object (what `ROOTS` did by hand for m13).
+- **Routines that start with argument spills** are no longer also counted as starting at their `addiu sp`, which
+  had hidden the callers' agreement.
+- **Object +0x110** holds either the mission's own counter or a pointer to a record inside the mission file (the
+  enemy AC record). Loaded and used as a base it's that record (offsets stay). Only switched on per mission after
+  every store into +0x110 is checked to be zero, a small number, a counter step or an address in the mission file;
+  the engine's own object routines never touch it.
+- **Array + index:** a fixed array start plus a computed index is an element of that array (object pool, map
+  sections, event points, placements); other engine tables are checked below.
+
+## Converter checks added (2026-12-17)
+
+- **Addresses carried past a branch target:** the straight-run address finder forgot a register's address at
+  every branch target, so a load / store after one was never checked. These are now checked like any pointer use.
+  **This fixed 6 wrong addresses in mission 0** (player block fields +0x28E, +0x292 x2, +0x294 and the pad word +4,
+  and object 0 +0x12 reached through the type block): before, they read the wrong spot on Phantasma.
+- **Indexed engine tables:** table + computed index is accepted when the table pairs at high / medium confidence
+  and the reached part sits in the same shift (a run of globals, or the nearest pair below it).
+- **One record, one shift:** an offset from a well-paired base is kept when every globals row between has the same
+  shift (m1's record at 0x800A0DB0, +0x18 / +0x1A).
+- **Pool made from placement records:** m1 reaches the object pool as placements + 0xB00; the index * 376 rewrite
+  now sees that as next to the pool (Phantasma's distance is 0x2C00 and the address is moved like any pointer use).
+- **Dropped stores** (`DROP_STORES`): m1 sets the player object's MoA-only +0x42 to 0x10 under water and 0 above;
+  Phantasma has no such field and nothing reads it, so the two stores become nops.
+
 ## Missions 12 and 2 (2026-12-17): convert
 
 **Mission 12** ("Assist MTs") and **mission 2** ("Destroy Berserk MTs") convert with nothing undecided.
@@ -167,9 +228,20 @@ the production-line stop and gates in m2; results and money; music and voices (t
 
 ## All 20 missions today (open spots per mission)
 
-| Converts | 0, 2, 12, 13, 15 |
-|---|---|
-| Few spots | 1 (28) |
-| 100+ spots | 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 16, 17, 18, 19 |
+| Mission | 2026-12-10 | now | of which object fields |
+|---|---|---|---|
+| 0, 1, 2, 12, 13, 15 | 0 / 28 / 11 / 6 / 6 / 0 | **converts** (counts below are from before the switch-table walk) | |
+| 5, 8, 10 | 116 / 112 / 132 | 19 each | 2 |
+| 14, 16, 18 | 123 / 227 / 227 | 20-21 | 2 |
+| 9, 11 | 155 / 138 | 22 | 5 / 2 |
+| 19 | 169 | 26 | 4 |
+| 17 | 239 | 31 | 2 |
+| 6 | 170 | 36 | 2 |
+| 7 | 211 | 47 | 8 |
+| 3, 4 | 188 / 169 | 58 / 67 | 35 / 42 |
 
-Most of the large counts are object fields in routines the type pass can't place yet, as in m13 before `ROOTS`.
+**What blocks most of them now is shared engine work, not fields.** Missions 5, 8, 10 (and most others) stop on
+the same few things: engine tables 0x80096858 / 0x800968B8 / 0x80097DCC paired only at low confidence; the routine
+0x8008FA6C (43 calls) whose Phantasma twin 0x80086C50 takes one argument fewer, has no kind 11/12 branch, and
+writes a record 4 bytes shorter (read side by side 2026-12-17, so it needs a small stand-in, not a pairing);
+0x80073154 (low pair); MoA-only 0x800907D0. Settling those few unlocks about ten missions at once.

@@ -131,6 +131,84 @@ def moa_only_code(at, which, obj_field):
         ]
     raise KeyError(which)
 
+# Cutscene calls whose cutscene changes the fight, so skipping them (SKIP_CALLS) isn't enough: the call goes to a
+# routine of our own that does what the cutscene changed (mission-spec.md §3.8: an engine that skips a cutscene must
+# still send the section commands it sends). (mission, call site): (routine, {address: new word}, why).
+PP_SECTIONS = 0x801BC328        # map section records, 64 bytes (MoA 0x801CFAB0); +0x2C = the section's controller
+CUTSCENE_STANDINS = {
+    (1, 0x800A64B4): ('m1_intro', {0x800A64C0: 0},
+                      'm1 intro (cutscene 0): the player starts on the lift (section 58) inside the hull, below the '
+                      'sea line of the fail rule (y > 256). At its tick 360 the cutscene opens the hatch (section 57, '
+                      'command 1) and raises the lift (58, command 0); the lift is up 120 ticks later when the '
+                      'cutscene ends. Our routine sends both commands on the first call and returns 0 for 120 calls, '
+                      'then 1: the "li v0, 1" before the intro byte is stored becomes a nop, so the intro byte (which '
+                      'holds off the fail rule) is our return value and the hook calls us every tick until then. '
+                      'While it waits it also marks the player inside the inner area boxes (player block +8 bits 1-2, '
+                      'cleared by the engine every tick): the real cutscene holds the engine\'s out-of-area test, '
+                      'and the player is still inside the hull'),
+}
+
+
+def standin_code(at, which):
+    """our routine for a cutscene stand-in, placed at PP address `at`; its counter word is the last word"""
+    NOP = 0
+    if which == 'm1_intro':
+        n_body = 48
+        cnt = at + 4 * n_body
+        hi, lo = ((cnt + 0x8000) >> 16) & 0xFFFF, cnt & 0xFFFF
+        def section_cmd(sec, cmd):          # 10 words: dispatcher kind 10 for one section (MoA 0x80090B68 loop)
+            rec = PP_SECTIONS + 64 * sec
+            return [
+                _i(0x0F, 'zero', 'a0', ((rec + 0x8000) >> 16) & 0xFFFF),   # lui  a0, hi(record)
+                _i(0x09, 'a0', 'a0', rec & 0xFFFF),                       # addiu a0, a0, lo
+                _i(0x23, 'a0', 'v1', 0x2C),                               # lw   v1, controller
+                NOP,
+                _i(0x04, 'v1', 'zero', 7),                                # beqz v1, next
+                NOP,
+                _i(0x23, 'v1', 'v0', 4),                                  # lw   v0, its command routine
+                NOP,
+                _i(0x04, 'v0', 'zero', 3),                                # beqz v0, next
+                _i(0x0D, 'zero', 'a1', 0x8200 | cmd),                     # ori  a1, zero, 0x8200|cmd (delay)
+            ], [
+                _r(0x09, 'v0', rd='ra'),                                  # jalr v0
+                _r(0x21, 'zero', 'zero', 'a2'),                           # move a2, zero (delay)
+            ]
+        pb = PLAYER_BLOCK[1] + 8 + 8        # MoA player block +8 (area box bits) = PP +0x10
+        pb_hi, pb_lo = ((pb + 0x8000) >> 16) & 0xFFFF, pb & 0xFFFF
+        a1, b1 = section_cmd(57, 1)
+        a2, b2 = section_cmd(58, 0)
+        body = [
+            _i(0x09, 'sp', 'sp', -0x20),            # addiu sp, sp, -0x20
+            _i(0x2B, 'sp', 'ra', 0x1C),             # sw   ra
+            _i(0x0F, 'zero', 't9', hi),             # lui  t9, hi(counter)
+            _i(0x23, 't9', 't0', lo),               # lw   t0, counter
+            NOP,
+            _i(0x05, 't0', 'zero', len(a1) + len(b1) + len(a2) + len(b2) + 1),   # bnez t0, counting
+            NOP,
+        ] + a1 + b1 + a2 + b2 + [
+            _i(0x0F, 'zero', 't9', hi),             # counting: lui t9, hi(counter)
+            _i(0x23, 't9', 't0', lo),               # lw   t0, counter
+            NOP,
+            _i(0x09, 't0', 't0', 1),                # addiu t0, t0, 1
+            _i(0x2B, 't9', 't0', lo),               # sw   t0, counter
+            _i(0x0A, 't0', 'v0', 121),              # slti v0, t0, 121
+            _i(0x0E, 'v0', 'v0', 1),                # xori v0, v0, 1   (1 once the lift is up)
+            _i(0x05, 'v0', 'zero', 5),              # bnez v0, done
+            _i(0x0F, 'zero', 't1', pb_hi),          # lui  t1, hi(player block +8)   (delay, harmless)
+            _i(0x25, 't1', 't2', pb_lo),            # lhu  t2, player block +8 (area box bits)
+            NOP,
+            _i(0x0D, 't2', 't2', 6),                # ori  t2, t2, 6: inside the inner boxes while the lift rises
+            _i(0x29, 't1', 't2', pb_lo),            # sh   t2
+            _i(0x23, 'sp', 'ra', 0x1C),             # done: lw ra
+            NOP,
+            _r(0x08, 'ra'),                         # jr   ra
+            _i(0x09, 'sp', 'sp', 0x20),             # addiu sp, sp, 0x20 (delay)
+        ]
+        assert len(body) <= n_body, len(body)
+        return body + [NOP] * (n_body - len(body)) + [0]
+    raise KeyError(which)
+
+
 # Engine data tables the code takes the address of (MoA -> PP), read by hand.
 DATA_FIX = {0x80096740: 0x8008D42C}            # 28-byte effect records, same bytes (import plan §7b)
 BIOS = {0x8002C0F4: 0x8002CC30, 0x8002C0E4: 0x8002CC20}   # A0:2F rand, A0:2B (import plan §7b)
@@ -231,6 +309,16 @@ def routine_start(t, pp_exe, pp_eng):
 SKIP_CALLS = {
     0x80093844: 'play a cutscene (map block 4): Phantasma\'s runner 0x8008A558 reads its records differently '
                 '(not read yet), so cutscenes are skipped for now',
+}
+
+
+# Stores into fields only MoA's engine has (object +0x3A..+0x42), through a fixed address, that become a nop: the
+# Phantasma engine has nothing there to read them, and writing the MoA offset would hit another field.
+DROP_STORES = {
+    (1, 0x800A6570): 'player object +0x42 = 0x10 while the player is below y 0 (under water; MoA\'s per-object '
+                     'update 0x8007E6A8 reads it, no Phantasma twin; last-seven-needs.md: m6 does the same for '
+                     'its large MT). m1 never reads it back',
+    (1, 0x800A657C): 'the same field cleared (above the water)',
 }
 
 
@@ -384,6 +472,29 @@ class Mapper:
         a, b = self.glob[max(lo)], self.glob[min(hi)]
         return a[1] == b[1] == 'high' and a[0] - max(lo) == d and b[0] - min(hi) == d
 
+    def same_run(self, base, v):
+        """pointer use base+off where the base pairs at high or medium confidence: every globals row from the base
+        up to v (including v) has the base's shift, so the offset stays the same on Phantasma (one record)."""
+        if base not in self.glob or v not in self.glob or not 0 < v - base < 0x100:
+            return False
+        d = self.glob[base][0] - base
+        if self.glob[base][1] not in ACCEPT_CONF:
+            return False
+        rows = [a for a in range(base, v + 1) if a in self.glob]
+        return all(self.glob[a][0] - a == d for a in rows)
+
+    def same_shift_near(self, t, d):
+        """t (a table entry the code reaches with an index) moves by d too: it sits in a run of globals with shift
+        d, or the nearest globals row at or below it (within 0x100) is a high / medium pair with shift d and no row
+        between that one and t has another shift"""
+        if any(r[0] <= t <= r[1] and r[2] == d for r in self.runs):
+            return True
+        rows = [a for a in range(t - 0x100, t + 1) if a in self.glob]
+        good = [a for a in rows if self.glob[a][1] in ACCEPT_CONF]
+        if not good:
+            return False
+        return all(self.glob[a][0] - a == d for a in rows if a >= max(good))
+
     def uniform(self, v):
         if self.mod.inside(v):
             return True
@@ -428,7 +539,14 @@ def convert(data, mission, pp_exe, pp_eng):
     if gp:
         problems.append('gp-relative accesses at %s' % ', '.join('%08X' % a for a in gp[:8]))
     only_calls = collections.defaultdict(list)
+    standin_calls = collections.defaultdict(list)
     for a, op, t in jumps:
+        if op == 3 and (mission, a) in CUTSCENE_STANDINS:
+            which, patches, _why = CUTSCENE_STANDINS[(mission, a)]
+            standin_calls[which].append(a)
+            for pa, pw in patches.items():
+                put(pa, pw)
+            continue
         if op == 3 and t in SKIP_CALLS:
             put(a, 0)
             rep['calls skipped (stand-in)'] += 1
@@ -531,10 +649,24 @@ def convert(data, mission, pp_exe, pp_eng):
             put(u, (out[(u - MOA_BASE) // 4] & 0xFFFF0000) | ((nt - (nh << 16)) & 0xFFFF))
             widen(u, v)
         rep['address pairs across labels'] += 1
+    def drop_store(u):
+        w = src.word(u)
+        if (mission, u) in DROP_STORES and (w >> 26) in (40, 41, 43):
+            put(u, 0)
+            rep['stores to MoA-only fields dropped (stand-in)'] += 1
+            return True
+        return False
+
     for u, v, off in derived:
+        if drop_store(u):
+            continue
         try:
             a0, _ = M.map(v)
-            a1, _ = M.map((v + off) & 0xFFFFFFFF)
+            if M.same_run(v, (v + off) & 0xFFFFFFFF):
+                a1 = a0 + off
+                rep['pointer uses in one record (same shift run)'] += 1
+            else:
+                a1, _ = M.map((v + off) & 0xFFFFFFFF)
         except Undecided as e:
             problems.append('pointer use at %08X: %s' % (u, e)); continue
         if (a1 - a0) & 0xFFFFFFFF != off & 0xFFFFFFFF:
@@ -546,6 +678,54 @@ def convert(data, mission, pp_exe, pp_eng):
             rep['pointer offsets rewritten'] += 1
         widen(u, (v + off) & 0xFFFFFFFF)
     rep['pointer uses checked'] = len(derived)
+    # loads / stores through a register that holds a fixed engine address the straight-run finder above lost
+    # (it forgets at every label; the type pass doesn't): same rule as a pointer use, base = what the register holds
+    seen = {u for l, uses in luis.items() for u, k, v in uses} | {u for u, v, off in derived}
+    for a in sorted(live):
+        w = src.word(a); op = w >> 26; rs = (w >> 21) & 31
+        b = bases.get(a)
+        if op not in R.LOADSTORE or rs in (0, 28, 29) or a in seen or not isinstance(b, tuple):
+            continue
+        if drop_store(a):
+            continue
+        off = C.s16(w & 0xFFFF)
+        if b[0] == 'IDX':
+            # engine table + computed index (m1 0x800A5DA8: model table 0x801B3D38, slot at +0x11C + 4 * k):
+            # kept when the table address and table + offset sit in one run of globals with one shift
+            k = b[1]; t0 = (k + off) & 0xFFFFFFFF
+            if (mission, a) in TY.HAND:
+                continue                            # settled by hand: the field pass below handles it
+            try:
+                a0, _ = M.map(k)
+            except Undecided as e:
+                problems.append('indexed table use at %08X: %s' % (a, e)); continue
+            if k in DATA_FIX and 0 <= off < 28:
+                rep['indexed engine-table uses (table read by hand)'] += 1
+            elif M.same_shift_near(t0, a0 - k):
+                rep['indexed engine-table uses (same shift)'] += 1
+            else:
+                problems.append('indexed table use at %08X: table %08X +0x%X, no pair near it with the table\'s shift'
+                                % (a, k, off))
+            continue
+        tgt = b[1]; base = (tgt - off) & 0xFFFFFFFF
+        if base & 0xFFFF == 0:
+            continue                            # a bare lui value: a lui / lo pair, handled with the luis above
+        try:
+            a0, _ = M.map(base)
+            if M.same_run(base, tgt):
+                a1 = a0 + off
+            else:
+                a1, _ = M.map(tgt)
+        except Undecided as e:
+            problems.append('pointer use across a label at %08X: %s' % (a, e)); continue
+        if (a1 - a0) & 0xFFFFFFFF != off & 0xFFFFFFFF:
+            no = ((a1 - a0 + 0x80000000) & 0xFFFFFFFF) - 0x80000000
+            if not -0x8000 <= no < 0x8000:
+                problems.append('pointer use across a label at %08X: too far from the base' % a); continue
+            put(a, (src.word(a) & 0xFFFF0000) | (no & 0xFFFF))
+            rep['pointer offsets rewritten (across a label)'] += 1
+        widen(a, tgt)
+        rep['pointer uses across a label checked'] += 1
     # object fields
     for a in sorted(code):
         w = src.word(a); op = w >> 26; rs = (w >> 21) & 31; im = w & 0xFFFF
@@ -589,7 +769,9 @@ def convert(data, mission, pp_exe, pp_eng):
             put(a, (out[(a - MOA_BASE) // 4] & 0xFFFF0000) | pf)
     # object pool strides: MoA steps from one object to the next by 376 bytes, Phantasma by 368
     pool = (0x801E7248, 0x801E7248 + 16 * 376)
-    pool_refs = sorted(u for l, uses in luis.items() for u, k, v in uses if v is not None and pool[0] <= v < pool[1])
+    pool_refs = sorted([u for l, uses in luis.items() for u, k, v in uses if v is not None and pool[0] <= v < pool[1]]
+                       # a pool address made from another one (m1: placement records 0x801E6748 + 0xB00)
+                       + [u for u, v, off in derived if pool[0] <= (v + off) & 0xFFFFFFFF < pool[1]])
     for a in sorted(live):
         w = src.word(a); op = w >> 26; rs = (w >> 21) & 31; rt = (w >> 16) & 31; im = C.s16(w & 0xFFFF)
         if op != 9 or im not in (376, -376):
@@ -643,8 +825,8 @@ def convert(data, mission, pp_exe, pp_eng):
         and 0x80011000 <= (((w & 0x3FFFFFF) << 2) | 0x80000000) < 0x80200000)
     if problems:
         raise Undecided('\n'.join(problems))
-    # our routines for MoA-only engine calls, after the file
-    if only_calls:
+    # our routines for MoA-only engine calls and cutscene stand-ins, after the file
+    if only_calls or standin_calls:
         out += [0] * (-len(out) % 4)
         for t in sorted(only_calls):
             at = PP_BASE + 4 * len(out)
@@ -653,6 +835,13 @@ def convert(data, mission, pp_exe, pp_eng):
             for a in only_calls[t]:
                 put(a, (src.word(a) & 0xFC000000) | ((at >> 2) & 0x3FFFFFF))
             rep['calls to our MoA-only stand-ins'] += len(only_calls[t])
+        for which in sorted(standin_calls):
+            at = PP_BASE + 4 * len(out)
+            body = standin_code(at, which)
+            out += body + [0] * (-len(body) % 4)
+            for a in standin_calls[which]:
+                put(a, (src.word(a) & 0xFC000000) | ((at >> 2) & 0x3FFFFFF))
+            rep['cutscene calls to our stand-ins'] += len(standin_calls[which])
         if 4 * len(out) > PP_ROOM:
             raise Undecided('file with stand-ins uses %d bytes, PP room is %d' % (4 * len(out), PP_ROOM))
         b = struct.pack('<%dI' % len(out), *out)
