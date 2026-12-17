@@ -117,8 +117,33 @@ def run_func(m, entry, argt, code):
     m.vals = vals
     return base, calls, cbs, ev
 
+# Mission object +0x110 (REC_SLOT): in every MoA mission it holds either a counter / timer of the mission's own,
+# or a pointer the type handler sets to a record in the mission file itself (enemy-ac.md: the enemy AC record).
+# The engine's object routines never touch it. A word loaded from there and used as a base is such a record
+# ('MREC': part of the mission file, its offsets stay). Only used in a module where every store into the slot
+# is checked: zero, a small constant, a counter step, or an address inside the module (rec_check).
+REC_SLOT = 0x110
+
+
+def rec_check(m, evs):
+    bad = []
+    for f, ev in evs.items():
+        for e in ev:
+            if e[0] != 'rec': continue
+            _, a, rt, k, v, c = e
+            if rt == 0 or c or (k is not None and (m.inside(k) or k < 0x10000)):
+                continue
+            if isinstance(v, int) and m.inside(v):
+                dw = m.word(v); dop = dw >> 26; drs = (dw >> 21) & 31; dim = dw & 0xFFFF
+                if dop in (9, 13) and drs == 0: continue                    # a constant
+                if dop == 9 and dim < 0x100: continue                      # a counter step (load +0x110, +1)
+                if dop == 35 and dim == REC_SLOT: continue                  # copied from another object's slot
+            bad.append(a)
+    return bad
+
+
 def drop(st, r):
-    for k in (r, ('hi', r), ('fn', r), ('k', r), ('o', r), ('v', r)): st.pop(k, None)
+    for k in (r, ('hi', r), ('fn', r), ('k', r), ('o', r), ('v', r), ('c', r)): st.pop(k, None)
 
 def dest(w):
     op = w >> 26
@@ -134,8 +159,13 @@ def step(m, a, w, st, base, calls, cbs, ev, vals):
         v = st.get(('v', rs))
         old = vals.get(a, v)
         vals[a] = v if old == v else 'MIX'
+    c = (st.get(('c', rs)) and (w >> 26) == 9 and abs(s16(w & 0xFFFF)) < 0x100) or \
+        ((w >> 26) == 35 and (w & 0xFFFF) == REC_SLOT and st.get(rs) == 'OBJ')
     _step(m, a, w, st, base, calls, cbs, ev)
     d = dest(w)
+    # 'c': fine to store into REC_SLOT: a small constant, the slot's own value, or that value stepped by a little
+    # (a counter). Kept across joins only when every path agrees.
+    if d and ((w >> 26) in (9, 13) and rs == 0 or c): st[('c', d)] = True
     if d and ('v', d) not in st: st[('v', d)] = a
 
 def _step(m, a, w, st, base, calls, cbs, ev):
@@ -143,6 +173,8 @@ def _step(m, a, w, st, base, calls, cbs, ev):
     if op == 15:
         drop(st, rt); st[('hi', rt)] = im << 16; st[('k', rt)] = im << 16; return
     if op in R.LOADSTORE:
+        if op == 43 and im == REC_SLOT and st.get(rs) == 'OBJ':
+            ev.append(('rec', a, rt, st.get(('k', rt)), st.get(('v', rt)), st.get(('c', rt))))
         if rs not in (0, 28, 29) and st.get(('o', rs)) is not None:
             ev.append(('use', a, st[('o', rs)], op, im, st.get(('fn', rt)) if op == 43 else None))
         if rs not in (0, 28, 29):
@@ -165,7 +197,8 @@ def _step(m, a, w, st, base, calls, cbs, ev):
             if st.get(('spv', im)) is not None: st[('v', rt)] = st[('spv', im)]
             return
         if op in (32, 33, 34, 35, 36, 37, 38):
-            k = st.get(('k', rs)); drop(st, rt)
+            k = st.get(('k', rs)); obj = st.get(rs) == 'OBJ'; drop(st, rt)
+            if op == 35 and im == REC_SLOT and obj and getattr(m, 'rec_ok', False): st[rt] = 'MREC'
             if k is not None and op == 35 and ((k + s16(im)) & 0xFFFFFFFF) == CUR_OBJ: st[rt] = 'OBJ'
         return
     if op == 9 and rs == 29 and rt == 29 and im & 0x8000:
@@ -259,7 +292,7 @@ def analyse(m, code):
         if mn == getattr(m, 'mission', None) or mn is None:
             if m.inside(f) and f in code: entry.setdefault(f, {})[4] = role
     fixed = {k: dict(v) for k, v in entry.items()}
-    bases = {}; engargs = collections.defaultdict(list); m.engargs = engargs
+    bases = {}; engargs = collections.defaultdict(list); m.engargs = engargs; m.rec_ok = False
     valty = {}
     for it in range(12):
         callargs = collections.defaultdict(list); cbroles = collections.defaultdict(set)
@@ -313,7 +346,10 @@ def analyse(m, code):
         for a, b in spilled.items():            # once the real start is known, the mid-routine one goes
             if b in new and a in new and not fixed.get(a): del new[a]
         nvt = value_types(m, evs, new, bases, sitev)
-        if new == entry and nvt == valty: break
+        m.rec_bad = rec_check(m, evs)
+        rec_changed = (not m.rec_bad) != m.rec_ok
+        m.rec_ok = not m.rec_bad                # REC_SLOT rule: switched on for the next round
+        if new == entry and nvt == valty and not rec_changed: break
         entry = new; valty = nvt
     m.entry = entry
     for a, v in sitev.items():                  # sites the forward pass left open, typed by their value
