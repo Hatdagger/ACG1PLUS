@@ -10,7 +10,7 @@ to play them, from ACR's spec checker run on those specs, plus two small reading
 | m3 Destroy Cannon | `carrier` (drop ships), `flyer-gun-missile`, show_sections, extra_models, screen_flash | drop ship decoded in `drop-ship.md` |
 | m5 Enemy Fortress | `carrier`, `drone-missile` | drop ship as m3 (same bytes) |
 | m6 Assist Marine Lab | `big-mt`, conditions `all_destroyed_except` and `placement_below_y` | big MT fully read in `enemy-units.md` §8c; conditions read in the spec |
-| m7 Retrieve Secret Files | `vehicle` (the Armored Car), `emitter-3` | emitter read (§8, table); vehicle partly mapped below |
+| m7 Retrieve Secret Files | `vehicle` (the Armored Car), `emitter-3` | emitter read (§8, table); its shot is the floating mine (below, 2026-12-17); vehicle read below |
 | m13 Assault Transports | `vehicle` (trucks), `flyer-gun-missile`, `carrier` | drop ship differs from m3 in keys 1 and 2 |
 | m16 Eliminate Intruders | nothing listed | but see "Boss release" |
 | m19 Final Mission | nothing listed | but see "Boss release" |
@@ -91,6 +91,47 @@ the point by 24 (car) or 16 (truck) units, shortened by the slope as above; foll
 toward the point at 96 a pass on each angle; when inside the arrival box take the point's link; at link 0 fire
 the mission's escape event.
 
+## m7: the emitter's shot is a floating mine (read from the disc 2026-12-17)
+
+The `emitter-3` (mission 7 type 2) was listed with "a MoA-only shot kind, engine `0x8008E794`, not decoded: a
+beam or flame `guess`". Read today: **it is the mine of the player's WRR-10** (shot family F,
+`../../mapping/weapon-effects.md` §5), the missions engine's copy of the same spawner, fed the **second** mine
+record.
+
+- **Spawner** `0x8008E794(owner, start, direction, row, hit record)` (MoA FDAT 207 +0x3D9BC), per-step routine
+  `0x8008E4AC`. The engine's own caller is the player's gun fire (`0x80082AF4`: row = shot model code − 90), so
+  row 0 is WRR-10's mine and **row 1 is shot code 91, which no player weapon uses: it is this unit's**.
+- **Call** (m7 `0x800A21B8`): row 1; start = the muzzle point raised by 32; direction = along the muzzle pair with
+  its up / down part set to 0 (level); the hit record is the module's (attack 1,000, impact 4, as
+  `enemy-units.md` §8a says); then sound 191.
+- **Mine records** (22 bytes each at `0x80097E8C`, FDAT 207 +0x470B4):
+
+  | Off | Row 0 (WRR-10) | Row 1 (the emitter) | Meaning (`weapon-effects.md` §5) |
+  |---|---|---|---|
+  | +0 | 200 | **24** | launch speed, units a step |
+  | +2 | −20 | **0** | speed change a step: row 1 never slows, it drifts on at 24 |
+  | +4 | 100 | 100 | trigger radius ÷ 4 (about 400) |
+  | +6 | 5 | 5 | bob (its up / down speed swings between about +6 and −6 a step) |
+  | +8 | 19 | 19 | explosion kind |
+  | +0xA | 200 | **1,000** | life in steps (about 45 s) |
+  | +0xC | 10 | **48** | arming delay in steps |
+  | +0xE | 0x500 x3 | the same | model scale `?` |
+
+- **What sets it off** (per-step `0x8008E4AC`): the stage in its way (`0x80076284`); a direct touch on anything but
+  its owner (the shot hit test `0x800730A4`); once armed, **any object in the 16-slot pool within the radius**,
+  its owner and its own side included (`0x8008E650`-`0x8008E6E8`: the differences ÷ 4, squared and summed,
+  against 100 squared); its life running out; and **being shot**: the hit test's MoA-only third check
+  (`0x8008E3C0`, the "flagged effect records" of ACG1PLUS PR #108) is exactly this: it walks the 256 effect
+  records, and one whose byte +0x11 has bit 0 (the mine spawner sets it, with a 50 / 50 box at +0x13 / +0x14) and
+  that the shot touches gets byte +0x15 = 1, which makes the mine blow on its next step.
+- **The blast:** sound 6 at the mine, then explosion kind 19 carrying the hit record (splash damage,
+  `weapon-effects.md` §2b row 19). Its reach was not re-read here.
+
+**For an engine:** play `emitter-3` with the WRR-10 mine code and row 1's numbers: three mines a 176-step cycle,
+each drifting level at 24 a step from its muzzle, live after 48 steps, gone after 1,000. ACR already has the
+mine for WRR-10 (`ACR_GEN1_MINE_*`, row 0), so this needs no stand-in shot. An emitter's mines can be shot to
+clear a path.
+
 ## m16 / m19: how the bosses start fighting
 
 "Its type handler runs again" means: the freeze had cleared the unit's five routines (object +0x54 ... +0x64),
@@ -142,7 +183,7 @@ What this means:
   `tools/ac1import/mission_code.py`, the file-load redirect hook, the mission rows); none is built for MoA yet, and
   the plan's pilot is m0. The order stays: m0, m15, then m13.
 - **m7 is the only one of the seven that needs `0x8008E794`** (one call): the emitter's MoA-only shot kind
-  (`enemy-units.md`, `emitter-3`), still not decoded.
+  (`enemy-units.md`, `emitter-3`). Decoded 2026-12-17: the mine spawner (section above).
 - **m3 is the only one that needs the spark with type 4** (`0x8009043C`).
 - m6's three calls to `0x80090294` (low-confidence twin of Phantasma `0x80087BDC`) are the big MT's splashes read
   above: show only, so a wrong twin there would cost a splash, not the mission.

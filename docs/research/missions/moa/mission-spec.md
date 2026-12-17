@@ -386,7 +386,7 @@ names `guess`. Angles in 4,096ths of a turn, ranges in world units. "Read" = the
 | `aim-marker` | — | — | **read (chat 4g)**: no model, no routines, the player's team: what mission 1's picker aims at besides the player (the submarine) | 1:6 |
 | `carrier` | — | — | **read (2026-12-07)**: the drop ship. No weapons; plays a key table (16 bytes a key: movement, length in passes, action, line index, angles, sound, animation): action 1 lowers what it carries, action 2 lets go, then it flies off and removes itself past ±32,000 (so it never blocks "everything destroyed"). Brings the player in m3, m5 and m13 (`player.drop`, §3.1); m3's type 2 brings Toll-Keeper the same way | 3:1, 3:2, 5:4, 13:4 |
 | `prop` | — | — | no weapons; may be a one-hit target (AP 1) or scenery | 0:1, 0:3, 1:4, 1:5, 3:1, 3:2, 5:4, 6:4, 7:1, 8:4, 10:3, 13:4, 16:4, 17:3 |
-| `emitter-3` (was `other`) | none | — | **read (§8a)**: never aims; fires along its three muzzles in turn at tick 0, 50, 100 of a 176-tick cycle (MoA-only shot kind, attack 1,000) | 7:2 |
+| `emitter-3` (was `other`) | none | — | **read (§8a)**: never aims; fires along its three muzzles in turn at tick 0, 50, 100 of a 176-tick cycle (a floating mine: the WRR-10 mine's code, second record, `last-seven-needs.md`; attack 1,000) | 7:2 |
 
 A unit entry may carry `"rules"` (where its behaviour is written up) and `"was"` (its kind name before chat 2b).
 
@@ -487,7 +487,7 @@ Disc locations: mission m's module is `FDAT.T` entry 5m, file offset = address �
 | m13 Assault Transports (FDAT 65) | `vehicle`, `flyer-gun-missile`, `carrier` | `player.drop` (§2.5); route end = `hook_event` 0 = "a truck reached the tunnel" | 3 |
 | m5 Enemy Fortress (FDAT 25) | `drone-missile`, `carrier` | `player.drop`; `left_below` is already a runner word | 4 |
 | m6 Assist Marine Lab (FDAT 30) | `big-mt`, `all_destroyed_except`, `placement_below_y` | Barrel is on the player's side (team 0x101, §4.1) | 5 |
-| m7 Retrieve Secret Files (FDAT 35) | `vehicle`, `emitter-3` | the emitter's shot is a MoA-only kind (engine `0x8008E794`), **not decoded**: needs a stand-in shot (attack 1,000, impact 4, sound 191) | 6 |
+| m7 Retrieve Secret Files (FDAT 35) | `vehicle`, `emitter-3` | the emitter's shot (engine `0x8008E794`) is the **WRR-10 floating mine** with the second mine record (read 2026-12-17); ACR has that mine already, so no stand-in is needed | 6 |
 | m3 Destroy Cannon (FDAT 15) | `carrier`, `flyer-gun-missile`, `show_sections`, `extra_models`, `screen_flash` | `player.drop`; Toll-Keeper's own ship (type 2, 18-byte keys at `0x800AB0F8`) is **not tabled**; `bomb_spot` gimmick | 7 |
 
 ### 7.2 The missing pieces, each once
@@ -500,7 +500,7 @@ Disc locations: mission m's module is `FDAT.T` entry 5m, file offset = address �
 | `flyer-gun-missile` | m3 type 3, m13 type 1 | free flight 1,000-12,000 high at 120 a pass; gun a shot every pass in 20-shot bursts, 2 passes' wait; then faces the target 10 passes and fires 2 seeking missiles (type 9) | `enemy-units.md` §8d, missiles §9 | none listed |
 | `drone-missile` | m5 type 3 | the `mt-short` frame at 30 a pass; after 20 passes with the target in its box it faces it 10 passes and fires 2 seeking missiles (type 9) | `enemy-units.md` §8b | none listed |
 | `big-mt` | m6 type 1 | the light MT's state / think / hit routines; swaps every 128-255 passes between a 3-shot burst gun and a 3-at-once spread gun (attack 1,000), plus 4 seeking missiles 5 passes apart every 120 passes (type 11). Its entrance routine is show only | `enemy-units.md` §8c (per step `0x800A2784`); entrance `last-seven-needs.md` (`0x800A5F5C`) | none listed |
-| `emitter-3` | m7 type 2 | never aims: a shot along muzzle pairs (0,1), (2,3), (4,5) at step 0, 50, 100 of a 176-step cycle, first cycle 25 steps after it appears | `enemy-units.md` §8a (`0x800A22C4`, `0x800A1F80`) | the shot kind itself (`0x8008E794`) |
+| `emitter-3` | m7 type 2 | never aims: a mine along muzzle pairs (0,1), (2,3), (4,5) at step 0, 50, 100 of a 176-step cycle, first cycle 25 steps after it appears. Each mine: level, 24 a step and never slowing, armed after 48 steps, life 1,000, trigger radius about 400, hit record attack 1,000 / impact 4; can be shot | `enemy-units.md` §8a (`0x800A22C4`, `0x800A1F80`); the mine `last-seven-needs.md` (engine `0x8008E794`, record `0x80097EA2`) | the blast's reach |
 | `all_destroyed_except`, `placement_below_y` | m6 | §2.3 (hook `0x800A65BC`, `0x800A686C`) | the spec | none |
 | `show_sections`, `extra_models`, `screen_flash` | m3 | the cannon sequence's look: the module's own routines draw model slots 72-74 from the map's extra chunk (§6; `0x800A44D8`, `0x800A4694`) | the spec's `effects` rules | what slots 72-74 look like was not checked |
 
