@@ -38,7 +38,7 @@
     "fly_height_range": 4000,
     "fly_height_from": "own floor",
     "src": "enemy-ac.md",
-    "layer": "final opponent. Own state 0x800A4310, think 0x800A2684 and hit 0x800A599C routines: a second, slightly changed copy of the library (compared 2026-12-17, enemy-ac.md 9a): hit identical (it starts dying at AP 0 like any enemy AC); state swaps in one flying form (animations 0x2D up, 0x2F flying, 0x2E landing; switch = object +0x14C = 1); think chains air moves from its own weighted table while airborne. Its ground blade swing also fires one MOONLIGHT wave (attack 5,120, impact 32, range 10,000); its area blade is centred a fixed 1,000 ahead; after its death sequence it is not removed (it stands, think cleared). Parts of the think and state differences not read. If all 19 other missions are complete (0x8003EACB != 0) the handler rewrites the record's movement numbers first: lift 80, max climb 10240, air 2048 / 57344, boost 1536 / 32768"
+    "layer": "final opponent. Own state 0x800A4310, think 0x800A2684 and hit 0x800A599C routines: a second, slightly changed copy of the library (compared 2026-12-17, enemy-ac.md 9a): hit identical (it starts dying at AP 0 like any enemy AC); state swaps in one flying form (animations 0x2D up, 0x2F flying, 0x2E landing; switch = object +0x14C = 1); think chains air moves from its own weighted table while airborne. Its ground blade swing also fires one MOONLIGHT wave (attack 5,120, impact 32, range 10,000); its area blade is centred a fixed 1,000 ahead; after its death sequence it is not removed (it stands, think cleared). Fired at (messages 1-3) it picks a new action every time (library: 30 %). Not watched in play. If all 19 other missions are complete (0x8003EACB != 0) the handler rewrites the record's movement numbers first: lift 80, max climb 10240, air 2048 / 57344, boost 1536 / 32768"
    }
   }
  ],
@@ -391,7 +391,7 @@
   "The boss is not kept alive at AP 0: its hit routine 0x800A599C is the library's, instruction for instruction (enemy-ac.md 9a), so it starts dying like any enemy AC while the hook counts to the win. Not watched in play.",
   "Cutscene 4 (310 ticks) is not played by the module.",
   "The intro counter runs on hook passes; with cutscenes holding the fight the real-time gaps are longer than the numbers.",
-  "The boss's own state / think routines (0x800A4310, 0x800A2684) are read in part (enemy-ac.md 9a: flying form, air-move chain); the blade (area centre, MOONLIGHT wave), per tick (body stays), issuer, walk and aim differences are read there too; two 18-instruction spots of the think and some spots of the state routine are not."
+  "The boss's own state / think routines (0x800A4310, 0x800A2684) are read in part (enemy-ac.md 9a: flying form, air-move chain); the blade (area centre, MOONLIGHT wave), per tick (body stays), issuer, walk and aim differences are read there too; it also reacts to every shot fired at it (library: 30 %); Every difference from the library is accounted for in enemy-ac.md 9a; not watched in play."
  ],
  "src": {
   "objectives": "code",
