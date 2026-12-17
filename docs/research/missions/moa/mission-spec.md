@@ -610,3 +610,21 @@ So for doors, lifts, switches, breakables and the event points' boxes the seven 
 routines ACR's runner already stands in for on m1, m2, m4 and m14. Two things stand out. **m6's transport runs on
 m1's ship mover** (the cruiser's code) with its own two key records (spec m6, gimmick 151). **m3's bomb-spot
 section handler is the only routine with no twin** in the played missions.
+
+**The unit kinds, the same way** (each type's set-up routine followed to the routines it installs; "m12 `…` / 701" =
+equal to that routine of mission 12 for 701 instructions from its start):
+
+| Kind | Where | Installed routines and their twins in the played missions |
+|---|---|---|
+| `mt-7000` | m6 type 2, m13 type 3, m16 type 2 | all four are m12's MT: `0x800A1C24` / 701, `0x800A2290` / 290, `0x800A20A8` / 412, `0x800A24B4` / 153. Nothing new |
+| `big-mt` | m6 type 1 | m12's MT for three of four (`0x800A1C24` / 47 then its own, `0x800A2290` / 253, `0x800A24B4` / 116); the per-step routine `0x800A2784` is its own (as `enemy-units.md` §8c says) |
+| enemy ACs | m3 type 4, m5 type 5, m7 type 5, m16 types 1 and 3 | the enemy-AC library of the played missions (runs of 1,938 to 2,906 equal instructions); m7 type 4 shares m17's `0x800A1898` / 105 |
+| final boss | m19 type 1 | hit routine `0x800A599C` = m0's library hit `0x800A6D44` / 211; state and think equal the library's only for their first 17 / 25 instructions (the changed copy, `enemy-ac.md` §9a); `0x800A392C` its own |
+| `flyer-gun-missile` | m3 type 3, m13 type 1 | two of four are m1's (`0x800A20E0` / 33, `0x800A2BEC` / 58); the other two (m3 `0x800A34EC`, `0x800A30BC`; m13 `0x800A28A4`, `0x800A2474`) have no twin |
+| `drone-missile` | m5 type 3 | `0x800A262C` = m2's `0x800A1B7C` / 155; `0x800A22F8` and `0x800A23F0` have no twin |
+| `turret-burst`, `turret-single`, `emitter-3` | m5 types 1 and 2, m7 type 2 | one routine each is m1's (`0x800A3430` / 23 and 51; `0x800A3938` / 36); the others have no twin |
+| `vehicle` | m7 type 3, m13 type 2 | two short routines equal m0's (`0x800A1600` / 33, `0x800A1648` / 15); the two that drive the route (m7 `0x800A25F0`, `0x800A2640`; m13 `0x800A2FBC`, `0x800A300C`) have no twin |
+| `carrier` | m3 types 1 and 2, m5 type 4, m13 type 4 | no twin in the played missions (none of them has a drop ship). m3 type 1, m5 and m13 open alike (67 equal instructions between m3 and m5); m3 type 2 (Toll-Keeper's ship) is separate |
+
+A short equal run (under about 40 instructions) can be a shared opening rather than a shared routine; the long runs
+are the safe ones.
