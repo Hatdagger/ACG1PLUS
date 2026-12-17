@@ -347,7 +347,7 @@ bare words 0x10 to 0x17 seen in tracks are flags (bits 16 to 23) with no argumen
 |---|---|---|
 | `0` / `2` | 3 | position / rotation key (`8000 n 0` = toward map point n; `8001 n 0` = placement n's spot; plain x y z otherwise) |
 | `8` / `9` | 3 | set the taken object's animation (`0x80054AC8`) |
-| `A` | 6 by the code | a second animation form: one word whose place in the track is kept, a byte to object +0x6D, words to +0x84, +0x7E, +0x80, +0x82. **Quirk:** the three films that use it (m0 has `18 FFFF` instead, m14, m17) write only `A n FF FFFF` as the last thing in the track, with no end word after it, so by the code the reader takes the next track's first words as the remaining arguments. A decoder should stop a track at `A n FF FFFF` |
+| `A` | 6 by the code | a second animation form: one word whose place in the track is kept, a byte to object +0x6D, words to +0x84, +0x7E, +0x80, +0x82. **Quirk:** the two films that use it (m14, m17) write only `A n FF FFFF` as the last thing in the track, with no end word after it, so by the code the reader takes the next track's first words as the remaining arguments. A decoder should stop a track at `A n FF FFFF` |
 | `B` | 0 | clears flag bits 8 and 9, calls `0x80091CA0` |
 | `C`, `D` | 3 | further keys (kept at track +0x1E / +0x24; meaning not read) |
 | `E` | 7 | a sound (first argument the sound number: `E B5 …` = 181, the ship engine) |
