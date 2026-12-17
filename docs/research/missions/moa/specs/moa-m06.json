@@ -714,7 +714,7 @@
  "unsure": [
   "Player start: on the transport (section 151), which moves during the opening film; where the fight starts is worked out from the move record, not watched.",
   "Condition all_destroyed_except and placement_below_y are new words for this spec (the hook's own tests); ACR needs them or a stand-in.",
-  "Section 151's two move records are read (gimmicks); its idle stepper 0x800A59C8 (the bob) only roughly, and how the player is carried (by the floor under it, taken as the engine's ordinary rule) was not followed. The exact sums assume record 0's second key slows from -100 by 2 a tick for 50 ticks.",
+  "Section 151's two move records are read (gimmicks); its idle stepper 0x800A59C8 (the bob) only roughly. How the player is carried was not followed in the code, but the mover is m1's ship mover, and on m1 that code carries the guns that stand on the cruiser. The exact sums assume record 0's second key slows from -100 by 2 a tick for 50 ticks.",
   "Cutscene hooks 0x800A5F3C, 0x800A6174, 0x800A63FC read 2026-12-17 (see cutscenes' hook_does); the large MT's per-tick 0x800A5F5C not read.",
   "Door params +0x0A values 4 and 3: meanings not read. Object byte +0x42 looks like a water mark: the player gets 0x20 under water, and film 3's hook gives the large MT 0x10 while it is under the sea line; what the engine does with it was not read.",
   "Line 123 and the Raven call happen twice on the pass Barrel falls (read so; harmless on the disc, an engine copy should do them once).",
