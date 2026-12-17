@@ -30,6 +30,7 @@
 #include "menu.h"
 
 #include "firstrun.h"
+#include "missions.h"
 #include "play.h"
 #include "settings.h"
 #include "setup.h"
@@ -51,7 +52,8 @@ using namespace ui;
 
 namespace {
 
-enum Page { PAGE_MAIN = 0, PAGE_VERSUS, PAGE_START, PAGE_LOAD, PAGE_RUNNING, PAGE_CLOSED, PAGE_UPDATES, PAGE__COUNT };
+enum Page { PAGE_MAIN = 0, PAGE_VERSUS, PAGE_START, PAGE_LOAD, PAGE_RUNNING, PAGE_CLOSED, PAGE_UPDATES, PAGE_MISSIONS,
+            PAGE__COUNT };
 
 struct State {
     Page page = PAGE_MAIN;
@@ -73,6 +75,13 @@ struct State {
     double y_last = 0.0;
     std::string updated_from;         /* the launcher was just updated from this version */
     bool focus_rebuild = false;       /* put the cursor on UPDATE THE GAME once */
+    /* PAGE_MISSIONS: every mission, read from the packs when the page opens. */
+    std::vector<missions::Mission> missions;
+    int  mission_game = 0;            /* the game whose list is shown */
+    int  mission_cursor[missions::GAME__COUNT] = {0};
+    int  mission_top[missions::GAME__COUNT] = {0};
+    int  mission_ac = 0;              /* 0 = the starting AC, n = saves[n - 1]'s AC */
+    Page closed_back = PAGE_START;    /* where the game closing leads */
 };
 State g_state;
 
@@ -86,7 +95,7 @@ void move_cursor(Page page, int count, const Input& in) {
 
 /* ---- the main page ----------------------------------------------------------- */
 
-enum MainEntry { MAIN_START = 0, MAIN_VERSUS, MAIN_SETTINGS, MAIN_MODS, MAIN_UPDATES, MAIN_EXIT };
+enum MainEntry { MAIN_START = 0, MAIN_MISSIONS, MAIN_VERSUS, MAIN_SETTINGS, MAIN_MODS, MAIN_UPDATES, MAIN_EXIT };
 
 struct Entry {
     MainEntry   id;
@@ -100,6 +109,10 @@ const Entry kMain[] = {
     { MAIN_START, "START GAME", nullptr, nullptr,
       "Play Project Phantasma. The first time it finds your disc and builds the game from it "
       "(PREPARING GAME). START on the controller starts the game straight away." },
+    { MAIN_MISSIONS, "MISSION SELECT", nullptr, nullptr,
+      "Free play: pick any mission from Project Phantasma, Master of Arena or Armored Core and "
+      "start it straight away, with the starting AC or an AC from your saves. Separate from the "
+      "story: nothing is saved, and the list comes back when the mission ends." },
     { MAIN_VERSUS, "VERSUS", nullptr, nullptr,
       "Two-player fights. VERSUS MENU starts straight in the game's own versus menu "
       "(two controllers, one screen). Local link on two monitors, network, player vs AI "
@@ -135,6 +148,7 @@ void show_closed(const std::string& title, const std::string& text) {
 /* Start the game with the disc chosen last time; if it isn't there any more,
  * the disc page first (and then this again). Where it starts: g_state.how. */
 void launch(Requests& req);
+void open_missions();
 void launch(Requests& req, const play::How& how) { g_state.how = how; launch(req); }
 
 void launch(Requests& req) {
@@ -158,6 +172,131 @@ void launch(Requests& req) {
     }
 }
 
+/* ---- MISSION SELECT (free play) --------------------------------------------
+ * One list per game, LEFT / RIGHT (or L1 / R1) to change game. A mission that
+ * isn't ready says why (no pack yet, not converted yet). X picks the AC: the
+ * starting AC or one of memory card 1's saves. The game starts the mission at
+ * once (game/acg_quick_start.c) and closes when it ends, so this page comes
+ * back. */
+
+void open_missions() {
+    const std::filesystem::path content = setup::paths().data / "content";
+    g_state.missions = missions::list(content);
+    g_state.saves = saves::list(&g_state.card_ok);
+    if (g_state.mission_ac > (int)g_state.saves.size()) g_state.mission_ac = 0;
+    g_state.page = PAGE_MISSIONS;
+    clear_note();
+}
+
+std::vector<int> missions_of(int game) {
+    std::vector<int> idx;
+    for (size_t i = 0; i < g_state.missions.size(); ++i)
+        if ((int)g_state.missions[i].game == game) idx.push_back((int)i);
+    return idx;
+}
+
+std::string mission_ac_label() {
+    if (g_state.mission_ac <= 0 || g_state.mission_ac > (int)g_state.saves.size()) return "STARTING AC";
+    const saves::Save& s = g_state.saves[(size_t)g_state.mission_ac - 1];
+    return upper(s.ac.empty() ? std::string("(NO NAME)") : s.ac);
+}
+
+void draw_missions(const Gfx& g, const Input& in, Requests& req) {
+    int& game = g_state.mission_game;
+    if (in.left || in.tab_prev) game = (game + missions::GAME__COUNT - 1) % missions::GAME__COUNT;
+    if (in.right || in.tab_next) game = (game + 1) % missions::GAME__COUNT;
+    if (in.x) g_state.mission_ac = (g_state.mission_ac + 1) % ((int)g_state.saves.size() + 1);
+
+    const std::vector<int> idx = missions_of(game);
+    const int count = (int)idx.size();
+    const int visible = 11;
+    int& cur = g_state.mission_cursor[game];
+    int& top = g_state.mission_top[game];
+    if (count > 0) {
+        if (in.up)   cur = (cur + count - 1) % count;
+        if (in.down) cur = (cur + 1) % count;
+    }
+    cur = count > 0 ? std::clamp(cur, 0, count - 1) : 0;
+    if (cur < top) top = cur;
+    if (cur >= top + visible) top = cur - visible + 1;
+    top = std::clamp(top, 0, std::max(0, count - visible));
+
+    header(g, "MISSION SELECT", "FREE PLAY");
+
+    /* The three games, as tabs. */
+    const float tab_w = 592.0f / missions::GAME__COUNT;
+    for (int i = 0; i < missions::GAME__COUNT; ++i) {
+        const float x = 24.0f + tab_w * i;
+        const bool on = i == game;
+        g.dl->AddRectFilled(at(g, x + 1.0f, 74.0f), at(g, x + tab_w - 1.0f, 92.0f), on ? kHi : kPanel);
+        g.dl->AddRect(at(g, x + 1.0f, 74.0f), at(g, x + tab_w - 1.0f, 92.0f), kLine);
+        const char* name = missions::game_name((missions::Game)i);
+        const float w = text_width(g, 11.0f, name, true);
+        text(g, x + (tab_w - w) * 0.5f, 77.0f, 11.0f, on ? kBg : kDim, name, 0.0f, true);
+        if (ImGui::IsMouseClicked(0)) {
+            const ImVec2 m = ImGui::GetMousePos(), a = at(g, x, 74.0f), b = at(g, x + tab_w, 92.0f);
+            if (m.x >= a.x && m.x < b.x && m.y >= a.y && m.y < b.y) game = i;
+        }
+    }
+
+    panel(g, 24.0f, 102.0f, 360.0f, 306.0f, missions::pack_status(g_state.missions, (missions::Game)game).c_str());
+    int activate = -1;
+    for (int r = top; r < count && r < top + visible; ++r) {
+        const missions::Mission& m = g_state.missions[(size_t)idx[(size_t)r]];
+        char label[96];
+        std::snprintf(label, sizeof label, "%02d  %s", m.number, upper(m.name).c_str());
+        bool hovered = false;
+        if (row(g, 25.0f, 116.0f + kRowH * (r - top), 358.0f, r == cur, m.ready, label,
+                m.ready ? nullptr : "NOT READY", kOff, &hovered))
+            activate = r;
+        if (hovered && mouse_moved()) cur = r;
+    }
+    if (count > visible) {
+        char more[48];
+        std::snprintf(more, sizeof more, "%d - %d OF %d", top + 1, std::min(count, top + visible), count);
+        text_right(g, 378.0f, 396.0f, 9.0f, kDim, more);
+    }
+
+    panel(g, 400.0f, 102.0f, 216.0f, 70.0f, "AC");
+    text(g, 414.0f, 120.0f, 11.0f, kHi, fit(g, 11.0f, mission_ac_label(), 190.0f).c_str());
+    text(g, 414.0f, 140.0f, 9.0f, kDim,
+         g_state.saves.empty() ? "No saves on memory card 1: the starting AC."
+                               : "X: the starting AC or an AC from your saves.", 190.0f);
+
+    panel(g, 400.0f, 188.0f, 216.0f, 220.0f, "INFO");
+    if (count > 0) {
+        const missions::Mission& m = g_state.missions[(size_t)idx[(size_t)cur]];
+        text(g, 414.0f, 204.0f, 11.0f, kHi, upper(m.name).c_str(), 190.0f, true);
+        char line[96];
+        std::snprintf(line, sizeof line, "%s MISSION %d", missions::game_short(m.game), m.number);
+        text(g, 414.0f, 238.0f, 10.0f, kDim, line);
+        if (m.ready)
+            text(g, 414.0f, 258.0f, 10.0f, kText,
+                 "Starts straight away. When it ends (won, failed or aborted), the game closes and "
+                 "this list comes back. Nothing is saved. Esc or SELECT + START held: back here at once.",
+                 190.0f);
+        else
+            text(g, 414.0f, 258.0f, 10.0f, kWarn, m.why.c_str(), 190.0f);
+    }
+    footer(g, "A  START      D-PAD  MISSION / GAME      X  AC      B / ESC  BACK");
+
+    if (in.back) { g_state.page = PAGE_MAIN; clear_note(); return; }
+    if ((in.confirm || in.start) && count > 0) activate = cur;
+    if (activate < 0) return;
+    cur = activate;
+    const missions::Mission& m = g_state.missions[(size_t)idx[(size_t)activate]];
+    if (!m.ready) { note("THIS MISSION ISN'T READY YET"); return; }
+    play::How how;
+    how.kind = play::How::Mission;
+    how.mission = m.engine;
+    if (g_state.mission_ac > 0 && g_state.mission_ac <= (int)g_state.saves.size()) {
+        how.card = saves::card_file();
+        how.save = g_state.saves[(size_t)g_state.mission_ac - 1].file;
+    }
+    g_state.closed_back = PAGE_MISSIONS;
+    launch(req, how);
+}
+
 void draw_main(const Gfx& g, const Input& in, Requests& req) {
     move_cursor(PAGE_MAIN, kMainCount, in);
     int& cur = g_state.cursor[PAGE_MAIN];
@@ -172,7 +311,7 @@ void draw_main(const Gfx& g, const Input& in, Requests& req) {
         bool hovered = false;
         const char* tag = kMain[i].tag;
         ImU32 tag_color = kDim;
-        if (kMain[i].id == MAIN_START && !built) tag = "BUILD FIRST";
+        if ((kMain[i].id == MAIN_START || kMain[i].id == MAIN_MISSIONS) && !built) tag = "BUILD FIRST";
         if (kMain[i].id == MAIN_UPDATES) {
             const update::Snapshot u = update::snapshot();
             if (outdated) { tag = "REBUILD GAME"; tag_color = kHi; }
@@ -256,6 +395,10 @@ void draw_main(const Gfx& g, const Input& in, Requests& req) {
         case MAIN_START:
             if (!built) firstrun::open();
             else { g_state.page = PAGE_START; g_state.cursor[PAGE_START] = 0; clear_note(); }
+            break;
+        case MAIN_MISSIONS:
+            if (!built) { firstrun::open(); break; }
+            open_missions();
             break;
         case MAIN_VERSUS:
             if (!built) { firstrun::open(); break; }
@@ -750,10 +893,10 @@ void draw_closed(const Gfx& g, const Input& in, Requests& req) {
         text(g, 324.0f, 338.0f, 10.0f, kDim, fit(g, 10.0f, g_state.closed.log_file, 278.0f).c_str());
     }
     footer(g, "A / ENTER  SELECT      D-PAD  MOVE      B / ESC  BACK");
-    if (in.back) { g_state.page = PAGE_START; clear_note(); return; }
+    if (in.back) { g_state.page = g_state.closed_back; g_state.closed_back = PAGE_START; clear_note(); return; }
     if (in.confirm) activate = cur;
     if (activate == 0) launch(req);
-    else if (activate == 1) { g_state.page = PAGE_START; clear_note(); }
+    else if (activate == 1) { g_state.page = g_state.closed_back; g_state.closed_back = PAGE_START; clear_note(); }
 }
 
 } /* namespace */
@@ -773,7 +916,11 @@ void game_closed(const play::Result& r) {
     if (r.code == 0) {
         /* A normal close (Esc, SELECT + START, the window's close button):
          * back to the START GAME page. */
-        if (g_state.page == PAGE_RUNNING) g_state.page = PAGE_START;
+        if (g_state.page == PAGE_RUNNING) {
+            g_state.page = g_state.closed_back;
+            if (g_state.page == PAGE_MISSIONS) open_missions();   /* packs may have changed */
+        }
+        g_state.closed_back = PAGE_START;
         return;
     }
     char t[200];
@@ -817,6 +964,7 @@ void draw(const Host& host, Requests& req) {
         case PAGE_RUNNING: draw_running(g, in); break;
         case PAGE_CLOSED:  draw_closed(g, in, req); break;
         case PAGE_UPDATES: draw_updates(g, in, req); break;
+        case PAGE_MISSIONS: draw_missions(g, in, req); break;
         default:           draw_main(g, in, req); break;
     }
 }

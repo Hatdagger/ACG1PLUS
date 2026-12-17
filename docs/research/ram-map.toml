@@ -6281,3 +6281,13 @@ disc = "PP"
 what = "[menu] Four RECTs (x 0, y, 256 × 1) for the paint builder 0x80073324, in paint order: head 490, core 486, arms 489, legs 488. FDAT 201 +0x6C798"
 status = "code"
 src = "mapping/paint-emblem-pp.md §1"
+
+[[var]]
+addr = 0x800A51F0
+size = 72
+type = "struct"
+name = "acg_ac1_raven_window"
+disc = "PP"
+what = "[missions, ours] Not a game variable: while an AC1 mission runs, ACG1PLUS puts AC1's Raven ranking record here (marker \"AC1W\" + u32 0 at +0, then AC1's 64-byte record 0x80049E70 at 0x800A51F8: u32 own entry + 15 u32 rivals). The AC1 converter maps AC1 0x80049E70 .. AF here and keeps converted files below 0x800A51F0. Last 72 bytes of the mission code room; filled when the AC1 code loads, read back and cleared before the menu (game/acg_ac1_save.c)"
+status = "code"
+src = "docs/ac1-import.md (AC1's own save block)"
