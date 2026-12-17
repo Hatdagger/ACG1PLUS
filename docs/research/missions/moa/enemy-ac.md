@@ -286,11 +286,12 @@ instruction shape (addresses masked), then the differences were read where marke
 |---|---|---|---|
 | **hit `0x800A599C`** | +0x3CC0 | 208 / 208 | **the same routine** (two address words differ: they name library movers). So the boss is hit, pushed, knocked into the air and **starts dying at AP 0 (`0x8007B024`) like every enemy AC**: it is not kept alive. The hook then counts 72 passes to the win |
 | waypoint pick `0x800A2034`, gun `0x800A2FA8`, `0x800A1D60`, `0x800A1E6C`, `0x800A3470`, `0x800A3A8C`, `0x800A3FF8` | +0x1920, +0x2FC8, +0x164C, +0x1758, +0x380C, +0x41D4, +0x0000 | equal | the same |
-| command issuer `0x800A2440`, per tick `0x800A34C8`, walk mover `0x800A394C` | +0x1DCC, +0x3864, +0x409C | 145 / 143, 281 / 279, 80 / 78 | 2 extra instructions each (per tick also 8 changed at `0x800A3510`): **not read** |
-| weapon aim `0x800A2D50` | +0x2564 | 150 / 162 | the library's 12 instructions at +0x275C (`0x800A9698`) are missing: **not read** |
+| command issuer `0x800A2440`, walk mover `0x800A394C` | +0x1DCC, +0x409C | 145 / 143, 80 / 78 | read: where the library tests for the take-off animation 0x16, these also accept the boss's 0x2D (`0x800A2538`, `0x800A3998`). Nothing else |
+| **per tick `0x800A34C8`** | +0x3864 | 281 / 279 | read, below: the end of its death, and two more flames |
+| weapon aim `0x800A2D50` | +0x2564 | 150 / 162 | read: the library writes the aim angles (object +0x7E … +0x82) one of two ways by the weapon entry's first word (`0x800A9698`); the boss always writes them the first way (+0x7E, +0x80 = 0, +0x82 = −angle, `0x800A2F48`). What the two ways mean was not followed |
 | **think `0x800A2684`** | +0x2008 | 435 / 343 | read in part, below |
 | **state `0x800A4310`** | +0x42FC | 1,443 / 1,241 | read in part, below |
-| movers `0x800A3C04`, `0x800A4078` | +0x0CF4, +0x0FD8 | 253 / 185, 166 / 112 | one added block each (71 instructions at `0x800A3DB8`, 43 at `0x800A4194`): **not read** |
+| **blade hit test `0x800A3C04`, ground blade mover `0x800A4078`** | +0x0CF4, +0x0FD8 | 253 / 185, 166 / 112 | read, below: the area blade's centre, and **a MOONLIGHT wave on every ground swing** |
 | (none) | cannon +0x27EC, launcher +0x336C, the other movers | | the boss copy has none of its own; where it needs them it calls the ordinary library's (the hit routine names the kneel mover `0x800A83B4`, the state the air mover `0x800A7644`) |
 
 **The switch is object +0x14C.** The boss's handler (`0x800A5CDC`) sets it to 1 (`0x800A5D80`) and nothing in the
@@ -337,11 +338,31 @@ the ground it dices from its move set as the library does. Also behind the switc
 object +0x138) is skipped for the boss (`0x800A2B0C`); how its move set changes otherwise was not followed. Two more differences (18 boss instructions at
 `0x800A2764`; 18 library instructions around `0x800A8FE0`-`0x800A9030` that the boss lacks) were **not read**.
 
+**Blade.** The boss's record has the area blade (+0x42 = 0x9388: reach 904, bit 0x8000).
+- *Hit test* (`0x800A3C04`): the library puts the area's centre its reach ahead of the AC; the boss's copy puts
+  it a fixed **1,000** ahead (`0x800A3C58`, `0x800A3CA0`). (Its line-blade branch was also rewritten, to two
+  fixed joint pairs 10-12 and 6-16 with the half-step sample; the boss never takes that branch.)
+- *Ground swing* (`0x800A4078`): a flag (`0x800ACBC4`) is set to 1 on the swing's first frame (`0x800A40B0`).
+  On the first pass of the hit frames, right after the hit test, the boss **fires a blade wave** and clears the
+  flag (`0x800A4194`-`0x800A423C`): the model-shot spawner `0x8008FA6C` with row **6, the MOONLIGHT wave**
+  (`../../mapping/blade.md`: the big fast wave with cyan light), from its position raised by half its height
+  (+0x2A ÷ 2), level along its facing (+0x12), range 10,000, hit record `0x800A1064` = flags 7, **attack 5,120**,
+  impact 32: the same attack as the player's MOONLIGHT wave. One wave a ground swing; the air swing's mover is
+  the ordinary library's (no wave).
+
+**Per tick** (`0x800A34C8`):
+- *The end of its death.* Dying (+0x49 ≠ 255), the library runs the death sequence and then **removes the
+  object** (`0x8007EE04`, library `0x800AA840`). The boss's copy instead gives it command 0 (stand) through its
+  issuer and clears its think routine (+0x5C = 0) (`0x800A356C`-`0x800A357C`): **the dead boss stays on the map,
+  standing**, while the hook counts its 72 passes to the win.
+- *Flames.* While the flying animation runs, two more bits (0x11000) are added to the flame mask kept in +0x164
+  (`0x800A3510`): two more jets shown.
+
 **For an engine (Armored-CoreR):** play the final boss with the ordinary enemy-AC player and its record; that
 is right for the hit, the gun, the waypoints and everything on the ground as far as read. Add: one flying
-animation set (0x2D / 0x2F / 0x2E), the air-move chain above while airborne, and the all-19 movement numbers.
-Still unread and possibly felt in play: the two movers' added blocks and the small changes in aim, per tick,
-issuer and walk.
+animation set (0x2D / 0x2F / 0x2E), the air-move chain above while airborne, a MOONLIGHT wave on each ground
+swing, the body left standing at the end, and the all-19 movement numbers. Still unread: the rest of the think's
+differences (two 18-instruction spots) and the state routine's spots listed above.
 
 - Mission 17's handler gives each gate attacker a waypoint group from the placement it came from.
 
