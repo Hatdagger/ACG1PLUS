@@ -103,6 +103,8 @@ bool start(const fs::path& disc_cue, const How& how, std::string* error) {
         { "ACG1PLUS_START_CARD", with_save ? plat::u8str(how.card) : std::string() },
         { "ACG1PLUS_START_SAVE", with_save ? how.save : std::string() },
         { "ACG1PLUS_START_MISSION", how.kind == How::Mission ? std::to_string(how.mission) : std::string() },
+        /* SETTINGS > DISPLAY > ASPECT (game/acg_widescreen.c). */
+        { "ACG1PLUS_ASPECT", settings::aspect_ratio() },
     };
 #if !defined(_WIN32)
     /* The launcher points Mesa's shader cache into its own folder (main.cpp);

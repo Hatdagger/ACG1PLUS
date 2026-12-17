@@ -139,6 +139,11 @@ target_sources(psx-runtime PRIVATE
 # registered as the title's in-game menu provider).
 target_sources(psx-runtime PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_escape.c")
+# Game-side code: the launcher's ASPECT choice (16:10 / 16:9 widescreen; 4:3 does nothing).
+# Switched on by the mod package mods/preloaded/packages/acg1plus.display (game/acg_widescreen.c,
+# docs/widescreen.md).
+target_sources(psx-runtime PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_widescreen.c")
 # Game-side code: missions from other games on Phantasma's missions engine (AC1 import pilot,
 # docs/ac1-import.md): files from the content packs, the engine's fixed message lines, the per-mission
 # value, and the mission chain table. Project Phantasma USA addresses; each hook checks its code words.

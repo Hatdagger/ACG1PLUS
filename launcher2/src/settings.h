@@ -32,6 +32,10 @@ namespace settings {
  * starts and before the settings pages write anything. */
 void ensure_file();
 
+/* The ASPECT row ([acg1plus] aspect_ratio): "4:3", "16:10" or "16:9". The game
+ * gets it in ACG1PLUS_ASPECT (play.cpp; game/acg_widescreen.c applies it). */
+std::string aspect_ratio();
+
 /* Open the SETTINGS pages; active() until the player backs out. */
 void open();
 bool active();

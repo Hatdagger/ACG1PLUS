@@ -1,0 +1,74 @@
+ACG1PLUS: native-wide for draw areas inset inside a framebuffer (Armored Core VS halves): mirror them into the wide surface and fill the side strips with a view's background fill. Opt-in via gpu_ws_set_inset_views(); docs/widescreen.md.
+
+diff --git a/runtime/src/gpu.c b/runtime/src/gpu.c
+index dac542a..f5a2931 100644
+--- a/runtime/src/gpu.c
++++ b/runtime/src/gpu.c
+@@ -4008,6 +4008,24 @@ static int ws_is_fb_base(uint32_t bx) {
+     return 0;
+ }
+ 
++/* Inset views (ACG1PLUS patch, game opt-in): a draw area that starts a few
++ * columns inside a known framebuffer, or is one side of a split screen,
++ * draws into that framebuffer's wide surface. Armored Core's VS halves clip
++ * to x 2..159 and 160..317 of a 320-wide buffer, so neither starts at the
++ * buffer's base and the mirror stayed off. Returns the holding framebuffer's
++ * base, or -1 (also whenever the title has not opted in). */
++static int ws_inset_views = 0;
++void gpu_ws_set_inset_views(int on) { ws_inset_views = on ? 1 : 0; }
++static int ws_inset_view_base(void) {
++    if (!ws_inset_views) return -1;
++    uint32_t w = ws_disp_w();
++    if (w == 0 || draw_area_right < draw_area_left) return -1;
++    for (int i = 0; i < ws_fb_n; i++)
++        if (draw_area_left >= ws_fb_base[i] && draw_area_right < ws_fb_base[i] + w)
++            return (int)ws_fb_base[i];
++    return -1;
++}
++
+ static void split_trace_reset(GpuVerticalSplitTrace *trace) {
+     memset(trace, 0, sizeof(*trace));
+ }
+@@ -4110,8 +4128,10 @@ static void ws_nw_sync_target(void) {
+         return;
+     }
+     uint32_t base = draw_area_left;
+-    if (ws_is_fb_base(base)) gr_wide_set_target((int)base);
+-    else                     gr_wide_disable_target();
++    int inset = -1;
++    if (ws_is_fb_base(base))                  gr_wide_set_target((int)base);
++    else if ((inset = ws_inset_view_base()) >= 0) gr_wide_set_target(inset);
++    else                                      gr_wide_disable_target();
+ }
+ 
+ static void ws_clear_all_reveal_margins(void) {
+@@ -5366,7 +5386,7 @@ static inline int32_t draw_area_wide_x_margin(void) {
+     if (!ws_native_wide_active()) return 0;
+     if (ws_local_viewport_draw_target(&local_base)) return (int32_t)ws_nw_offset();
+     if (ws_display_viewport_draw_target(NULL)) return (int32_t)ws_nw_offset();
+-    if (!ws_is_fb_base(draw_area_left)) return 0;
++    if (!ws_is_fb_base(draw_area_left) && ws_inset_view_base() < 0) return 0;
+     return (int32_t)ws_nw_offset();
+ }
+ 
+@@ -6523,6 +6543,20 @@ static void gp0_exec_fill_rect(void) {
+           dst_x == (uint32_t)local_base))) {
+         gr_wide_clear((int)dst_x, (int)dst_y, (int)height, color16);
+     }
++    /* Inset views (ACG1PLUS): a view's own background fill that reaches a
++     * framebuffer edge also fills that side's wide margin over the same rows,
++     * so the side strip gets the view's sky colour instead of staying black. */
++    else if (ws_inset_views && ws_native_wide_active() && height > 0) {
++        uint32_t w = (uint32_t)ws_disp_w();
++        for (int i = 0; i < ws_fb_n && w; i++) {
++            uint32_t b = ws_fb_base[i];
++            if (dst_x < b || dst_x + width > b + w) continue;
++            int sides = (dst_x == b ? 1 : 0) | (dst_x + width == b + w ? 2 : 0);
++            if (sides)
++                gr_wide_clear_margins((int)b, (int)dst_y, (int)height, color16, sides);
++            break;
++        }
++    }
+ }
+ 
+ static void gp0_exec_draw_mode(void) {
