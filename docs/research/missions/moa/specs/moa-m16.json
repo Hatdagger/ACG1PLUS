@@ -415,7 +415,7 @@
  "unsure": [
   "Player start: placement 0 (guess).",
   "The other intruders are optional in the code though the briefing says to destroy all; nothing tests them.",
-  "Placements 9-11 and 16 are made by nothing in the module (a cutscene may; not decoded).",
+  "Placements 9-11 and 16 are made by nothing in the module, and cutscene 0 (read 2026-12-17) takes only the player: they are never made.",
   "Init's screen rectangle record and the plain switch routine 0x800A3818 not followed.",
   "Cutscene 0 read 2026-12-17 (see cutscenes). The map is tall: placement 0 is at y +10,000 (the bottom; y grows downward), enemies at +4,375 and -1,875, Nine-Ball's room at -3,750 (the top)."
  ],

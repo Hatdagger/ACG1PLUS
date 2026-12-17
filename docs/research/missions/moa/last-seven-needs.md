@@ -125,7 +125,14 @@ record.
   records, and one whose byte +0x11 has bit 0 (the mine spawner sets it, with a 50 / 50 box at +0x13 / +0x14) and
   that the shot touches gets byte +0x15 = 1, which makes the mine blow on its next step.
 - **The blast:** sound 6 at the mine, then explosion kind 19 carrying the hit record (splash damage,
-  `weapon-effects.md` §2b row 19). Its reach was not re-read here.
+  `weapon-effects.md` §2b row 19). **Its reach** (record 19 read 2026-12-17: `0x80098C64`, FDAT 207 +
+  0x47E8C; the table starts at `0x800988D4`, FDAT 207 + 0x47AFC): scale 100, growth +500 then −50 a step, falloff
+  word +0x08 = **2,250**. With the life of 5 steps from `weapon-effects.md` §2b and the rule of its §2c (radius =
+  scale ÷ 4) the shell reaches 150, 262, 362, 450 and at last **525 units**; damage falls off linearly to nothing
+  at +0x08 ÷ 2 = 1,125 units, so a unit at the very edge still takes about **53 %**. The mine's step hands
+  its own hit record (mine +0x34) straight to the explosion spawner (`0x8008D914(0, mine, mine + 0x34, kind,
+  1)` at `0x8008E75C`): no cut at the call (model shots pass attack ÷ 8), owner 0 so nobody is exempt, damage
+  flag on. Whether the spawner itself changes the record was not read.
 
 **For an engine:** play `emitter-3` with the WRR-10 mine code and row 1's numbers: three mines a 176-step cycle,
 each drifting level at 24 a step from its muzzle, live after 48 steps, gone after 1,000. ACR already has the
