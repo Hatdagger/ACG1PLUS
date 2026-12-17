@@ -80,6 +80,11 @@ Code, PP menu FDAT 201 (MoA menu FDAT 206 in brackets), list input `0x800AEEA8` 
 Status: code + data, both discs read side by side; the MoA rule for "top Raven beaten" was read at
 `0x800BD628` (same shape as PP's).
 
+**Tested headless 2026-12-17** (sandbox build from the disc packs, new game): MoA ladder → ✕ on Gryphon, Flipper,
+No Problem and the player's own line shows MoA's text, emblem and AC picture; Phantasma's ladder still shows
+its own (Danger / Wasp) after flipping back and forth; stage picker, a MoA fight and the return to the list work
+with the panel open again afterwards. Not seen: the "top Raven beaten" text (needs the top of the ladder).
+
 ## 2. Hooks (Phantasma menu FDAT 201 unless said)
 
 | Where | Kind | Does |
