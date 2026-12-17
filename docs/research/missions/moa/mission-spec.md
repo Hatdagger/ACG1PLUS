@@ -358,7 +358,7 @@ the wait that follows it; the player acts on the flags every tick (`0x80093224`-
 | `13` | 0 | M+0x0C gets bit 0x400, then `0x8007F6A4`: the fight-held bit the start sequence also sets (§3.1) |
 | `14` | 0 | the track's subject is put on the floor under it (floor query `0x800779B8` in a box 50 each side, from 200 above to 4,096 below; its y becomes the floor's) |
 | `15` | 0 | fade out: the screen fade bytes (`0x801BA7C0`…, mode byte 2) rise 8 a tick to 255 and the sound level (`0x80044203`) falls 4 a tick, while the track's wait has fewer than 34 ticks left (the two fades were read quickly: which counter each tests was not double-checked) |
-| `16` | 0 | fade in: full (255, mode 2, sound 0) on the track's first tick, then down 8 a tick and the sound up 4 a tick; clear at tick 33 |
+| `16` | 0 | fade in: full (255, mode 2, sound 0) on the first tick of the wait that follows, then down 8 a tick and the sound up 4 a tick; clear at its tick 33 |
 | `17` | 0 | M+0x0C gets bit 0x8000, then `0x8007F6A4` |
 | `0` / `2` | 3 | position / rotation key (`8000 n 0` = toward map point n; `8001 n 0` = placement n's spot; plain x y z otherwise) |
 | `8` / `9` | 3 | set the taken object's animation (`0x80054AC8`) |
