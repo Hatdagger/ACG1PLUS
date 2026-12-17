@@ -4,7 +4,8 @@ Master of Arena (MoA) missions running on Phantasma's missions engine, the same 
 (`ac1-import.md`). Research behind it: `research/missions/moa/` (`last-seven-needs.md`, `pilot-unsorted-spots.md`,
 `drop-ship.md`) and the cross-disc tables in `research/xdisc/`.
 
-**Status (2026-12-17):** missions 0, 1, 2, 12, 13 and 15 convert with nothing undecided. The type pass now places almost
+**Status (2026-12-17):** missions 0, 1, 2, 5, 8, 10, 12, 13 and 15 convert with nothing undecided (5, 8 and 10: converted only,
+not run yet, see their section). The type pass now places almost
 every object field by itself (2,201 undecided spots across the 20 missions → 117; 256 once the switch-table walk
 found much more live code), so most missions are down to a handful of shared engine questions (table below).
 The game side loads a MoA pack beside the AC1 one. **m1 plays in the sandbox** (below).
@@ -244,12 +245,41 @@ knows into switch cases, so spots inside them need no hand rows.
 MTs did not come into range in these runs, so no hits, AP-level calls or the shot hit test were seen working);
 the production-line stop and gates in m2; results and money; music and voices (the test disc has none).
 
+## Missions 5, 8 and 10 (2026-12-17): convert, not run yet
+
+All three share one block of enemy-AC code, so the same few answers settled them. **None of them has been run in
+the sandbox yet**: this is the converter side only.
+
+- **0x8008FA6C (start a flying effect; 3 calls per mission, 43 over all 20):** read side by side with Phantasma's
+  0x80086C50. It needs no routine of our own. MoA's takes a 9th word and has two more kinds (11, 12); Phantasma's
+  behaves as if the 9th word were 0 and knows kinds 0-9 (those table rows are byte for byte the same). So a call
+  is the same on both engines when its kind is a constant 0-9 and its 9th word is 0. The converter now checks
+  exactly that at every call (`fa6c_call`) and refuses any other call. m5 / m8 / m10 use kinds 1, 2, 3 with 0.
+- **0x80073154 (hit test along a line):** the same case as m12's 0x800730A4: Phantasma's twin lacks only MoA's third
+  check against flagged effect records (`CHECKED_LOW`).
+- **0x800907D0 (MoA-only):** sets one bit in a MoA save-data byte (a0 = 0x10). Phantasma's save has no such byte, so
+  the call is dropped (`SKIP_CALLS`). **Stand-in:** whatever MoA's menu does with that bit doesn't happen.
+- **Engine tables 0x800968B8, 0x80097DCC, 0x80096858:** compared byte for byte with their low-confidence pairs
+  (`DATA_SAME`): the first two are the same over the length compared; the third is the same for rows 0-10, and MoA
+  has a row 11 Phantasma lacks. **Not checked:** that no enemy record in these missions picks row 11 or above
+  (the index is the low 4 bits of a word in the unit's record).
+- **Pool end bound:** the hit-test callers keep a result only if it lies inside the object pool, compared against
+  pool + 15 x 376. Now rewritten to 15 x 368 when it follows the pool address.
+- **Fields:** the hit object's +0x74 (`OBJ`), two reads through the unit's mission-file record (`MREC`), and in
+  m5 / m10 the unit step routines whose object register the type pass loses across a 9-way switch (`HAND` rows).
+- **m8's hidden part WX-ED2 (212):** a MoA back weapon with no Phantasma number yet (`moa-parts.md`: Phantasma's
+  back-weapon table is full). **Stand-in:** the pickup point is taken off the map (`NO_HOME_PART` in `moa_data.py`).
+- **m5's opening film** opens hatch 182 / 183 and starts lift 181 with Stalker on it (`mission-spec.md` 3.8). Films
+  are skipped and m5 has no stand-in for it yet (m1's lift needed one), so expect m5 to start wrong until it has.
+
+Missions 0, 1, 2, 12, 13 and 15 come out byte for byte as before.
+
 ## All 20 missions today (open spots per mission)
 
 | Mission | 2026-12-10 | now | of which object fields |
 |---|---|---|---|
 | 0, 1, 2, 12, 13, 15 | 0 / 28 / 11 / 6 / 6 / 0 | **converts** (counts below are from before the switch-table walk) | |
-| 5, 8, 10 | 116 / 112 / 132 | 19 each | 2 |
+| 5, 8, 10 | 116 / 112 / 132 | **converts** (not run yet) | |
 | 14, 16, 18 | 123 / 227 / 227 | 20-21 | 2 |
 | 9, 11 | 155 / 138 | 22 | 5 / 2 |
 | 19 | 169 | 26 | 4 |

@@ -466,6 +466,63 @@ ROOTS = {
 # FX = an effect record, ABS = a fixed engine address (pair it like a global).
 # MSG = a message-box record (MoA ring 0x800AE5D8, not a mission object: its offsets don't move).
 HAND = {
+    # m5 / m10 unit step routines (m5 0x800A4B9C and 0x800A4E84, m10 0x800A4910; addresses stored into object slots
+    # at m5 0x800A46E0 / 0x800A988C, m10 0x800A9318). The register is the routine's a0, kept in a saved register
+    # for the whole routine: it reads +0x45 state, +0x12 heading, +0x110 record, and after the 9-way switch on
+    # state - 0x30 the same register gives +0xD4 / +0xD8 speed, the +0x6C animation block handed to engine
+    # 0x80055190 and the +0x58 slot called with a0 = itself. The type pass loses it across the switch.
+    (5, 0x800A4D00): ('OBJ', 's0 = a0 of 0x800A4B9C (the unit object, see above)'),
+    (5, 0x800A4D10): ('OBJ', 's0 = a0 of 0x800A4B9C (the unit object, see above)'),
+    (5, 0x800A4D24): ('OBJ', 's0 = a0 of 0x800A4B9C (the unit object, see above)'),
+    (5, 0x800A4D30): ('OBJ', 's0 = a0 of 0x800A4B9C (the unit object, see above)'),
+    (5, 0x800A4D4C): ('OBJ', 's0 = a0 of 0x800A4B9C (the unit object, see above)'),
+    (5, 0x800A4D6C): ('OBJ', 's0 = a0 of 0x800A4B9C (the unit object, see above)'),
+    (5, 0x800A4D8C): ('OBJ', 's0 = a0 of 0x800A4B9C (the unit object, see above)'),
+    (5, 0x800A4DAC): ('OBJ', 's0 = a0 of 0x800A4B9C (the unit object, see above)'),
+    (5, 0x800A4DB4): ('OBJ', 's0 = a0 of 0x800A4B9C (the unit object, see above)'),
+    (5, 0x800A4E50): ('OBJ', 's0 = a0 of 0x800A4B9C (the unit object, see above)'),
+    (5, 0x800A4E60): ('OBJ', 's0 = a0 of 0x800A4B9C (the unit object, see above)'),
+    (5, 0x800A5004): ('OBJ', 's1 = a0 of 0x800A4E84 (the unit object, see above)'),
+    (5, 0x800A5014): ('OBJ', 's1 = a0 of 0x800A4E84 (the unit object, see above)'),
+    (5, 0x800A5028): ('OBJ', 's1 = a0 of 0x800A4E84 (the unit object, see above)'),
+    (5, 0x800A5034): ('OBJ', 's1 = a0 of 0x800A4E84 (the unit object, see above)'),
+    (5, 0x800A5050): ('OBJ', 's1 = a0 of 0x800A4E84 (the unit object, see above)'),
+    (5, 0x800A5070): ('OBJ', 's1 = a0 of 0x800A4E84 (the unit object, see above)'),
+    (5, 0x800A5090): ('OBJ', 's1 = a0 of 0x800A4E84 (the unit object, see above)'),
+    (5, 0x800A50B0): ('OBJ', 's1 = a0 of 0x800A4E84 (the unit object, see above)'),
+    (5, 0x800A50B8): ('OBJ', 's1 = a0 of 0x800A4E84 (the unit object, see above)'),
+    (5, 0x800A5154): ('OBJ', 's1 = a0 of 0x800A4E84 (the unit object, see above)'),
+    (5, 0x800A5164): ('OBJ', 's1 = a0 of 0x800A4E84 (the unit object, see above)'),
+    (5, ('lea', 0x800A512C)): ('OBJ', 's1 = a0 of 0x800A4E84: address of a block inside the object'),
+    (5, ('lea', 0x800A5140)): ('OBJ', 's1 = a0 of 0x800A4E84: address of a block inside the object'),
+    (10, 0x800A4A90): ('OBJ', 's1 = a0 of 0x800A4910 (the unit object, see above)'),
+    (10, 0x800A4AA0): ('OBJ', 's1 = a0 of 0x800A4910 (the unit object, see above)'),
+    (10, 0x800A4AB4): ('OBJ', 's1 = a0 of 0x800A4910 (the unit object, see above)'),
+    (10, 0x800A4AC0): ('OBJ', 's1 = a0 of 0x800A4910 (the unit object, see above)'),
+    (10, 0x800A4ADC): ('OBJ', 's1 = a0 of 0x800A4910 (the unit object, see above)'),
+    (10, 0x800A4AFC): ('OBJ', 's1 = a0 of 0x800A4910 (the unit object, see above)'),
+    (10, 0x800A4B1C): ('OBJ', 's1 = a0 of 0x800A4910 (the unit object, see above)'),
+    (10, 0x800A4B3C): ('OBJ', 's1 = a0 of 0x800A4910 (the unit object, see above)'),
+    (10, 0x800A4B44): ('OBJ', 's1 = a0 of 0x800A4910 (the unit object, see above)'),
+    (10, 0x800A4BE0): ('OBJ', 's1 = a0 of 0x800A4910 (the unit object, see above)'),
+    (10, 0x800A4BF0): ('OBJ', 's1 = a0 of 0x800A4910 (the unit object, see above)'),
+    (10, ('lea', 0x800A4BB8)): ('OBJ', 's1 = a0 of 0x800A4910: address of a block inside the object'),
+    (10, ('lea', 0x800A4BCC)): ('OBJ', 's1 = a0 of 0x800A4910: address of a block inside the object'),
+    (5, 0x800A5278): ('OBJ', 'the hit test 0x80073154 result, used only after the two compares that keep it inside '
+                             'the object pool (0x801E7248 .. +0x1608); +0x74 is the height as on the firing object'),
+    (5, 0x800A696C): ('MREC', 'base = object +0x110 (the unit\'s record in the mission file, loaded at the routine '
+                             'start) + a result of engine 0x800151B4: a byte of that record, offsets stay'),
+    (5, 0x800A699C): ('MREC', 'same record + its byte +0x13A x 40: a row inside the record'),
+    (8, 0x800A3384): ('OBJ', 'the hit test 0x80073154 result, used only after the two compares that keep it inside '
+                             'the object pool (0x801E7248 .. +0x1608); +0x74 is the height as on the firing object'),
+    (8, 0x800A4A78): ('MREC', 'base = object +0x110 (the unit\'s record in the mission file, loaded at the routine '
+                             'start) + a result of engine 0x800151B4: a byte of that record, offsets stay'),
+    (8, 0x800A4AA8): ('MREC', 'same record + its byte +0x13A x 40: a row inside the record'),
+    (10, 0x800A4D04): ('OBJ', 'the hit test 0x80073154 result, used only after the two compares that keep it inside '
+                             'the object pool (0x801E7248 .. +0x1608); +0x74 is the height as on the firing object'),
+    (10, 0x800A63F8): ('MREC', 'base = object +0x110 (the unit\'s record in the mission file, loaded at the routine '
+                             'start) + a result of engine 0x800151B4: a byte of that record, offsets stay'),
+    (10, 0x800A6428): ('MREC', 'same record + its byte +0x13A x 40: a row inside the record'),
     (0, 0x800A1704): ('OBJ', 'routine 0x800A16E4 is the state routine handed to the engine mover 0x8007CEBC with the object'),
     (0, 0x800A1870): ('OBJ', 'same base: +0x58 per-tick slot, +0x6C animation, +0xD4 speed'),
     (0, 0x800A1880): ('OBJ', 'same base as 0x800A1870'),
