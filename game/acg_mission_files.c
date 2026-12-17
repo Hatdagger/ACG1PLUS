@@ -19,6 +19,7 @@
 #endif
 #include "acg_mission_files.h"
 #include "acg_ac1_save.h"
+#include "acg_parts.h"
 #include "acg_stage_files.h"
 
 #include "cpu_state.h"
@@ -229,6 +230,7 @@ static int loader(struct CPUState* cpu)
      * new closes it: the loading picture, a module, or the first load of a mission start-up (pictures; the
      * code and the map come after it, so they must leave the window open). */
     acg_ac1_window_sync(ra == RA_LOAD_PICTURE || cpu->gpr[6] == MODULE_BASE || ra == RA_RTIM);
+    if (acg_parts_load(cpu)) return 1;           /* MoA parts and the menu-module patch (acg_parts.c) */
     if (acg_stage_files_load(cpu)) return 1;     /* extra fight stages (acg_stage_files.c), same loader */
     /* The boot program's loading picture before a missions start is RTIM (next number + 40); Phantasma's RTIM has
      * 63 pictures, so missions from other games (AC1 50+) asked for one past the end and the load never finished.

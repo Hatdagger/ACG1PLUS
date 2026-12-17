@@ -25,8 +25,9 @@ Choices (mail-earned-parts-pp.md §4a, each easy to change):
     has MoA's picture code, and acg_mail.c feeds it our picture. Picture n goes with page n.
   - Gifts: MoA's chapter 5 and 14 results give 50,000 credits and a part each (missions.md "Mission results and
     chapters"). They ride on the two mails that arrive at that moment (Arena Registration, Promotion) as
-    gift_credits. The parts (LS-1000W, WG-RF/E) are added only with --with-part-gifts, once MoA's parts are in
-    the game: today those Phantasma slots are empty (DUMMY), and WG-RF/E has no slot at all (content-data.md §5).
+    gift_credits. The parts (LS-1000W, WG-RF/E) are added only with --with-part-gifts, which needs the MoA parts
+    pack (tools/parts/moa_parts_pack.py, puts LS-1000W in blade slot 4). WG-RF/E has no Phantasma slot yet
+    (content-data.md §5), so chapter 14 gives credits only.
 """
 import argparse, os, struct, sys
 
