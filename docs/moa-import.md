@@ -118,6 +118,17 @@ All six open spots settled; m13 converts with nothing undecided.
 - m0 after the x368 change: tunnel, radio line, the four enemies appear and lock on; no crash. m15's file is
   byte-identical to before; m0's differs only in the 6 shift words.
 
+**Converter fix found by the m12 / m2 work (2026-12-17):** routines reached only through a switch table were
+treated as never run and left unconverted. Now the live-code walk follows switch tables (also tables found late,
+and case labels that open with a load), and the type pass carries the registers into each case. m13 has no
+unconverted field spots left (was 54); m0 / m15 still convert.
+
+**Open (m13):** the four MTs the drop ships carry are let go near z -15,500 to -17,500, fall, and are removed the
+moment they touch the ground (object slot cleared about a second after release). Seen the same before the
+switch-table fix, so it is not from it. Next to read: what removes them on landing (the MT state routine
+0x800A35A8 reads the on-ground flag +0x36 bit 0x10, then switches on state +0x45 = PP +0x3C), and the drop
+ship's let-go keys (`research/missions/moa/drop-ship.md`).
+
 **Not checked:** killing all trucks (the win path) and the gunship; that the AP-level routine's result shows on
 screen (it feeds an object field the mission reads later); speed with the background compiler.
 
