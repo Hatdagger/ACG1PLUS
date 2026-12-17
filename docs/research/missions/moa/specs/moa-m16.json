@@ -417,7 +417,7 @@
   "The other intruders are optional in the code though the briefing says to destroy all; nothing tests them.",
   "Placements 9-11 and 16 are made by nothing in the module (a cutscene may; not decoded).",
   "Init's screen rectangle record and the plain switch routine 0x800A3818 not followed.",
-  "Cutscene 0 read 2026-12-17 (see cutscenes). Placement 0 sits at y +10,000 (far under the map), so it is not where the player stands at the start on this map; the real start was not looked for."
+  "Cutscene 0 read 2026-12-17 (see cutscenes). The map is tall: placement 0 is at y +10,000 (the bottom; y grows downward), enemies at +4,375 and -1,875, Nine-Ball's room at -3,750 (the top)."
  ],
  "src": {
   "objectives": "code",
