@@ -419,7 +419,7 @@
  "unsure": [
   "Player start: placement 0 (guess); the drop ship carries the player in.",
   "Drop ship timings added up from the key lengths (same as m3), not watched.",
-  "Whether cutscene 0 raises Stalker on lift 181 and opens doors 182 / 183 (not decoded).",
+  "Cutscene 0 read 2026-12-17: it opens doors 182 / 183 and starts lift 181 at tick 30 (see cutscenes). Not watched in play.",
   "Player object +0x32 bit 4 around the cutscene: meaning not read.",
   "What the count means in play (worked out, not watched): placements 4-22 are 19 records (the ship, Stalker, the 9 starting enemies 6-14, the 8 unmade reinforcements). The ship removes itself about 400 passes in, so 'below 10' = all 9 starting enemies down, and 'below 2' = all 8 reinforcements down too (only Stalker, unmade, left). Live test worth doing.",
   "Point handlers (sound box, area boxes) assumed to be m1's code, not compared."

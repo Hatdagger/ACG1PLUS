@@ -600,8 +600,8 @@
   "Player start: placement 0 (guess).",
   "Condition all_destroyed_except and placement_below_y are new words for this spec (the hook's own tests); ACR needs them or a stand-in.",
   "Section 151's mover (handler 1, records 0x800AD738 / 0x800AD794) not read.",
-  "Cutscene hooks 0x800A5F3C, 0x800A6174, 0x800A63FC and the large MT's per-tick 0x800A5F5C not read.",
-  "Door params +0x0A values 4 and 3 and player +0x42 = 0x20 under water: meanings not read.",
+  "Cutscene hooks 0x800A5F3C, 0x800A6174, 0x800A63FC read 2026-12-17 (see cutscenes' hook_does); the large MT's per-tick 0x800A5F5C not read.",
+  "Door params +0x0A values 4 and 3: meanings not read. Object byte +0x42 looks like a water mark: the player gets 0x20 under water, and film 3's hook gives the large MT 0x10 while it is under the sea line; what the engine does with it was not read.",
   "Line 123 and the Raven call happen twice on the pass Barrel falls (read so; harmless on the disc, an engine copy should do them once).",
   "Point handlers 0x800A5254 / 0x800A55D8 not read."
  ],
