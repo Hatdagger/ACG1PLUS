@@ -83,6 +83,7 @@ def descend(m, dead=None):
         elif v != 0: break
         i += 1
     seen_root = set()
+    tables = set()     # in-module addresses built with lui/addiu that aren't code: maybe switch jump tables
     def run(a):
         hi = {}
         while m.inside(a) and a not in code:
@@ -106,6 +107,7 @@ def descend(m, dead=None):
             elif op in (9, 13) and rs in hi:
                 v = (hi[rs] + (w & 0xFFFF if op == 13 else s16(w & 0xFFFF))) & 0xFFFFFFFF
                 if m.inside(v) and v % 4 == 0 and looks_code(m, v): todo.append(v)
+                elif m.inside(v) and v % 4 == 0: tables.add(v)
             a += 4
     def drain():
         while todo:
@@ -113,6 +115,22 @@ def descend(m, dead=None):
             if a in seen_root: continue
             seen_root.add(a); run(a)
     drain()
+    # switch jump tables (lui/addiu table base, sll, addu, lw, jr): the case labels don't open with
+    # addiu sp, so the data pass below misses them, and with them every routine they hand out as a callback
+    # (m12 0x800A1B50 stores the MT step routine 0x800A1820). Walk each table while its words land on code.
+    done_tables = set()
+    while True:
+        new = []
+        for t in sorted(tables - done_tables):
+            done_tables.add(t)
+            a = t
+            while m.inside(a) and a not in code:
+                v = m.w[(a - MOA_BASE) // 4]
+                if not (m.inside(v) and v % 4 == 0 and v not in tables and looks_code(m, v)):
+                    break
+                new.append(v); a += 4
+        if not new: break
+        todo.extend(new); drain()
     # pointers kept in data (callback tables, jump tables) that land on code
     while True:
         new = [v for i, v in enumerate(m.w) if MOA_BASE + 4 * i not in code and m.inside(v) and v % 4 == 0
