@@ -5,8 +5,9 @@ Master of Arena (MoA) missions running on Phantasma's missions engine, the same 
 `drop-ship.md`) and the cross-disc tables in `research/xdisc/`.
 
 **Status (2026-12-17):** missions 0, 1, 13 and 15 convert with nothing undecided. The type pass now places almost
-every object field by itself (2,201 undecided spots across the 20 missions → 117), so most missions are down to a
-handful of shared engine questions (table below). The game side loads a MoA pack beside the AC1 one.
+every object field by itself (2,201 undecided spots across the 20 missions → 117; 256 once the switch-table walk
+found much more live code), so most missions are down to a handful of shared engine questions (table below).
+The game side loads a MoA pack beside the AC1 one. **m1 plays in the sandbox** (below).
 m15, m0 and m13 play in the sandbox (runs below).
 
 ## Sandbox run (2026-12-10)
@@ -123,6 +124,26 @@ All six open spots settled; m13 converts with nothing undecided.
 **Not checked:** killing all trucks (the win path) and the gunship; that the AP-level routine's result shows on
 screen (it feeds an object field the mission reads later); speed with the background compiler.
 
+## Mission 1 in the sandbox (2026-12-17)
+
+Linux build in a throwaway copy (test disc from the packs), pack `--missions 1,0 --test-mission 1`, driven by pad
+input, screenshots and RAM reads over the debug port.
+
+- **First runs failed at once** (results screen, no reward). Read from RAM: the player started at height 506 inside
+  the submarine's hull, below the sea line of m1's fail rule (height above 256 = fell into the sea), so the mission
+  failed itself on its first tick. In MoA the intro cutscene raises the lift the player stands on; the converter
+  skips cutscenes, so the lift never moved.
+- **Fix: a stand-in for the intro** (`CUTSCENE_STANDINS` in `moa_code.py`): our routine sends the two section
+  commands the cutscene sends (hatch 57 open, lift 58 up, as the dispatcher's kind 10 does), holds the fail rule
+  for the 120 ticks the lift takes, and keeps the player counted inside the combat area meanwhile (the engine's
+  out-of-area test would otherwise end it with 0x101: the cutscene normally holds that test).
+- **Now:** the lift carries the player from 617 up to -256 onto the deck, the fight starts (HUD, night sea, the
+  cruiser alongside, enemies on the radar), the AC moves and fires, no crash over a minute.
+- **Not checked:** the guns attacking, the win (all three guns down, then standing on the hull), the hull-loss end,
+  the radio lines the intro would show (22-24, skipped with it).
+
+m0 was played again after the 6 address fixes: the tunnel, the HUD, Lana's radio line, moving and firing all fine.
+
 ## Type pass: how it places fields by itself (2026-12-17)
 
 `tools/mapping/missions/moa_mission_types.py` decides, for every load / store, what kind of record the base
@@ -165,7 +186,7 @@ none contradicts a `HAND` row. Missions 0, 13 and 15 come out byte for byte the 
 
 | Mission | 2026-12-10 | now | of which object fields |
 |---|---|---|---|
-| 0, 1, 13, 15 | 0 / 28 / 6 / 0 | **converts** | |
+| 0, 1, 13, 15 | 0 / 28 / 6 / 0 | **converts** (counts below are from before the switch-table walk) | |
 | 12 | 6 | 1 | 0 |
 | 2 | 11 | 8 | 5 |
 | 5, 8, 10 | 116 / 112 / 132 | 19 each | 2 |

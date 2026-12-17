@@ -124,6 +124,84 @@ def moa_only_code(at, which, obj_field):
         ]
     raise KeyError(which)
 
+# Cutscene calls whose cutscene changes the fight, so skipping them (SKIP_CALLS) isn't enough: the call goes to a
+# routine of our own that does what the cutscene changed (mission-spec.md §3.8: an engine that skips a cutscene must
+# still send the section commands it sends). (mission, call site): (routine, {address: new word}, why).
+PP_SECTIONS = 0x801BC328        # map section records, 64 bytes (MoA 0x801CFAB0); +0x2C = the section's controller
+CUTSCENE_STANDINS = {
+    (1, 0x800A64B4): ('m1_intro', {0x800A64C0: 0},
+                      'm1 intro (cutscene 0): the player starts on the lift (section 58) inside the hull, below the '
+                      'sea line of the fail rule (y > 256). At its tick 360 the cutscene opens the hatch (section 57, '
+                      'command 1) and raises the lift (58, command 0); the lift is up 120 ticks later when the '
+                      'cutscene ends. Our routine sends both commands on the first call and returns 0 for 120 calls, '
+                      'then 1: the "li v0, 1" before the intro byte is stored becomes a nop, so the intro byte (which '
+                      'holds off the fail rule) is our return value and the hook calls us every tick until then. '
+                      'While it waits it also marks the player inside the inner area boxes (player block +8 bits 1-2, '
+                      'cleared by the engine every tick): the real cutscene holds the engine\'s out-of-area test, '
+                      'and the player is still inside the hull'),
+}
+
+
+def standin_code(at, which):
+    """our routine for a cutscene stand-in, placed at PP address `at`; its counter word is the last word"""
+    NOP = 0
+    if which == 'm1_intro':
+        n_body = 48
+        cnt = at + 4 * n_body
+        hi, lo = ((cnt + 0x8000) >> 16) & 0xFFFF, cnt & 0xFFFF
+        def section_cmd(sec, cmd):          # 10 words: dispatcher kind 10 for one section (MoA 0x80090B68 loop)
+            rec = PP_SECTIONS + 64 * sec
+            return [
+                _i(0x0F, 'zero', 'a0', ((rec + 0x8000) >> 16) & 0xFFFF),   # lui  a0, hi(record)
+                _i(0x09, 'a0', 'a0', rec & 0xFFFF),                       # addiu a0, a0, lo
+                _i(0x23, 'a0', 'v1', 0x2C),                               # lw   v1, controller
+                NOP,
+                _i(0x04, 'v1', 'zero', 7),                                # beqz v1, next
+                NOP,
+                _i(0x23, 'v1', 'v0', 4),                                  # lw   v0, its command routine
+                NOP,
+                _i(0x04, 'v0', 'zero', 3),                                # beqz v0, next
+                _i(0x0D, 'zero', 'a1', 0x8200 | cmd),                     # ori  a1, zero, 0x8200|cmd (delay)
+            ], [
+                _r(0x09, 'v0', rd='ra'),                                  # jalr v0
+                _r(0x21, 'zero', 'zero', 'a2'),                           # move a2, zero (delay)
+            ]
+        pb = PLAYER_BLOCK[1] + 8 + 8        # MoA player block +8 (area box bits) = PP +0x10
+        pb_hi, pb_lo = ((pb + 0x8000) >> 16) & 0xFFFF, pb & 0xFFFF
+        a1, b1 = section_cmd(57, 1)
+        a2, b2 = section_cmd(58, 0)
+        body = [
+            _i(0x09, 'sp', 'sp', -0x20),            # addiu sp, sp, -0x20
+            _i(0x2B, 'sp', 'ra', 0x1C),             # sw   ra
+            _i(0x0F, 'zero', 't9', hi),             # lui  t9, hi(counter)
+            _i(0x23, 't9', 't0', lo),               # lw   t0, counter
+            NOP,
+            _i(0x05, 't0', 'zero', len(a1) + len(b1) + len(a2) + len(b2) + 1),   # bnez t0, counting
+            NOP,
+        ] + a1 + b1 + a2 + b2 + [
+            _i(0x0F, 'zero', 't9', hi),             # counting: lui t9, hi(counter)
+            _i(0x23, 't9', 't0', lo),               # lw   t0, counter
+            NOP,
+            _i(0x09, 't0', 't0', 1),                # addiu t0, t0, 1
+            _i(0x2B, 't9', 't0', lo),               # sw   t0, counter
+            _i(0x0A, 't0', 'v0', 121),              # slti v0, t0, 121
+            _i(0x0E, 'v0', 'v0', 1),                # xori v0, v0, 1   (1 once the lift is up)
+            _i(0x05, 'v0', 'zero', 5),              # bnez v0, done
+            _i(0x0F, 'zero', 't1', pb_hi),          # lui  t1, hi(player block +8)   (delay, harmless)
+            _i(0x25, 't1', 't2', pb_lo),            # lhu  t2, player block +8 (area box bits)
+            NOP,
+            _i(0x0D, 't2', 't2', 6),                # ori  t2, t2, 6: inside the inner boxes while the lift rises
+            _i(0x29, 't1', 't2', pb_lo),            # sh   t2
+            _i(0x23, 'sp', 'ra', 0x1C),             # done: lw ra
+            NOP,
+            _r(0x08, 'ra'),                         # jr   ra
+            _i(0x09, 'sp', 'sp', 0x20),             # addiu sp, sp, 0x20 (delay)
+        ]
+        assert len(body) <= n_body, len(body)
+        return body + [NOP] * (n_body - len(body)) + [0]
+    raise KeyError(which)
+
+
 # Engine data tables the code takes the address of (MoA -> PP), read by hand.
 DATA_FIX = {0x80096740: 0x8008D42C}            # 28-byte effect records, same bytes (import plan §7b)
 BIOS = {0x8002C0F4: 0x8002CC30, 0x8002C0E4: 0x8002CC20}   # A0:2F rand, A0:2B (import plan §7b)
@@ -454,7 +532,14 @@ def convert(data, mission, pp_exe, pp_eng):
     if gp:
         problems.append('gp-relative accesses at %s' % ', '.join('%08X' % a for a in gp[:8]))
     only_calls = collections.defaultdict(list)
+    standin_calls = collections.defaultdict(list)
     for a, op, t in jumps:
+        if op == 3 and (mission, a) in CUTSCENE_STANDINS:
+            which, patches, _why = CUTSCENE_STANDINS[(mission, a)]
+            standin_calls[which].append(a)
+            for pa, pw in patches.items():
+                put(pa, pw)
+            continue
         if op == 3 and t in SKIP_CALLS:
             put(a, 0)
             rep['calls skipped (stand-in)'] += 1
@@ -733,8 +818,8 @@ def convert(data, mission, pp_exe, pp_eng):
         and 0x80011000 <= (((w & 0x3FFFFFF) << 2) | 0x80000000) < 0x80200000)
     if problems:
         raise Undecided('\n'.join(problems))
-    # our routines for MoA-only engine calls, after the file
-    if only_calls:
+    # our routines for MoA-only engine calls and cutscene stand-ins, after the file
+    if only_calls or standin_calls:
         out += [0] * (-len(out) % 4)
         for t in sorted(only_calls):
             at = PP_BASE + 4 * len(out)
@@ -743,6 +828,13 @@ def convert(data, mission, pp_exe, pp_eng):
             for a in only_calls[t]:
                 put(a, (src.word(a) & 0xFC000000) | ((at >> 2) & 0x3FFFFFF))
             rep['calls to our MoA-only stand-ins'] += len(only_calls[t])
+        for which in sorted(standin_calls):
+            at = PP_BASE + 4 * len(out)
+            body = standin_code(at, which)
+            out += body + [0] * (-len(body) % 4)
+            for a in standin_calls[which]:
+                put(a, (src.word(a) & 0xFC000000) | ((at >> 2) & 0x3FFFFFF))
+            rep['cutscene calls to our stand-ins'] += len(standin_calls[which])
         if 4 * len(out) > PP_ROOM:
             raise Undecided('file with stand-ins uses %d bytes, PP room is %d' % (4 * len(out), PP_ROOM))
         b = struct.pack('<%dI' % len(out), *out)
