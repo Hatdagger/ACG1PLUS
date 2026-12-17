@@ -82,6 +82,7 @@ add_executable(acg1plus_launcher WIN32
     src/setup.cpp
     src/play.cpp
     src/saves.cpp
+    src/missions.cpp
     src/update.cpp
     src/settings.cpp
     src/kvfile.cpp

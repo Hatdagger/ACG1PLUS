@@ -23,6 +23,15 @@ import ac1_mission_refs as R  # noqa: E402
 
 AC1_BASE, PP_BASE, DELTA = R.AC1_BASE, R.PP_BASE, R.DELTA
 PP_ROOM = 55296          # PP's mission code room, 0x80097A38 .. 0x800A5237 (missions-import-pp.md §1)
+# AC1's own save block (owner decision 9.4, game/acg_ac1_save.h). AC1 keeps its Raven ranking record at 0x80049E70
+# (u32 own entry + 15 u32 rivals, saved at card +0xD08); Phantasma keeps its arena record in the same place
+# (0x80043A78), which globals.tsv pairs it with. Instead, while an AC1 mission runs, the game puts AC1's record from
+# the AC1 save block into the last 64 bytes of the code room (8 marker bytes before it) and reads it back after.
+# So converted files must end before the marker.
+AC1_RAVEN, AC1_RAVEN_BYTES = 0x80049E70, 0x40
+RAVEN_WINDOW = 0x800A51F8
+WINDOW_FROM = RAVEN_WINDOW - 8
+PP_ROOM_AC1 = WINDOW_FROM - 0x80097A38   # 55,224 bytes
 
 # Low-confidence pairs read side by side by eye (2026-11-26, AC1 import chat). Only these low pairs are accepted;
 # any other low pair stops the converter until someone checks it and adds it here with a reason.
@@ -381,6 +390,8 @@ class Mapper:
             return v + DELTA, 'internal'
         if v in CHECKED_LOW:
             return CHECKED_LOW[v][0], 'checked low'
+        if AC1_RAVEN <= v < AC1_RAVEN + AC1_RAVEN_BYTES:
+            return RAVEN_WINDOW + (v - AC1_RAVEN), 'ac1 save block'
         cl, pp, note = R.classify(v, img, self.T)
         if cl == 'const':
             return v, 'const'
@@ -398,7 +409,7 @@ class Mapper:
 
     def uniform(self, v, span=0x40):
         """an indexed access through v is safe only where the area around v moves as one piece"""
-        if self.img.inside(v) or v in SAME_TABLES:
+        if self.img.inside(v) or v in SAME_TABLES or AC1_RAVEN <= v < AC1_RAVEN + AC1_RAVEN_BYTES:
             return True
         cl, _, note = R.classify(v, self.img, self.T)
         return cl == 'data' and (note.split()[0] in ('point', 'event', 'object', 'placement', 'section', 'run')
@@ -494,8 +505,9 @@ def convert(data, pp_exe, pp_eng, ac1_exe=None, ac1_eng=None):
     src = Image(data, AC1_BASE)
     if helpers_at:
         src.helpers_at = helpers_at
-    if src.end - AC1_BASE > PP_ROOM:
-        raise Undecided('file uses %d bytes, PP room is %d' % (src.end - AC1_BASE, PP_ROOM))
+    if src.end - AC1_BASE > PP_ROOM_AC1:
+        raise Undecided('file uses %d bytes, PP room is %d (the last %d hold the AC1 save block window)' % (
+            src.end - AC1_BASE, PP_ROOM_AC1, PP_ROOM - PP_ROOM_AC1))
     code, labels = walk(src)
     if walk.uncovered:
         raise Undecided('code area has %d words the walk could not follow, first at %08X' % (
