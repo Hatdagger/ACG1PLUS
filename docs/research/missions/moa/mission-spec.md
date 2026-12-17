@@ -365,7 +365,7 @@ the wait that follows it; the player acts on the flags every tick (`0x80093224`-
 | `F` | 1 + 2n | n, then n pairs (not read) |
 | `18` | 1 | object +0x84 = argument, +0x7E…+0x82 cleared. m0's last use is `18 FFFF` at the very end of its track with no end word after it (same quirk as `A`): stop there |
 | `1000 n` | 1 | the track's subject = record n of the 36-byte table at `0x801F8E8C` (camera tracks start with `1000 1`) |
-| `1001` / `1002` | 3 | put at a spot / set rotation at once (same operands as the keys) |
+| `1001` / `1002` | 3 | put at a spot / set rotation at once. Position operands (`0x800920E8`): `8000 n 0` map point n; `8001 n 0` placement n's spot (its record, made or not); `8004 0 0` where the game's camera stood and `8005 0 0` what it aimed at (as `100E 1` saved them); anything else is x, y, z as written. When the subject is the player's object the put also stands the player still (action bytes +0x45 / +0x4A and routine +0x54 cleared, pad words cleared). Rotation operands `8002 n` / `8003 n` were not read (toward a point / a placement, guess from m6 and m17) |
 | `1003 n` | 1 | take placement n (make its object if needed) |
 | `1004 n` | 1 | radio line n (`0x80058B1C(0, 0, n)`) |
 | `1005` | 0 | sets bit 15 of +0x32 on every live object of the 16 slots (the cutscene mark §3.8 speaks of; taken as "everything not taken stays out of the film") |
