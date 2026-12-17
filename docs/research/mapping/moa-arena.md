@@ -6,8 +6,14 @@ Built 2026-12-17 (`tools/arenaimport/moa_arena_pack.py`, `game/acg_moa_arena.c`)
 
 ## In plain words (for the owner)
 
-- On the arena screen, **L1 or R1 flips between Phantasma's ladder and Master of Arena's main arena**. The
-  header's CHALLENGE word reads **MoA ARENA** while MoA's ladder is shown.
+- On the arena screen, **R1 steps forward and L1 back through the ladders**: Phantasma's, Master of Arena's main
+  arena, then MoA's eight **Ex Arenas** (Humanoid, Four Legs, Reverse, Caterpillar, Champion, Guest, FromSoft,
+  Master). The header's CHALLENGE word shows which one you are on (**MoA ARENA**, **HUMANOID**, **GUEST** …).
+- **Ex Arenas are shorter lists** (9, 15, 30 or 19 Ravens, section 1b). You start on the line under the last
+  Raven; the rest of the list is empty and the cursor stops at your line. Each has its own Ravens, ACs, AI
+  settings, prize money, descriptions, emblems and portraits, and **its own rank** (a `ladder.txt` in its own
+  folder). MoA's entry rules (Humanoid = two-legged ACs only, and the unlock order) are **not** enforced yet:
+  every Ex Arena is open with any AC.
 - MoA's main arena has **49 Ravens, the same number as Phantasma's ladder**, so it fits the screen line for line:
   their names, their ACs, their own AI settings and MoA's prize money.
 - **The two ladders keep separate ranks.** Phantasma's rank is the one in your memory card save. MoA's is kept
@@ -85,13 +91,49 @@ No Problem and the player's own line shows MoA's text, emblem and AC picture; Ph
 its own (Danger / Wasp) after flipping back and forth; stage picker, a MoA fight and the return to the list work
 with the panel open again afterwards. Not seen: the "top Raven beaten" text (needs the top of the ladder).
 
+## 1b. The Ex Arenas (data; added 2026-12-17)
+
+MoA's nine arenas share one layout (§1, §1a) and differ only in size. **Each arena keeps its last slot for the
+player**: that slot's emblem is empty, its portrait is the player's, its description repeats the top Raven's text
+(Master: "He lost, but the battle will live on…", the "beaten" text), and the own-text group has one text per
+line including that last one. Some arenas give the slot a place-holder name ("Bipedman 10", "MagMan 31", "From
+Man 10"); Champion leaves it empty. So an arena of *count* slots has **count − 1 Ravens**:
+
+| MoA arena | Header word (ours) | Slots | Ravens | MENU_TIM block | Top prize (MoA part) |
+|---|---|---|---|---|---|
+| 1 Humanoid legs | HUMANOID | 10 | 9 | 344 | LN-S3 |
+| 2 Four legs | FOUR LEGS | 10 | 9 | 388 | LF-TR-0 |
+| 3 Reverse joint legs | REVERSE | 10 | 9 | 432 | LB-H230 |
+| 4 Caterpillar | CATERPILLAR | 10 | 9 | 476 | LC-HTP-H5 |
+| 5 Champion | CHAMPION | 16 | 15 | 520 | SP-ABS_Re |
+| 6 Guest | GUEST | 31 | 30 | 588 | WRR-10 |
+| 7 FromSoft | FROMSOFT | 10 | 9 | 716 | WR-RS7 |
+| 8 Master | MASTER | 20 | 19 | 760 | P77-ST (+ HD-12-RADAR, WG-FGI-00, AW-R/4 lower down) |
+
+MoA's own arena names are at `0x800D5A20` (20 bytes each, MoA menu FDAT 206), the rule lines ("Humanoid Legged
+ACs only." …) right after. All 12 Ex Arena part prizes are MoA-only parts, so today they pay money only.
+
+**How a short list sits on Phantasma's 50-line screen** (no rewrite of the builder was needed): the builder
+`0x800AE59C` puts opponents 0 … rank − 2 above the player and rank − 1 … 48 below, always 50 lines. An Ex Arena of
+N Ravens uses opponent numbers 0 … N − 1 and **starts at rank N + 1**, so the player's line comes right after the
+last Raven; names N … 48 are empty ('>'), so the lines below are blank. The list input `0x800AEEA8` moves the
+cursor inside a 6-line window (cursor task +0xC2 0–5, top task +0xC3 0–44, no wrap-around); our wrap puts the
+cursor back when it would land past line N. The panel's special slot 49 (text "top Raven beaten", the player's
+portrait) is filled from the arena's last slot.
+
+**AI**: Phantasma's behaviour tuning for Raven n of N comes from Phantasma's record round(n · 48 / (N − 1)), so
+an arena's Ravens spread from Phantasma's top record to its last (`guess`: MoA has no such fields).
+
+Stand-ins in play today (parts Phantasma lacks, until MoA's parts work is merged and the pack is rerun with
+`--keep-moa-only`): Caterpillar 1 core; FromSoft 12 parts; Master 6 parts. The tool prints each one.
+
 ## 2. Hooks (Phantasma menu FDAT 201 unless said)
 
 | Where | Kind | Does |
 |---|---|---|
 | `0x800AE330` opener | pre | new screen: forget the buffers; header text if MoA is chosen |
 | `0x800AE59C` list builder | wrap | before: the chosen ladder's rank + beaten flags into RAM (a fight that just ended books into its own ladder); after, once the files are in (state moved on): names / prizes buffers (task +0xAC / +0xA8) ← chosen roster, Phantasma's copies kept |
-| `0x800AEEA8` list input | pre | L1 / R1 pressed (`0x8019CEA8`): flip, swap rank state, state ← builder (list rebuilt next frame), frame's input used up |
+| `0x800AEEA8` list input | wrap | L1 / R1 newly held (`0x8019CEA4`): next / previous ladder, swap rank state, state ← builder (list rebuilt next frame), frame's input used up. Otherwise the game's own input runs, then the cursor is kept off an Ex Arena's blank lines |
 | `0x800AF418` exit to hub | pre | Phantasma's rank back into RAM, MoA's written to `ladder.txt` |
 | `0x800B13C0` launch | pre | a MoA fight is marked; Phantasma's rank back into RAM for the fight and the hub |
 | `0x800B1538(builds, n)` | pre | build buffer (MENU_TIM 382 copy at task +0xB4) ← MoA builds, before textures / compile read it |
@@ -106,9 +148,10 @@ the expected text.
 
 ## 3. Open / next
 
-- **Ex Arenas** (Humanoid, Four Legs, Reverse, Caterpillar 10 each; Champion 16; Guest 31; FromSoft 10;
-  Masters 20): fewer than 49 lines, so Phantasma's list builder (fixed 50 lines, rank 50 at the start) needs a
-  rewrite for them, plus MoA's entry rules (leg type, unlocks).
+- **Ex Arena entry rules**: MoA lets only the right leg type into the four leg arenas and unlocks the Ex Arenas
+  step by step; here all are open with any AC. Owner's call whether to enforce them.
+- **Ex Arena rank numbers**: the screen numbers lines 1 … 50, so the blank lines under an Ex Arena still exist
+  (just not reachable).
 - **Prize picture** (484 + id, MoA 844 + id) is not served yet: MoA part prizes are given without the picture
   window. The panel hooks above show the way (the prize window also loads through `0x8004F4D4`).
 - The panel hooks sit on the menu's own two loaders, not on the exe's disc queue (`0x800168A0` / `0x800167A0` /

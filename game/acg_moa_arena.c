@@ -1,12 +1,17 @@
-/* Master of Arena's main arena as a second ladder on Phantasma's arena screen.
+/* Master of Arena's main arena and its eight Ex Arenas as more ladders on Phantasma's arena screen.
  *
  * Phantasma's arena screen (menu FDAT 201, opener 0x800AE330) shows 49 opponents and the player. Each opponent
  * has a fixed number n = 0 .. 48 that picks its name pair (MENU_TIM 482), prize (483), build (382) and AI record
  * (arena engine FDAT 205, 0x8008E498 + 60 n). Master of Arena's main arena also has 49 Ravens, so its roster fits
  * the same screen line for line (docs/research/mapping/moa-arena.md). This file puts it there:
  *
- * 1. Switch: L1 or R1 (each new press) on the arena list flips between Phantasma's ladder and MoA's (only when the pack is
- *    there). The list is built again at once; the header's CHALLENGE reads "MoA ARENA" while MoA's is shown.
+ * 1. Switch: R1 / L1 (each new press) on the arena list steps forward / back through Phantasma's ladder, MoA's
+ *    main arena and MoA's Ex Arenas (only those in the pack). The list is built again at once; the header's
+ *    CHALLENGE shows the ladder's own word ("MoA ARENA", "HUMANOID" ...).
+ * 1a. Ex Arenas are shorter (9 to 30 Ravens). Phantasma's builder always makes 50 lines: opponents 0 .. rank - 2,
+ *    the player, opponents rank - 1 .. 48. An Ex Arena of N Ravens starts at rank N + 1 and its names past N are
+ *    empty, so the player's line follows the last Raven and the rest is blank; the list input is wrapped to
+ *    keep the cursor off the blank lines. Each MoA ladder has its own roster folder and its own rank file.
  * 2. Roster: after the list builder 0x800AE59C has run with its files loaded, the name and prize buffers it
  *    uses (task +0xAC / +0xA8) get MoA's (names.bin, rewards.bin); Phantasma's are kept to put back on a flip.
  *    Before the opponent's part textures load (0x800B1538(builds, n)) the build buffer (MENU_TIM 382) gets
@@ -30,7 +35,7 @@
  *    the menu's own allocator, a picture goes through the menu's own "picture arrived" routine 0x8004F900.
  *    These three files are optional: without them the panel keeps Phantasma's for the same line.
  *
- * Files in content/moa-arena/, made on the player's PC from their own discs by tools/arenaimport/
+ * Files in content/moa-arena/ (main arena) and content/moa-arena/ex1 .. ex8/ (Ex Arenas, same files), made on the player's PC from their own discs by tools/arenaimport/
  * moa_arena_pack.py. No files = nothing changes. Project Phantasma USA addresses; every hook checks its code
  * words first, so another disc or module leaves the game alone. Stands aside during netplay.
  */
@@ -94,29 +99,45 @@
 #define EMBLEM_BYTES    2112u
 #define PORTRAIT_BYTES  15904u
 
-enum { LADDER_PP = 0, LADDER_MOA = 1 };
+/* Ladders: 0 = Phantasma's own, 1 = MoA's main arena, 2 .. 9 = MoA's Ex Arenas (MoA arena numbers 1 .. 8). */
+enum { LADDER_PP = 0, LADDER_MOA = 1, LADDERS = 10 };
+#define T_CURSOR        0xC2u         /* task +0x7C +0x46: cursor line inside the 6-line window */
+#define T_TOP           0xC3u         /* task +0x7C +0x47: first line of the window */
+#define G_LIST_DRAW     0x800AEBCCu   /* (task): the 6 visible rows */
+#define ROW_OBJECTS     0x801E5278u   /* per row: +0 name text, +0x18 number, +0x30 mark text (6 words each) */
 
 static void note(const char* what) { fprintf(stderr, "[acg moa arena] %s\n", what); }
 
 /* ---- the pack ------------------------------------------------------------------------------------------- */
 
-static int s_pack = -1;                       /* -1 not read, 0 missing / bad, 1 ready */
-static uint8_t s_names[NAMES_BYTES], s_prizes[PRIZE_BYTES], s_builds[BUILD_BYTES], s_ai[AI_BYTES];
-static int s_prize_part[OPPONENTS];           /* owned index, or -1 */
-static uint8_t* s_text;                       /* panel: 100 x 160, or NULL */
-static uint8_t* s_emblems;                    /* 50 x 2,112, or NULL */
-static uint8_t* s_portraits;                  /* 50 x 15,904, or NULL */
+typedef struct { uint32_t rank; uint8_t beaten[LINES]; } Ladder;
 
-static FILE* open_pack(const char* name, const char* mode)
+typedef struct {
+    int ravens;                               /* 1 .. 49: opponents 0 .. ravens - 1; the rest of the list is blank */
+    char label[12];                           /* header word */
+    uint8_t names[NAMES_BYTES], prizes[PRIZE_BYTES], builds[BUILD_BYTES], ai[AI_BYTES];
+    int prize_part[OPPONENTS];                /* owned index, or -1 */
+    uint8_t* text;                            /* panel: 100 x 160, or NULL */
+    uint8_t* emblems;                         /* 50 x 2,112, or NULL */
+    uint8_t* portraits;                       /* 50 x 15,904, or NULL */
+    Ladder lad;
+    int lad_loaded;
+} Roster;
+
+static int s_pack = -1;                       /* -1 not read, 0 missing / bad, 1 ready */
+static Roster* s_roster[LADDERS];             /* [0] stays NULL (Phantasma's is the game's own) */
+
+static FILE* open_pack(int ladder, const char* name, const char* mode)
 {
     char p[1200];
-    snprintf(p, sizeof p, "%smoa-arena/%s", acg_content_dir(), name);
+    if (ladder <= LADDER_MOA) snprintf(p, sizeof p, "%smoa-arena/%s", acg_content_dir(), name);
+    else snprintf(p, sizeof p, "%smoa-arena/ex%d/%s", acg_content_dir(), ladder - 1, name);
     return fopen(p, mode);
 }
 
-static int read_exact(const char* name, uint8_t* out, size_t n)
+static int read_exact(int ladder, const char* name, uint8_t* out, size_t n)
 {
-    FILE* f = open_pack(name, "rb");
+    FILE* f = open_pack(ladder, name, "rb");
     if (!f) return 0;
     size_t got = fread(out, 1, n, f);
     int extra = fgetc(f) != EOF;
@@ -126,96 +147,123 @@ static int read_exact(const char* name, uint8_t* out, size_t n)
 }
 
 /* An optional file of exactly n bytes, kept for the session; NULL when it is absent or another size. */
-static uint8_t* read_optional(const char* name, size_t n)
+static uint8_t* read_optional(int ladder, const char* name, size_t n)
 {
-    FILE* f = open_pack(name, "rb");
+    FILE* f = open_pack(ladder, name, "rb");
     if (!f) return NULL;
     fclose(f);
     uint8_t* p = (uint8_t*)malloc(n);
-    if (p && !read_exact(name, p, n)) { free(p); p = NULL; }
+    if (p && !read_exact(ladder, name, p, n)) { free(p); p = NULL; }
     return p;
+}
+
+/* One roster folder -> s_roster[ladder], or left NULL. */
+static void read_roster(int ladder)
+{
+    FILE* f = open_pack(ladder, "arena.txt", "r");
+    if (!f) return;
+    Roster* r = (Roster*)calloc(1, sizeof *r);
+    char line[512];
+    if (!r || !fgets(line, sizeof line, f) || strncmp(line, "acg1plus-moa-arena 1", 20) != 0) {
+        fprintf(stderr, "[acg moa arena] ladder %d: arena.txt is not format 1, left out\n", ladder);
+        fclose(f);
+        free(r);
+        return;
+    }
+    r->ravens = OPPONENTS;
+    snprintf(r->label, sizeof r->label, "MoA ARENA");
+    for (int i = 0; i < OPPONENTS; i++) r->prize_part[i] = -1;
+    while (fgets(line, sizeof line, f)) {
+        int n, idx;
+        char word[16];
+        if (sscanf(line, "prize %d %d", &n, &idx) == 2 && n >= 0 && n < OPPONENTS && idx > 0 && idx < 256)
+            r->prize_part[n] = idx;
+        else if (sscanf(line, "ravens %d", &n) == 1 && n >= 1 && n <= OPPONENTS) r->ravens = n;
+        else if (strncmp(line, "label ", 6) == 0 && sscanf(line + 6, "%11[^\r\n]", word) == 1) {
+            memset(r->label, 0, sizeof r->label);
+            memcpy(r->label, word, strlen(word));
+        }
+    }
+    fclose(f);
+    if (!read_exact(ladder, "names.bin", r->names, sizeof r->names)
+        || !read_exact(ladder, "rewards.bin", r->prizes, sizeof r->prizes)
+        || !read_exact(ladder, "builds.bin", r->builds, sizeof r->builds)
+        || !read_exact(ladder, "ai.bin", r->ai, sizeof r->ai)) {
+        fprintf(stderr, "[acg moa arena] ladder %d: pack incomplete, left out\n", ladder);
+        free(r);
+        return;
+    }
+    r->text = read_optional(ladder, "text.bin", TEXT_BYTES);
+    r->emblems = read_optional(ladder, "emblems.bin", LINES * EMBLEM_BYTES);
+    r->portraits = read_optional(ladder, "portraits.bin", LINES * PORTRAIT_BYTES);
+    if (!r->text || !r->emblems || !r->portraits)
+        fprintf(stderr, "[acg moa arena] ladder %d: no MoA panel texts / pictures (run moa_arena_pack.py again): "
+                        "Phantasma's are shown\n", ladder);
+    s_roster[ladder] = r;
 }
 
 static int pack_ready(void)
 {
     if (s_pack >= 0) return s_pack;
     s_pack = 0;
-    for (int i = 0; i < OPPONENTS; i++) s_prize_part[i] = -1;
-    FILE* f = open_pack("arena.txt", "r");
-    if (!f) return 0;
-    char line[512];
-    if (!fgets(line, sizeof line, f) || strncmp(line, "acg1plus-moa-arena 1", 20) != 0) {
-        note("arena.txt is not format 1, the MoA ladder is off");
-        fclose(f);
-        return 0;
+    int found = 0;
+    for (int l = LADDER_MOA; l < LADDERS; l++) {
+        read_roster(l);
+        if (s_roster[l]) found++;
     }
-    while (fgets(line, sizeof line, f)) {
-        int n, idx;
-        if (sscanf(line, "prize %d %d", &n, &idx) == 2 && n >= 0 && n < OPPONENTS && idx > 0 && idx < 256)
-            s_prize_part[n] = idx;
-    }
-    fclose(f);
-    if (!read_exact("names.bin", s_names, sizeof s_names) || !read_exact("rewards.bin", s_prizes, sizeof s_prizes)
-        || !read_exact("builds.bin", s_builds, sizeof s_builds) || !read_exact("ai.bin", s_ai, sizeof s_ai)) {
-        note("pack incomplete, the MoA ladder is off");
-        return 0;
-    }
-    s_text = read_optional("text.bin", TEXT_BYTES);
-    s_emblems = read_optional("emblems.bin", LINES * EMBLEM_BYTES);
-    s_portraits = read_optional("portraits.bin", LINES * PORTRAIT_BYTES);
-    if (!s_text || !s_emblems || !s_portraits)
-        note("no MoA panel texts / pictures in the pack (run moa_arena_pack.py again): Phantasma's are shown");
+    if (!found) return 0;
     s_pack = 1;
-    note("pack ready: L1 / R1 on the arena list switches to Master of Arena's ladder");
+    fprintf(stderr, "[acg moa arena] pack ready: L1 / R1 on the arena list steps through %d Master of Arena "
+                    "ladder(s)\n", found);
     return 1;
 }
 
 /* ---- ladder state --------------------------------------------------------------------------------------- */
 
-typedef struct { uint32_t rank; uint8_t beaten[LINES]; } Ladder;
-
 static int s_mode = LADDER_PP;                /* the ladder the player chose */
 static int s_in_ram = LADDER_PP;              /* whose rank / beaten flags are in RAM now */
-static Ladder s_pp_saved;                     /* Phantasma's, while MoA's is in RAM */
-static Ladder s_moa;
-static int s_moa_loaded;
-static int s_fight_moa;                       /* the fight that runs / just ran is a MoA ladder fight */
+static Ladder s_pp_saved;                     /* Phantasma's, while a MoA ladder's is in RAM */
+static int s_fight_moa;                       /* ladder of the MoA fight that runs / just ran, or 0 */
 static int s_screen_open;                     /* between the arena screen's opener and its way out */
 static uint32_t s_last_held = PAD_L1 | PAD_R1;   /* a button already down on open doesn't count */
 
-static void load_moa_ladder(void)
+static Roster* chosen(void) { return s_mode > LADDER_PP && s_mode < LADDERS ? s_roster[s_mode] : NULL; }
+
+static void load_ladder(int ladder)
 {
-    if (s_moa_loaded) return;
-    s_moa_loaded = 1;
-    s_moa.rank = LINES;
-    memset(s_moa.beaten, 0, sizeof s_moa.beaten);
-    FILE* f = open_pack("ladder.txt", "r");
+    Roster* r = s_roster[ladder];
+    if (r->lad_loaded) return;
+    r->lad_loaded = 1;
+    r->lad.rank = (uint32_t)r->ravens + 1u;    /* the line under the last Raven */
+    memset(r->lad.beaten, 0, sizeof r->lad.beaten);
+    FILE* f = open_pack(ladder, "ladder.txt", "r");
     if (!f) return;
     char line[256];
     if (!fgets(line, sizeof line, f) || strncmp(line, "acg1plus-moa-ladder 1", 21) != 0) {
         fclose(f);
-        note("ladder.txt is not format 1, starting the MoA ladder from the bottom");
+        note("ladder.txt is not format 1, starting that MoA ladder from the bottom");
         return;
     }
     while (fgets(line, sizeof line, f)) {
-        unsigned r;
+        unsigned rank;
         char flags[LINES + 8];
-        if (sscanf(line, "rank %u", &r) == 1 && r >= 1 && r <= LINES) s_moa.rank = r;
-        else if (sscanf(line, "beaten %58s", flags) == 1)
-            for (int i = 0; i < LINES && flags[i]; i++) s_moa.beaten[i] = flags[i] == '1';
+        if (sscanf(line, "rank %u", &rank) == 1 && rank >= 1 && rank <= (unsigned)r->ravens + 1u) r->lad.rank = rank;
+        else if (sscanf(line, "beaten %57s", flags) == 1)
+            for (int i = 0; i < LINES && flags[i]; i++) r->lad.beaten[i] = flags[i] == '1';
     }
     fclose(f);
 }
 
-static void save_moa_ladder(void)
+static void save_ladder(int ladder)
 {
-    FILE* f = open_pack("ladder.txt", "w");
+    const Roster* r = s_roster[ladder];
+    FILE* f = open_pack(ladder, "ladder.txt", "w");
     if (!f) { note("could not write ladder.txt; the MoA rank is kept until the game closes"); return; }
     char flags[LINES + 1];
-    for (int i = 0; i < LINES; i++) flags[i] = s_moa.beaten[i] ? '1' : '0';
+    for (int i = 0; i < LINES; i++) flags[i] = r->lad.beaten[i] ? '1' : '0';
     flags[LINES] = 0;
-    fprintf(f, "acg1plus-moa-ladder 1\n# Master of Arena ladder rank (50 = bottom) and beaten opponents 0-49\n"
-               "rank %u\nbeaten %s\n", (unsigned)s_moa.rank, flags);
+    fprintf(f, "acg1plus-moa-ladder 1\n# Master of Arena ladder rank (%d = bottom) and beaten opponents 0-49\n"
+               "rank %u\nbeaten %s\n", r->ravens + 1, (unsigned)r->lad.rank, flags);
     fclose(f);
 }
 
@@ -232,48 +280,43 @@ static void write_ram(const Ladder* l)
 }
 
 static const char k_challenge[12] = "CHALLENGE";
-static const char k_moa_label[12] = "MoA ARENA";
 
-static int header_is(const char* text)
-{
-    for (uint32_t i = 0; i < 12; i++)
-        if (psx_mod_read_byte(HDR_TEXT + i) != (uint8_t)text[i]) return 0;
-    return 1;
-}
+static const char* label_of(int ladder) { return ladder > LADDER_PP && s_roster[ladder] ? s_roster[ladder]->label : k_challenge; }
 
-static void set_header(const char* from, const char* to)
+/* The header word: written only while it holds Phantasma's own word or one of our labels. */
+static void set_header(int ladder)
 {
-    if (!header_is(from)) return;
+    int known = 0;
+    for (int l = 0; l < LADDERS && !known; l++) {
+        const char* text = label_of(l);
+        known = 1;
+        for (uint32_t i = 0; i < 12; i++)
+            if (psx_mod_read_byte(HDR_TEXT + i) != (uint8_t)text[i]) { known = 0; break; }
+    }
+    if (!known) return;
+    const char* to = label_of(ladder);
     for (uint32_t i = 0; i < 12; i++) psx_mod_write_byte(HDR_TEXT + i, (uint8_t)to[i]);
 }
 
-/* MoA's rank and flags into RAM (Phantasma's kept aside). Safe to call again. */
-static void swap_in(void)
+/* Put one ladder's rank and flags into RAM; the one that was there is kept (a MoA one is written to its file).
+ * Safe to call again. */
+static void swap_to(int ladder)
 {
-    if (s_in_ram == LADDER_MOA) return;
-    load_moa_ladder();
-    read_ram(&s_pp_saved);
-    write_ram(&s_moa);
-    s_in_ram = LADDER_MOA;
-    set_header(k_challenge, k_moa_label);
-}
-
-/* Phantasma's rank and flags back into RAM (MoA's saved). Safe to call again. */
-static void swap_out(void)
-{
-    set_header(k_moa_label, k_challenge);
-    if (s_in_ram != LADDER_MOA) return;
-    read_ram(&s_moa);
-    write_ram(&s_pp_saved);
-    s_in_ram = LADDER_PP;
-    save_moa_ladder();
+    if (ladder != LADDER_PP && !s_roster[ladder]) ladder = LADDER_PP;
+    set_header(ladder);
+    if (s_in_ram == ladder) return;
+    if (s_in_ram == LADDER_PP) read_ram(&s_pp_saved);
+    else { read_ram(&s_roster[s_in_ram]->lad); save_ladder(s_in_ram); }
+    if (ladder == LADDER_PP) write_ram(&s_pp_saved);
+    else { load_ladder(ladder); write_ram(&s_roster[ladder]->lad); }
+    s_in_ram = ladder;
 }
 
 /* ---- the screen's buffers ------------------------------------------------------------------------------- */
 
 static uint32_t s_task;                        /* arena screen task whose buffers we track */
 static uint32_t s_buf_names, s_buf_prizes;
-static int s_buf_holds;                        /* -1 fresh from the disc (Phantasma's), else LADDER_* */
+static int s_buf_holds;                        /* -1 fresh from the disc (Phantasma's), else the ladder */
 static uint8_t s_pp_names[NAMES_BYTES], s_pp_prizes[PRIZE_BYTES];
 
 static void copy_out(uint32_t at, uint8_t* out, uint32_t n)
@@ -307,14 +350,25 @@ static void fill_buffers(uint32_t task)
         s_buf_holds = LADDER_PP;
     }
     if (s_mode == s_buf_holds) return;
-    if (s_mode == LADDER_MOA) {
-        copy_in(names, s_names, NAMES_BYTES);
-        copy_in(prizes, s_prizes, PRIZE_BYTES);
-    } else {
-        copy_in(names, s_pp_names, NAMES_BYTES);
-        copy_in(prizes, s_pp_prizes, PRIZE_BYTES);
-    }
+    const Roster* r = chosen();
+    copy_in(names, r ? r->names : s_pp_names, NAMES_BYTES);
+    copy_in(prizes, r ? r->prizes : s_pp_prizes, PRIZE_BYTES);
     s_buf_holds = s_mode;
+}
+
+/* A short ladder (an Ex Arena) leaves blank lines under its last line: keep the cursor off them. The list's
+ * window is 6 lines: cursor 0 .. 5 inside it, top = its first line. */
+static void clamp_cursor(uint32_t task, uint32_t cur_before, uint32_t top_before)
+{
+    const Roster* r = chosen();
+    if (!r || r->ravens >= OPPONENTS) return;
+    const uint32_t last = (uint32_t)r->ravens;                 /* ravens + the player = lines 0 .. ravens */
+    uint32_t cur = psx_mod_read_byte(task + T_CURSOR), top = psx_mod_read_byte(task + T_TOP);
+    if (top + cur <= last) return;
+    if (top_before + cur_before <= last) { cur = cur_before; top = top_before; }
+    else { top = last > 5 ? last - 5 : 0; cur = last - top; }
+    psx_mod_write_byte(task + T_CURSOR, (uint8_t)cur);
+    psx_mod_write_byte(task + T_TOP, (uint8_t)top);
 }
 
 /* ---- hooks ---------------------------------------------------------------------------------------------- */
@@ -328,7 +382,7 @@ static int opener(struct CPUState* cpu)
     s_task = 0;                                 /* new screen: buffers come fresh from the disc */
     s_screen_open = 1;
     s_last_held = PAD_L1 | PAD_R1;
-    if (s_mode == LADDER_MOA) set_header(k_challenge, k_moa_label);
+    set_header(s_mode);
     return 0;
 }
 
@@ -336,10 +390,13 @@ static int builder(struct CPUState* cpu)
 {
     if (!active()) return 0;
     const uint32_t task = cpu->gpr[4];
-    if (s_mode == LADDER_MOA) swap_in(); else swap_out();   /* a fight that just ended books into its ladder */
+    swap_to(s_mode);                            /* a fight that just ended books into its ladder */
     s_fight_moa = 0;
     func_override_call_original(cpu);
-    if (psx_mod_read_word(task + T_STATE) != G_BUILDER) fill_buffers(task);   /* files were in: list built */
+    if (psx_mod_read_word(task + T_STATE) != G_BUILDER) {     /* files were in: list built */
+        fill_buffers(task);
+        clamp_cursor(task, 0xFF, 0xFF);
+    }
     return 1;
 }
 
@@ -352,19 +409,42 @@ static int list_input(struct CPUState* cpu)
     const uint32_t held = psx_mod_read_word(MENU_HELD) & 0xFFFFu;
     const uint32_t down = held & ~s_last_held & (PAD_L1 | PAD_R1);
     s_last_held = held;
-    if (!down) return 0;
-    s_mode = s_mode == LADDER_MOA ? LADDER_PP : LADDER_MOA;
-    if (s_mode == LADDER_MOA) swap_in(); else swap_out();
-    fprintf(stderr, "[acg moa arena] ladder: %s\n", s_mode == LADDER_MOA ? "Master of Arena" : "Phantasma");
+    if (!down) {
+        const uint32_t cur = psx_mod_read_byte(task + T_CURSOR), top = psx_mod_read_byte(task + T_TOP);
+        func_override_call_original(cpu);
+        if (psx_mod_read_word(task + T_STATE) == G_LIST_INPUT) clamp_cursor(task, cur, top);
+        return 1;
+    }
+    const int step = (down & PAD_R1) ? 1 : LADDERS - 1;    /* R1 next, L1 back; ladders not in the pack skipped */
+    do s_mode = (s_mode + step) % LADDERS; while (s_mode != LADDER_PP && !s_roster[s_mode]);
+    swap_to(s_mode);
+    fprintf(stderr, "[acg moa arena] ladder %d: %s\n", s_mode, s_mode == LADDER_PP ? "Phantasma" : label_of(s_mode));
     psx_mod_write_word(task + T_STATE, G_BUILDER);         /* build the list again next frame */
     return 1;                                              /* this frame's input is used up */
+}
+
+/* The list's draw routine marks the lines right above and right under the player "CLG" (can be challenged)
+ * unless that opponent is beaten. Under the player at the bottom of an Ex Arena is a blank line: take its mark
+ * away (the routine's own way to drop a row's text: byte +1 of the text object, as it does itself for last
+ * frame's rows). */
+static int list_draw(struct CPUState* cpu)
+{
+    const Roster* r = active() ? chosen() : NULL;
+    if (!r || r->ravens >= OPPONENTS || s_in_ram != s_mode) return 0;
+    const uint32_t task = cpu->gpr[4];
+    func_override_call_original(cpu);
+    const uint32_t rank = psx_mod_read_word(RANK), top = psx_mod_read_byte(task + T_TOP);
+    if (rank != (uint32_t)r->ravens + 1u || rank < top || rank - top >= 6u) return 1;
+    const uint32_t mark = psx_mod_read_word(ROW_OBJECTS + 4u * (rank - top) + 0x30u);
+    if (guest_ptr(mark)) psx_mod_write_byte(mark + 1u, 1);
+    return 1;
 }
 
 static int exit_screen(struct CPUState* cpu)
 {
     (void)cpu;
     s_screen_open = 0;
-    if (active()) swap_out();
+    if (active()) swap_to(LADDER_PP);
     return 0;
 }
 
@@ -373,36 +453,36 @@ static int launch(struct CPUState* cpu)
     (void)cpu;
     s_screen_open = 0;
     if (!active()) return 0;
-    if (s_in_ram == LADDER_MOA) {
-        s_fight_moa = 1;
-        swap_out();                             /* Phantasma's rank stays in RAM outside the screen */
+    if (s_in_ram != LADDER_PP) {
+        s_fight_moa = s_in_ram;
+        swap_to(LADDER_PP);                     /* Phantasma's rank stays in RAM outside the screen */
     }
     return 0;
 }
 
 static int textures(struct CPUState* cpu)
 {
-    if (!active() || s_mode != LADDER_MOA) return 0;
+    if (!active() || !chosen()) return 0;
     const uint32_t builds = cpu->gpr[4];
-    if (guest_ptr(builds)) copy_in(builds, s_builds, BUILD_BYTES);
+    if (guest_ptr(builds)) copy_in(builds, chosen()->builds, BUILD_BYTES);
     return 0;
 }
 
 /* ---- opponent panel: MoA's texts and pictures ------------------------------------------------------------ */
 
-static int panel_on(void) { return s_screen_open && s_mode == LADDER_MOA && active(); }
+static int panel_on(void) { return s_screen_open && active() && chosen(); }
 
 /* The panel's text loader: (entry) -> buffer. Ours: a buffer from the same allocator (the panel frees it as
  * usual), filled at once; no disc read is queued. */
 static int panel_text(struct CPUState* cpu)
 {
-    if (!panel_on() || !s_text) return 0;
+    if (!panel_on() || !chosen()->text) return 0;
     const uint32_t entry = cpu->gpr[4] & 0xFFFFu;
     uint32_t slot;
     if (entry >= E_TEXT && entry < E_TEXT + LINES) slot = entry - E_TEXT;
     else if (entry >= E_OWN_TEXT && entry < E_OWN_TEXT + LINES) slot = LINES + entry - E_OWN_TEXT;
     else return 0;
-    const uint8_t* text = s_text + TEXT_SLOT * slot;
+    const uint8_t* text = chosen()->text + TEXT_SLOT * slot;
     if (!text[0]) return 0;                     /* not in the pack: Phantasma's */
     cpu->gpr[4] = 2048u;                        /* the size of the disc entry the panel expects */
     func_override_guest_call(cpu, G_MENU_ALLOC, G_PANEL_TEXT_RA);
@@ -418,6 +498,8 @@ static int panel_picture(struct CPUState* cpu)
 {
     if ((cpu->gpr[4] & 0xFFFFu) != ARC_MENU_TIM || !panel_on()) return 0;
     const uint32_t entry = cpu->gpr[5] & 0xFFFFu;
+    const uint8_t* const s_emblems = chosen()->emblems;
+    const uint8_t* const s_portraits = chosen()->portraits;
     const uint8_t* tim;
     uint32_t bytes;
     if (entry >= E_EMBLEM && entry < E_EMBLEM + LINES && s_emblems) {
@@ -440,7 +522,8 @@ static int panel_picture(struct CPUState* cpu)
 static int payout(struct CPUState* cpu)
 {
     (void)cpu;
-    if (!active() || s_mode != LADDER_MOA) return 0;
+    if (!active() || !chosen()) return 0;
+    const int* const s_prize_part = chosen()->prize_part;
     const uint32_t n = psx_mod_read_byte(OPPONENT);
     if (n >= OPPONENTS || s_prize_part[n] < 0) return 0;
     const uint32_t at = OWNED + (uint32_t)s_prize_part[n];
@@ -453,11 +536,11 @@ static int payout(struct CPUState* cpu)
 static int ai_setup(struct CPUState* cpu)
 {
     (void)cpu;
-    if (!s_fight_moa || !active()) return 0;
+    if (!s_fight_moa || !active() || !s_roster[s_fight_moa]) return 0;
     const uint32_t n = psx_mod_read_byte(AI_PICK);
-    if (n >= OPPONENTS) return 0;
-    copy_in(AI_TABLE + 60u * n, s_ai + 60u * n, 60u);
-    fprintf(stderr, "[acg moa arena] fight: MoA Raven %u with its own AI record\n", n);
+    if (n >= (uint32_t)s_roster[s_fight_moa]->ravens) return 0;
+    copy_in(AI_TABLE + 60u * n, s_roster[s_fight_moa]->ai + 60u * n, 60u);
+    fprintf(stderr, "[acg moa arena] fight: ladder %d Raven %u with its own AI record\n", s_fight_moa, n);
     return 0;                                   /* the engine reads the record as usual */
 }
 
@@ -468,6 +551,7 @@ PSX_MOD_CONSTRUCTOR(acg_moa_arena_register)
     static const uint32_t g_builder[2] = { 0x27BDFFE0u, 0xAFB10014u };
     static const uint32_t g_payout[2] = { 0x27BDFFD0u, 0xAFB10024u };
     static const uint32_t g_input[2] = { 0x27BDFFC0u, 0xAFB30034u };
+    static const uint32_t g_draw[2] = { 0x27BDFFC0u, 0xAFB70034u };
     static const uint32_t g_exit[2] = { 0x27BDFFE8u, 0xAFB00010u };
     static const uint32_t g_launch[2] = { 0x27BDFFE0u, 0xAFB20018u };
     static const uint32_t g_tex[2] = { 0x27BDFFE0u, 0x30A500FFu };
@@ -478,7 +562,8 @@ PSX_MOD_CONSTRUCTOR(acg_moa_arena_register)
         { "acg:moa-arena:opener", G_OPENER, opener, g_opener, 0 },
         { "acg:moa-arena:builder", G_BUILDER, builder, g_builder, FO_CREDIT_SELF },
         { "acg:moa-arena:payout", G_PAYOUT, payout, g_payout, 0 },
-        { "acg:moa-arena:input", G_LIST_INPUT, list_input, g_input, 0 },
+        { "acg:moa-arena:input", G_LIST_INPUT, list_input, g_input, FO_CREDIT_SELF },
+        { "acg:moa-arena:draw", G_LIST_DRAW, list_draw, g_draw, FO_CREDIT_SELF },
         { "acg:moa-arena:exit", G_EXIT, exit_screen, g_exit, 0 },
         { "acg:moa-arena:launch", G_LAUNCH, launch, g_launch, 0 },
         { "acg:moa-arena:textures", G_TEXTURES, textures, g_tex, 0 },
