@@ -112,6 +112,12 @@ const Row kRows[] = {
       "Online versus is always 4:3.",
       "acg1plus", "aspect_ratio", K_CHOICE, "4:3,16:10,16:9", "4:3 ORIGINAL,16:10,16:9", true, "4:3",
       nullptr, true },
+    { TAB_DISPLAY, "DRAW DISTANCE", "How far away scenery is drawn in fights and missions. ORIGINAL "
+      "is the PlayStation's: far parts of a stage and its objects pop in as you get close. FAR draws "
+      "them from further away, as long as the game's drawing memory has room. "
+      "Online versus is always ORIGINAL.",
+      "acg1plus", "draw_distance", K_CHOICE, "original,far", "ORIGINAL,FAR", true, "original",
+      nullptr, true },
     { TAB_DISPLAY, "FULLSCREEN", "A window, borderless full screen (quick to switch away from) or "
       "exclusive full screen.",
       "video", "fullscreen", K_CHOICE, "0,1,2", "WINDOW,BORDERLESS,EXCLUSIVE", false, "0", nullptr, true },
@@ -730,6 +736,12 @@ std::string aspect_ratio() {
     reload();
     const std::string v = effective("acg1plus", "aspect_ratio", "4:3");
     return (v == "16:9" || v == "16:10") ? v : std::string("4:3");
+}
+
+std::string draw_distance() {
+    reload();
+    const std::string v = effective("acg1plus", "draw_distance", "original");
+    return v == "far" ? v : std::string("original");
 }
 
 void draw(const Gfx& g, const Input& in) {

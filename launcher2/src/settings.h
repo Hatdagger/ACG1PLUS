@@ -36,6 +36,10 @@ void ensure_file();
  * gets it in ACG1PLUS_ASPECT (play.cpp; game/acg_widescreen.c applies it). */
 std::string aspect_ratio();
 
+/* The DRAW DISTANCE row ([acg1plus] draw_distance): "original" or "far". The
+ * game gets it in ACG1PLUS_DRAW_DISTANCE (play.cpp; game/acg_draw_distance.c). */
+std::string draw_distance();
+
 /* Open the SETTINGS pages; active() until the player backs out. */
 void open();
 bool active();

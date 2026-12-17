@@ -134,8 +134,13 @@ static void on_cloud_row(struct CPUState* cpu, uint32_t address)
     psx_mod_write_half(cpu->gpr[29] + 80u, (uint16_t)(int16_t)-64);
 }
 
+/* game/acg_draw_distance.c: the DRAW DISTANCE row shares this plugin (the
+ * framework allows one activation callback per plugin). */
+void acg_draw_distance_activate(void);
+
 static void acg_display_activate(void)
 {
+    acg_draw_distance_activate();
     s_wide = 0;
     unsigned num = 4, den = 3;
     const char* want = getenv("ACG1PLUS_ASPECT");

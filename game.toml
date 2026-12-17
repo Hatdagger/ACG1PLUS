@@ -47,6 +47,14 @@ mod_function_entry_funcs = [
   "0x8005B780", "0x8005B5BC",  # 204 VS
   "0x8005D7FC", "0x8005D638",  # 205 arena
   "0x8005BBE0", "0x8005BA1C",  # 206 VS replay
+  # Draw distance FAR (game/acg_draw_distance.c): each engine's "draw one stage
+  # area" routine, so an area the original leaves out by distance is drawn only
+  # while the frame's drawing buffer has room. Unused at ORIGINAL.
+  "0x8005ABAC",                # 202
+  "0x8005A86C",                # 203
+  "0x80059BCC",                # 204 VS
+  "0x8005BC20",                # 205 arena
+  "0x8005A004",                # 206 VS replay
 ]
 # The cloud row's start (one per engine, 202-206): starts a tile further left.
 mod_instruction_sites = ["0x8005CE84", "0x8005C974", "0x8005BCAC", "0x8005DD28", "0x8005C10C"]
@@ -120,3 +128,26 @@ default_mode = "digital"
 require_cue = true
 required_tracks = 1
 required_disc_fp = "1b8cdff66b85737755b650a44983af575a6768f21c91562389173b80bb11deb8"
+
+# Draw distance (the launcher's SETTINGS > DISPLAY > DRAW DISTANCE;
+# docs/draw-distance.md). Selector 0, the default, is the original code; only
+# the plugin game/acg_draw_distance.c picks 1 (FAR), and netplay never does.
+# Each address holds its word in exactly one of the FDAT entries that load at
+# 0x800490D0 (checked against all 207 on 2026-12-17), and a site is changed
+# only where the whole word matches.
+[mod_immediate]
+sites = [
+  # The area distance cut-off: "andi v0, v0, 1" tests the area's flag bit 12
+  # (drawn only within its own limit). FAR reads it as 0: no cut-off.
+  { address = "0x8005B1E0", expected = "0x30420001", group = 1, values = [0] },       # 202 missions
+  { address = "0x8005AEA0", expected = "0x30420001", group = 1, values = [0] },       # 203
+  { address = "0x8005A200", expected = "0x30420001", group = 1, values = [0] },       # 204 VS
+  { address = "0x8005C254", expected = "0x30420001", group = 1, values = [0] },       # 205 arena
+  { address = "0x8005A638", expected = "0x30420001", group = 1, values = [0] },       # 206 VS replay
+  # VS stage objects: "addiu a0, zero, 4000", the view test's far limit (the
+  # other engines already pass 65,535). FAR: 32,767.
+  { address = "0x8005E4D0", expected = "0x24040FA0", group = 1, values = [0x7FFF] },  # 204 VS
+  # Missions: objects limited to the eye area's own distance when its flag
+  # bit 14 is set ("andi v0, v0, 1"). FAR: no limit (65,535, as elsewhere).
+  { address = "0x8005F2F0", expected = "0x30420001", group = 1, values = [0] },       # 202 missions
+]
