@@ -537,6 +537,8 @@ class Run:
 
     # -- a stage: versus menu -> VS START -> the test switch puts the match on the stage
     def stage(self):
+        if 30 <= self.num < 40 and self.num not in PICKED_PP_STAGES:
+            self.notes.append('not one of the owner\'s picked stages (built, so played anyway)')
         if not self.wait_log(r'acg\.start\.vs_menu', 60):
             return self.bad('the versus menu did not open')
         time.sleep(2)
@@ -588,7 +590,8 @@ class Run:
                 self.end_seen = True
         self.sleep_watch(self.a.settle, 'the first picture')
         if not self.alive():
-            return self.bad('crashed right after loading (exit %s)' % self.proc.returncode)
+            return self.bad('the game closed right after loading (exit %s)%s' % (
+                self.proc.returncode, self.why_not(r'(psxrecomp runtime: execution completed, PC=0x[0-9A-Fa-f]+)')))
         self.frames['start'] = self.dbg.frame()
         self.shot('start')
         self.dbg.hold(forward, 'square')       # walk forward and fire
@@ -602,7 +605,8 @@ class Run:
             self.dbg.release()
         self.sleep_watch(self.a.idle, 'the end')
         if not self.alive():
-            return self.bad('crashed while playing (exit %s)' % self.proc.returncode)
+            return self.bad('the game closed while playing (exit %s)%s' % (
+                self.proc.returncode, self.why_not(r'(psxrecomp runtime: execution completed, PC=0x[0-9A-Fa-f]+)')))
         self.frames['end'] = self.dbg.frame()
         self.shot('end')
         dark = [x for x in self.shots if x['colours'] is not None and x['colours'] < 40]

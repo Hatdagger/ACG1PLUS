@@ -77,6 +77,39 @@ Menu path for a mission: name entry Cross, Start, Cross; three text pages Cross;
 Cross, Cross; then Cross every 2 s through the briefing until the log says `[acg missions] <game> mission N from the
 pack`.
 
-## First full run (2026-12-17)
+## What a failure looks like
 
-See the bottom of this file once filled in.
+Each failure says what was seen, and where the game itself explained it, quotes the game's log line:
+
+- `the mission never loaded from the pack ... game says "ac1 pack: a2-e255.bin is missing or the wrong size"`
+- `the stage code never loaded from content/pp-stages: game says "... a2-e211.bin not built"`
+- `the game closed right after loading (exit 0): game says "... execution completed, PC=0x00000000"` (the game
+  jumped into nothing: a crash)
+- `only N frames in 30 s (hang or crawl)`, `the screen is one flat colour`, `versus stage byte is X, not N`
+
+Notes that are not failures: `mission ended by ... (end code N)` (the scripted walking lost or left the area, so
+the results screen is up: the mission's own rule), `every picture has under 40 colours` (a very dark map; look at
+the picture), `start refused once ... tried again` (two games started at the same moment).
+
+These were tried on purpose (a cut-short mission file, a removed stage file, a game killed mid-run) and each one
+shows as FAIL.
+
+## Runs so far (sandbox, 2026-12-17)
+
+Built from main plus the two open PRs the missions and MoA stages need (#96 MoA stages, #97 MoA missions).
+
+| Run | Items | Result |
+|---|---|---|
+| 1 (packs made by hand) | 46 AC1, 2 MoA, 19 stages | 67 pass, 42 min with `--jobs 2` |
+| 2 (`all`, from an empty folder: build 5 min with the compiler pack cached, packs 2 min, run 43 min) | 46 AC1, 2 MoA, 21 stages | 68 pass, 1 fail |
+
+- **The one failure: Phantasma stage 38 in versus.** The built versus file loads, then the game jumps to address 0
+  and closes. Same result on a second try. 38 is not one of the owner's picks (`arena_to_vs.py` builds it without
+  complaint, so the test run plays it). Stage 39, the other non-pick, runs. Not looked into further here.
+- AC1 slot 14 ends in the results screen during the scripted walk (known from the 2026-12-10 run: the mission's
+  own rule). Slot 22 is a dark map: HUD and timer show, almost nothing else.
+- On main alone (without #96 / #97) the MoA missions and MoA stages are skipped, and the rest still runs.
+
+Fixed while testing the script itself: the build step emptied `aot/overlays.json` in the throwaway copy before
+reading it; an importer that refuses some missions (normal) stopped the whole run; two games starting in the same
+second could refuse to start.
