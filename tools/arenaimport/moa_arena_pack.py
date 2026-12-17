@@ -75,6 +75,7 @@ BUILD_SLOTS = [(0, 'core'), (1, 'head'), (2, 'arms'), (3, 'legs'), (4, 'hand'), 
                (7, 'back'), (8, 'fcs'), (9, 'gen'), (12, 'booster')]
 OPPONENTS = 49                 # Phantasma's ladder: 49 opponents + the player = 50 lines
 # The arena screen's header word (11 letters at most) per MoA arena: 0 = main, 1-8 = the Ex Arenas
+LEG_RULES = {1: 'H', 2: 'F', 3: 'R', 4: 'C'}     # Ex Arenas 1-4: humanoid, four legs, reverse joint, caterpillar
 LABELS = ['MoA ARENA', 'HUMANOID', 'FOUR LEGS', 'REVERSE', 'CATERPILLAR', 'CHAMPION', 'GUEST', 'FROMSOFT', 'MASTER']
 
 
@@ -368,6 +369,8 @@ def pack_arena(a, arena, counts, starts, menu_tim, pp, moa, pp_ai, prize_table):
              "# Master of Arena's main arena for Phantasma's arena screen, made by tools/arenaimport/moa_arena_pack.py",
              '# from your own discs. File lines: file <name> <bytes>. Prize lines: prize <opponent 0-48> <owned index>.']
     lines += ['ravens %d' % ravens, 'label %s' % LABELS[arena]]
+    if arena in LEG_RULES:                            # MoA: only ACs on that kind of legs may enter
+        lines.append('legs %s' % LEG_RULES[arena])
     lines += ['file %s %d' % (name, len(data)) for name, data in files.items()]
     lines += ['prize %d %d  # %s' % (n, idx, label) for n, idx, label in prizes]
     lines += ['# ' + note for note in conv.notes]

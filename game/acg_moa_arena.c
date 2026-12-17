@@ -103,6 +103,14 @@
 enum { LADDER_PP = 0, LADDER_MOA = 1, LADDERS = 10 };
 #define T_CURSOR        0xC2u         /* task +0x7C +0x46: cursor line inside the 6-line window */
 #define T_TOP           0xC3u         /* task +0x7C +0x47: first line of the window */
+#define G_MESSAGE       0x8005BBCCu   /* (task, state after, text a, text b, 0x50, 0, 6): message box, as the prize money's */
+#define G_MESSAGE_WAIT  0x8004EA24u   /* the state that shows the box until a button, then goes to "state after" */
+#define MENU_PRESSED    0x8019CEA8u   /* menu pad: newly pressed; 0x40 = confirm */
+#define MENU_USED       0x8019CE90u   /* presses a routine has taken (the list input ORs 0x40 in on confirm) */
+#define MENU_CONFIRM    0x40u
+#define LEG_TABLE       0x800B6B9Cu   /* menu module: 40 leg parts x 72 bytes; +18 the kind text ("HUMANOID LEGS" ...) */
+#define PLAYER_LEGS     0x800342BFu   /* the player's build (0x800342B4) +0x0B: leg part number */
+#define MSG_AT          0xA00u        /* our message text: in the unused tail of the names buffer (100 x 24 = 0x960 used) */
 #define G_LIST_DRAW     0x800AEBCCu   /* (task): the 6 visible rows */
 #define ROW_OBJECTS     0x801E5278u   /* per row: +0 name text, +0x18 number, +0x30 mark text (6 words each) */
 
@@ -115,6 +123,7 @@ typedef struct { uint32_t rank; uint8_t beaten[LINES]; } Ladder;
 typedef struct {
     int ravens;                               /* 1 .. 49: opponents 0 .. ravens - 1; the rest of the list is blank */
     char label[12];                           /* header word */
+    char legs;                                /* 'H' 'F' 'R' 'C': only that kind of legs may fight here; 0 = any */
     uint8_t names[NAMES_BYTES], prizes[PRIZE_BYTES], builds[BUILD_BYTES], ai[AI_BYTES];
     int prize_part[OPPONENTS];                /* owned index, or -1 */
     uint8_t* text;                            /* panel: 100 x 160, or NULL */
@@ -178,6 +187,7 @@ static void read_roster(int ladder)
         char word[16];
         if (sscanf(line, "prize %d %d", &n, &idx) == 2 && n >= 0 && n < OPPONENTS && idx > 0 && idx < 256)
             r->prize_part[n] = idx;
+        else if (sscanf(line, "legs %1[HFRC]", word) == 1) r->legs = word[0];
         else if (sscanf(line, "ravens %d", &n) == 1 && n >= 1 && n <= OPPONENTS) r->ravens = n;
         else if (strncmp(line, "label ", 6) == 0 && sscanf(line + 6, "%11[^\r\n]", word) == 1) {
             memset(r->label, 0, sizeof r->label);
@@ -400,10 +410,61 @@ static int builder(struct CPUState* cpu)
     return 1;
 }
 
+/* MoA's four leg Ex Arenas take only ACs on that kind of legs. The kind is the first letter of the leg part's
+ * kind text in the menu's part table (HUMANOID LEGS, FOUR LEGS TYPE, REVERSE JOINT, CATERPILLAR), so parts added
+ * later (MoA's legs) are judged by their own record. Returns the rule's text when the player's AC may not fight. */
+static const char* leg_rule_broken(void)
+{
+    const Roster* r = chosen();
+    if (!r || !r->legs) return NULL;
+    const uint32_t legs = psx_mod_read_byte(PLAYER_LEGS);
+    if (legs >= 40u) return NULL;
+    const uint8_t kind = psx_mod_read_byte(LEG_TABLE + 72u * legs + 18u);
+    if (kind != 'H' && kind != 'F' && kind != 'R' && kind != 'C') return NULL;   /* not the table we know: let it be */
+    if (kind == (uint8_t)r->legs) return NULL;
+    switch (r->legs) {
+    case 'H': return "Humanoid legs only.>";
+    case 'F': return "Four legs only.>";
+    case 'R': return "Reverse joint only.>";
+    default:  return "Caterpillars only.>";
+    }
+}
+
+/* The menu's own message box (the one "10000C Acquired." uses), then back to the list. */
+static void show_message(struct CPUState* cpu, uint32_t task, const char* text)
+{
+    const uint32_t names = psx_mod_read_word(task + T_NAMES);
+    if (!guest_ptr(names)) return;
+    const uint32_t at = names + MSG_AT;
+    psx_mod_write_byte(at, 0);                                  /* text a: empty */
+    for (uint32_t i = 0; i < 40u; i++) {
+        psx_mod_write_byte(at + 4u + i, (uint8_t)text[i]);
+        if (!text[i]) break;
+    }
+    const uint32_t sp = cpu->gpr[29], ra = cpu->gpr[31];
+    cpu->gpr[29] = sp - 0x20u;                                  /* room for the three stack arguments */
+    psx_mod_write_word(sp - 0x20u + 0x10u, 0x50u);
+    psx_mod_write_word(sp - 0x20u + 0x14u, 0u);
+    psx_mod_write_word(sp - 0x20u + 0x18u, 6u);
+    cpu->gpr[4] = task; cpu->gpr[5] = G_LIST_INPUT; cpu->gpr[6] = at; cpu->gpr[7] = at + 4u;
+    func_override_guest_call(cpu, G_MESSAGE, ra);
+    cpu->gpr[29] = sp; cpu->gpr[31] = ra;
+    psx_mod_write_word(task + T_STATE, G_MESSAGE_WAIT);
+}
+
 static int list_input(struct CPUState* cpu)
 {
     if (!active()) return 0;
     const uint32_t task = cpu->gpr[4];
+    if (psx_mod_read_word(MENU_PRESSED) & MENU_CONFIRM) {
+        const char* rule = leg_rule_broken();
+        if (rule) {                                             /* no panel, no fight: say why */
+            psx_mod_write_word(MENU_USED, psx_mod_read_word(MENU_USED) | MENU_CONFIRM);
+            show_message(cpu, task, rule);
+            fprintf(stderr, "[acg moa arena] ladder %d: the player's legs don't fit this Ex Arena\n", s_mode);
+            return 1;
+        }
+    }
     /* Our own edge on the held bits: the menu's "pressed" word stays set while the list is rebuilt, so one
      * press flipped the ladder several times (sandbox test 1). */
     const uint32_t held = psx_mod_read_word(MENU_HELD) & 0xFFFFu;
