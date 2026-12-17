@@ -18,6 +18,7 @@
 #define _DEFAULT_SOURCE   /* readlink */
 #endif
 #include "acg_mission_files.h"
+#include "acg_ac1_save.h"
 #include "acg_stage_files.h"
 
 #include "cpu_state.h"
@@ -46,6 +47,9 @@
 #define RA_COMMON       0x8004DB88u   /* loader(2, 200, buffer) */
 #define RA_CODE         0x8004DD28u   /* loader(2, 5 * M+0, 0x80097A38) */
 #define RA_MAP          0x8004DD48u   /* loader(2, 5 * M+0 + 4, buffer) */
+
+#define MODULE_BASE     0x800490D0u   /* engines and the menu load here */
+#define RA_LOAD_PICTURE 0x80012B50u   /* boot loop: loading picture 0x80012B04, before the menu or an engine */
 
 #define G_SHOW_MESSAGE  0x80050ED0u   /* show message a2 */
 #define G_ASK_MESSAGE   0x80050F0Cu   /* show message a0 and wait for an answer */
@@ -197,6 +201,10 @@ static int pack_has(const char* name, uint32_t* size)
 static int loader(struct CPUState* cpu)
 {
     const uint32_t ra = cpu->gpr[31];
+    /* AC1's Raven record window (acg_ac1_save.h): read it back before any load; a load that starts something
+     * new closes it: the loading picture, a module, or the first load of a mission start-up (pictures; the
+     * code and the map come after it, so they must leave the window open). */
+    acg_ac1_window_sync(ra == RA_LOAD_PICTURE || cpu->gpr[6] == MODULE_BASE || ra == RA_RTIM);
     if (acg_stage_files_load(cpu)) return 1;     /* extra fight stages (acg_stage_files.c), same loader */
     if (ra != RA_RTIM && ra != RA_COMMON && ra != RA_CODE && ra != RA_MAP) return 0;
     if (psx_mod_netplay_is_active() || !acg_missions_engine_resident()) return 0;
@@ -237,7 +245,10 @@ static int loader(struct CPUState* cpu)
         fprintf(stderr, "[acg missions] AC1 %s: short read\n", name);
         return 0;                                 /* nothing better to do than let the disc try */
     }
-    if (ra == RA_CODE) fprintf(stderr, "[acg missions] AC1 mission %u from the pack\n", n - ACG_AC1_FIRST);
+    if (ra == RA_CODE) {
+        fprintf(stderr, "[acg missions] AC1 mission %u from the pack\n", n - ACG_AC1_FIRST);
+        acg_ac1_window_open();                    /* AC1's Raven record, where the converter points it */
+    }
     cpu->gpr[2] = 0;                              /* the loader returns 0 once the read is good */
     return 1;
 }
