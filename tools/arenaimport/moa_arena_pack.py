@@ -18,6 +18,14 @@ What it writes (one roster: MoA's main arena, 49 Ravens, the same count as Phant
   builds.bin   3,200 bytes: 50 x 64-byte builds (content-data.md section 3), MoA part numbers turned into
                Phantasma's (below).
   ai.bin       2,940 bytes: 49 x 60-byte Phantasma AI records (ai.md section 3), see "AI" below.
+  text.bin     16,000 bytes: 100 x 160. The opponent panel's texts, '>'-ended as Phantasma's are: 0-49 = the
+               Raven's description (MoA MENU_TIM 140 + n; 49 = the top Raven's text once beaten), 50-99 = the
+               player's own text by ladder line (290 + line).
+  emblems.bin  105,600 bytes: 50 x 2,112, the Ravens' emblems (MoA MENU_TIM 190 + n), as the disc has them.
+  portraits.bin 795,200 bytes: 50 x 15,904, the pilot portraits (240 + n; 49 = the player's), as the disc has them.
+               Both games draw these pictures at the same place on the screen and in the same form (emblem
+               16-colour 64 x 64, portrait 256-colour 120 x 128), so nothing is converted. A picture of another
+               form is left out (all zeros) and the game shows Phantasma's for that line.
 
 Part numbers (content-data.md 1a): matched by part name between the two discs' part tables, so MoA's shifted
 back-weapon numbers come out right on their own. A part Phantasma doesn't have yet (MoA-only: HD-12-RADAR,
@@ -190,6 +198,32 @@ def pp_names(raw, count):
     return bytes(out)
 
 
+TEXT_SLOT, EMBLEM_BYTES, PORTRAIT_BYTES = 160, 2112, 15904
+EMBLEM_HEAD = (0, 336, 240, 16, 1, 960, 0, 16, 64)        # depth, colour row x y w h, picture x y w h (16-bit words)
+PORTRAIT_HEAD = (1, 0, 511, 256, 1, 960, 64, 60, 128)
+
+
+def panel_text(raw):
+    """One description: MoA's ends in 0, Phantasma's in '>' (then the line end and ^Z the disc file has)."""
+    text = raw.split(b'\0')[0].split(b'\x1a')[0].rstrip(b'\r\n >')
+    out = text + b'>\r\n\x1a'
+    return out.ljust(TEXT_SLOT, b'\0') if text and len(out) < TEXT_SLOT else None
+
+
+def panel_tim(raw, size, head):
+    """A panel picture exactly as Phantasma's own are laid out, or None."""
+    if len(raw) < size or raw[:4] != b'\x10\0\0\0' or not struct.unpack_from('<I', raw, 4)[0] & 8:
+        return None
+    depth = struct.unpack_from('<I', raw, 4)[0] & 7
+    clut_len, cx, cy, cw, ch = struct.unpack_from('<IHHHH', raw, 8)
+    if 8 + clut_len + 12 > len(raw):
+        return None
+    img_len, x, y, w, h = struct.unpack_from('<IHHHH', raw, 8 + clut_len)
+    if (depth, cx, cy, cw, ch, x, y, w, h) != head or 8 + clut_len + img_len != size:
+        return None
+    return raw[:size]
+
+
 def ai_record(moa, template):
     r = bytearray(template)
     r[0x00:0x0B] = moa[0x00:0x0B]            # Human PLUS, desires, re-roll, spreads, +8, blade, gate
@@ -264,10 +298,35 @@ def main():
     pp_ai = pp_arena[PP_AI_TABLE - PP_MENU_BASE:PP_AI_TABLE - PP_MENU_BASE + 60 * OPPONENTS]
     ai = b''.join(ai_record(ai_raw[36 * n:36 * n + 36], pp_ai[60 * n:60 * n + 60]) for n in range(OPPONENTS))
 
+    # The opponent panel: descriptions, emblems, portraits (4 groups of `count` entries from the block start).
+    def entry(i):
+        path = os.path.join(menu_tim, '%03d.bin' % i)
+        return open(path, 'rb').read() if os.path.isfile(path) else b''
+    text, emblems, portraits = bytearray(), bytearray(), bytearray()
+    missing = []
+    for group, base in ((0, block), (1, block + 3 * count)):
+        for k in range(50):
+            t = panel_text(entry(base + k)) if k < count else None
+            if t is None:
+                missing.append('text %d' % (50 * group + k))
+            text += t or bytes(TEXT_SLOT)
+    for k in range(50):
+        e = panel_tim(entry(block + count + k), EMBLEM_BYTES, EMBLEM_HEAD) if k < count else None
+        p = panel_tim(entry(block + 2 * count + k), PORTRAIT_BYTES, PORTRAIT_HEAD) if k < count else None
+        if e is None and k < OPPONENTS:
+            missing.append('emblem %d' % k)
+        if p is None:
+            missing.append('portrait %d' % k)
+        emblems += e or bytes(EMBLEM_BYTES)
+        portraits += p or bytes(PORTRAIT_BYTES)
+    if missing:
+        conv.notes.append("panel: Phantasma's own is shown for: " + ', '.join(missing))
+
     out = os.path.join(a.out, 'moa-arena')
     os.makedirs(out, exist_ok=True)
     files = {'names.bin': pp_names(names_raw, OPPONENTS), 'rewards.bin': bytes(rewards),
-             'builds.bin': bytes(builds), 'ai.bin': ai}
+             'builds.bin': bytes(builds), 'ai.bin': ai, 'text.bin': bytes(text), 'emblems.bin': bytes(emblems),
+             'portraits.bin': bytes(portraits)}
     for name, data in files.items():
         open(os.path.join(out, name), 'wb').write(data)
     lines = ['acg1plus-moa-arena 1',
