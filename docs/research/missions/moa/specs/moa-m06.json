@@ -467,7 +467,16 @@
    "ticks": 600,
    "takes": [],
    "hook": "0x800A5F3C",
-   "note": "hook not read. The cutscene itself is one camera track with flag commands only: no takes, no radio, no section command. read from the map file's cutscene block (FDAT 34, block 4), 2026-12-17"
+   "note": "The cutscene itself is one camera track with flag commands only: no takes, no radio, no section command; its hook (read 2026-12-17) walks the player. read from the map file's cutscene block (FDAT 34, block 4), 2026-12-17",
+   "hook_does": "0x800A5CC4 drives the PLAYER by writing the pad words (0x80045198) each tick while the player stands on a floor: forward, turning toward map point 5 (100, -500, 300) until within 256 of it, then turning to face Barrel (placement 4; its slot from record table entry 4, type block +0x211) to within 64 of 4,096; once facing, it sets the word 0x801F8E7E to 1 (taken as the film's ticks left: the film ends early; guess). So the player's AC walks to point 5 by itself and faces Barrel",
+   "moves": [
+    {
+     "tick": "end",
+     "placement": 0,
+     "put_at_point": 5,
+     "note": "facing placement 4; the hook walks the player there, an engine that skips the film puts the player there"
+    }
+   ]
   },
   {
    "n": 2,
@@ -484,11 +493,6 @@
     }
    ],
    "sections": [
-    {
-     "tick": 0,
-     "section": 91,
-     "cmd": 1
-    },
     {
      "tick": 40,
      "section": 132,
@@ -508,7 +512,7 @@
      "anim": 0
     }
    ],
-   "note": "Barrel (placement 4) walks toward point 6 from tick 5 (animation 2) and stands from tick 45 (animation 0). Section 91 gets command 1 at tick 0; deck door 132 gets command 2 at tick 40 and sections 132 / 133 are set to frame 161 (1008). Line 35 at tick 60. read from the map file's cutscene block (FDAT 34, block 4), 2026-12-17"
+   "note": "Barrel (placement 4) walks toward point 6 from tick 5 (animation 2) and stands from tick 45 (animation 0). The track also holds `1009 1 5B 1` at tick 0, which reads as command 1 to section 91, but section 91 has no handler on this map, so it is left out of `sections` (not understood). Deck door 132 gets command 2 at tick 40 and sections 132 / 133 are set to frame 161 (1008). Line 35 at tick 60. read from the map file's cutscene block (FDAT 34, block 4), 2026-12-17"
   },
   {
    "n": 3,
@@ -520,7 +524,7 @@
     6
    ],
    "hook": "0x800A6174",
-   "note": "hook not read (water splashes, going by Armored-CoreR's reading of 0x800A5F5C). The large MT (placement 6) walks under water from point 10 to 11, leaps to 12 and lands on the deck at point 13 turned half round; an engine that skips it leaves it on point 13. Line 36 at tick 0. Same steps as Armored-CoreR docs/research/gen1-stages.md \"Mission script\" (read there 2026-11-24), here with ticks. read from the map file's cutscene block (FDAT 34, block 4), 2026-12-17",
+   "note": "The large MT (placement 6) walks under water from point 10 to 11, leaps to 12 and lands on the deck at point 13 turned half round; an engine that skips it leaves it on point 13. Line 36 at tick 0. Same steps as Armored-CoreR docs/research/gen1-stages.md \"Mission script\" (read there 2026-11-24), here with ticks. read from the map file's cutscene block (FDAT 34, block 4), 2026-12-17",
    "radio": [
     {
      "tick": 0,
@@ -557,7 +561,8 @@
      ],
      "anim": 27
     }
-   ]
+   ],
+   "hook_does": "0x800A6174: the large MT's object (placement 6; slot from record table entry 6, type block +0x269) gets byte +0x42 = 0x10 while its y is greater than 0 (y grows downward: under the sea line), else 0. Meaning of +0x42 not read (the engine's in-water mark, guess). Film only"
   },
   {
    "n": 4,
@@ -566,13 +571,14 @@
    "ticks": 350,
    "takes": [],
    "hook": "0x800A63FC",
-   "note": "hook not read. Camera only (points 23 / 24 from tick 160). Line 153 comes from the film at tick 200, which is why the ending's code shows none: an engine that skips it must show 153. read from the map file's cutscene block (FDAT 34, block 4), 2026-12-17",
+   "note": "Camera only (points 23 / 24 from tick 160). Line 153 comes from the film at tick 200, which is why the ending's code shows none: an engine that skips it must show 153. read from the map file's cutscene block (FDAT 34, block 4), 2026-12-17",
    "radio": [
     {
      "tick": 200,
      "line": 153
     }
-   ]
+   ],
+   "hook_does": "0x800A63FC -> 0x800A61BC drives BARREL (placement 4): tick 0 put on map point 22 (-5500, -500, -50) turned 0x400, standing; ticks 40-59 action byte (+0x4A, +0x45) 0x40; from 60 he steers by the player's x (0x41 when more than 700 past it, 0x44 when less than 350 past it, on some ticks of each 16; else 0x4B) until the floor under him is section 151 (within 2 of it); then he stops and 10 ticks later section 151 is started (0x800A56E4, 0x800A5BBC(section 151, 1)), with 0x800A6B5C run on him each tick. The action byte values were not looked up. Film only: Barrel leaves on section 151"
   }
  ],
  "effects": [],
