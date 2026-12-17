@@ -28,6 +28,7 @@
  * code words first. Stands aside during netplay.
  */
 #include "acg_mail.h"
+#include "acg_ac1_save.h"
 #include "acg_mission_files.h"
 
 #include "cpu_state.h"
@@ -317,6 +318,7 @@ static int deliver(struct CPUState* cpu)
 static int after_new_game_parts(struct CPUState* cpu)
 {
     if (cpu->gpr[31] != RA_AFTER_PARTS || psx_mod_netplay_is_active()) return 0;
+    acg_ac1_progress_reset();     /* a new game starts AC1's story from nothing too (acg_ac1_save.h) */
     load_earned();
     for (int i = 0; i < s_nearned; i++) psx_mod_write_byte(STOCK + (uint32_t)s_earned[i], 0);
     if (s_nearned > 0) fprintf(stderr, "[acg mail] new game: %d earned parts kept out of the shop\n", s_nearned);

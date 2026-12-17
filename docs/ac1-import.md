@@ -41,6 +41,41 @@ label next to them, although they attack. Either AC1 has friendlies here too (un
 records mean something different on Phantasma for that label. Added to the test list below; the label's code
 isn't mapped yet (test 72).
 
+## AC1's own save block (2026-12-17, decision §9.4)
+
+**What it is:** AC1's story progress is kept apart from Phantasma's. One record in the game program
+(`game/acg_ac1_save.h`): AC1's mission table (120 bytes, AC1 layout), AC1's Raven ranking record (64 bytes) and
+AC1's mail state (196 bytes). The story rules (chain, wins, chapters) read and write it through
+`acg_ac1_progress_get()` / `acg_ac1_progress_dirty()`.
+
+**Where it is saved:** in the same memory card file as the Phantasma save. A save file is one 8 KB card block,
+but Phantasma only writes and reads the first 3,968 bytes (read from SAVE `0x80065ECC` / LOAD `0x80066C44`:
+BIOS write / read of `0xF80` bytes). The AC1 block is 512 bytes right after that, at block +0xF80: "AC1B", version,
+a sum, then the three parts. A hook on the two closes (`0x80066ADC` in SAVE after a good write, `0x80066DE0` in
+LOAD) does one more 512-byte BIOS write / read there, through the first 512 bytes of the game's own buffer, which
+are put back at once. So the game's own save, read-back check and checksum are unchanged. Old saves have no
+block: they load as "AC1 not started". NEW GAME clears it. The launcher's direct LOAD reads it from the card too.
+
+**During an AC1 mission:** AC1 mission code keeps the Raven record at AC1 `0x80049E70`, the place where
+Phantasma keeps its **arena** record. The converter now points those 64 bytes at `0x800A51F8` instead (last bytes
+of the mission code room; files must end before `0x800A51F0`, all 47 do). The game puts the record there when the
+AC1 code loads and reads it back before the next start-up or the menu. **This unblocked slot 49** ("Destruction of
+Ravens"): it writes 0 to rival 0 after its two targets go down (then message 92). All 47 AC1 missions convert.
+
+**Checked in the sandbox (headless, test disc):**
+- an old save loads ("no AC1 block"), SAVE then writes the block, LOAD reads it back ("started");
+- slot 49 loads from the pack, the record sits in its window; a change there (written by hand at the same
+  address the mission writes, the two kills weren't played) comes back on abort, is saved and loads again;
+  Phantasma's arena record (rank 50, 9,000, 7,500 …) stays as it was;
+- after a LOAD with AC1 progress, EXIT GAME → NEW GAME → SAVE writes "not started";
+- the launcher's direct LOAD (`ACG1PLUS_START=load`) brings the block into the mission window too;
+- the game's own save list, overwrite and read-back check work as before.
+
+**Not checked:** slot 49's own store firing (needs the two kills, a person playing); a real memory card image
+from another emulator (the block lives in bytes the game never uses, so it should simply copy with the file);
+savestates bring the mission window back but not the program's record (a savestate taken before a change and
+loaded after it shows the newer record until the next load).
+
 ## In plain words
 
 - A **converter** on the player's PC reads their own AC1 and Phantasma discs and writes a small pack of
@@ -113,8 +148,8 @@ Later the launcher's first-run build should run this step itself when it finds a
 - **AC1 radio voices and music (TALK / BGM).** The game finds these by name once at boot and keeps their disc
   position (table at `0x80033FE0`, 0x24 bytes per file). Until plan A below is built, AC1 missions play
   Phantasma's voices and the Phantasma mission's music.
-- The AC1 mission list (source picker, AC1 `MIS.T` 0, briefings), AC1 progress in its own save block,
-  endings and movies (later, decision §9.3).
+- The AC1 mission list (source picker, AC1 `MIS.T` 0, briefings), endings and movies (later, decision §9.3).
+  AC1 progress has its own save block now (below); the story rules that fill it are the chain/wins work.
 - The other missions: see "Plan for the rest" below.
 - Pre-compiling: converted mission code isn't in the first-run build's pre-compile list yet, so it runs on the
   framework's slower fallback (build chat, `aot/overlays.json`).

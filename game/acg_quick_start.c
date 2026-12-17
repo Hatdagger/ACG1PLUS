@@ -40,6 +40,7 @@
  * Project Phantasma USA (SLUS-00670) addresses. Stands aside during netplay.
  */
 #include "acg_start.h"
+#include "acg_ac1_save.h"
 
 #include "cpu_state.h"
 #include "func_override.h"
@@ -176,6 +177,8 @@ static int s_pending = 0;          /* NEW / LOAD / VS not done yet for this star
 static int s_env_read = 0;
 static int s_inside = 0;           /* our own call of the real title open */
 static uint8_t s_save[ACG_SAVE_BYTES];
+static uint8_t s_ac1_block[ACG_AC1_BLOCK_BYTES];   /* AC1 block after the save on the card (acg_ac1_save.h) */
+static int s_ac1_have = 0;
 static int s_have_save = 0;        /* MISSION: play it with s_save's AC */
 static int s_mission = -1;         /* MISSION: engine number */
 static int s_free_play = 0;        /* 1 from the MISSION start until the menu is back */
@@ -210,7 +213,9 @@ int acg_start_set(int mode, int full_boot, const unsigned char* save)
     if (mode == ACG_START_LOAD) {
         if (!acg_start_save_ok(save, ACG_SAVE_BYTES)) return 0;
         memcpy(s_save, save, ACG_SAVE_BYTES);
+        s_ac1_have = 0;
     } else if (mode == ACG_START_MISSION) {
+        s_ac1_have = 0;                            /* the caller sets it once the card's AC1 block is read */
         if (s_mission < 0) return 0;               /* acg_start_set_mission() first */
         if (save) {                                /* a save that doesn't check out: the starting AC */
             s_have_save = acg_start_save_ok(save, ACG_SAVE_BYTES);
@@ -277,6 +282,7 @@ static int read_card_save(const char* name, uint8_t* out)
         const uint8_t* fr = mc + i * 128;
         if (fr[0] != 0x51 || memcmp(fr + 10, name, n) != 0 || fr[10 + n] != 0) continue;
         memcpy(out, mc + i * 8192, ACG_SAVE_BYTES);
+        memcpy(s_ac1_block, mc + i * 8192 + ACG_AC1_BLOCK_AT, ACG_AC1_BLOCK_BYTES);
         return 1;
     }
     return 0;
@@ -308,14 +314,17 @@ static void read_env(void)
         const int have = name && name[0] && read_card_save(name, save);
         if (name && name[0] && !have) note("acg.start.mission_save_unreadable");   /* starting AC instead */
         ok = acg_start_set(ACG_START_MISSION, 0, have ? save : NULL);
+        s_ac1_have = ok && s_have_save;            /* the save's AC1 block came with it (read_card_save) */
         if (ok) fprintf(stderr, "[acg start] mission select: engine number %ld, %s\n", n,
                         s_have_save ? "the save's AC" : "the starting AC");
     }
     else if (!strcmp(what, "load")) {
         const char* name = getenv("ACG1PLUS_START_SAVE");
         static uint8_t save[ACG_SAVE_BYTES];
-        if (name && read_card_save(name, save))
+        if (name && read_card_save(name, save)) {
             ok = acg_start_set(ACG_START_LOAD, 0, save);
+            s_ac1_have = ok;
+        }
         if (!ok) {
             note("acg.start.load_save_unreadable");
             acg_start_set(ACG_START_TITLE, 0, NULL);   /* the title, so the player can load by hand */
@@ -495,6 +504,7 @@ static void apply_save(struct CPUState* cpu)
 {
     for (size_t k = 0; k < sizeof k_unpack / sizeof k_unpack[0]; k++)
         write_bytes(k_unpack[k].dst, s_save + k_unpack[k].from, k_unpack[k].bytes);
+    if (!s_ac1_have || !acg_ac1_block_from_card(s_ac1_block)) acg_ac1_progress_reset();   /* as LOAD's own hook */
     /* The emblem and its colours go to VRAM by DMA, which only reaches main
      * RAM, so they go through a menu heap buffer, as LOAD's own card buffer
      * does. */
