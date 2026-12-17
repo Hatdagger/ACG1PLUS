@@ -52,6 +52,21 @@ CHECKED_LOW = {
                              'can also hit flagged effect records (256 x 228 bytes at 0x801EAA64, flag +0x11 bit 0). '
                              'Callers only test the result for zero, so the stand-in is: shots don\'t hit those '
                              'effect records'),
+    0x80073154: (0x8006B3B8, 'hit test along a line (m5 0x800A523C, m8 0x800A3348, m10 0x800A4CC8: a0 object, a1 its '
+                             'position, a2 end point, a3 width). Same shape as 0x800730A4 above: the first two checks '
+                             'pair (MoA 0x80078FE4 = PP 0x80071184, 0x8007A20C = 0x800723B0, 5th word 0 on both); '
+                             'MoA adds a third, MoA-only 0x8008E2BC (flagged effect records). The callers keep the '
+                             'result only when it is an address inside the object pool, so the stand-in is: those '
+                             'effect records are not hit'),
+    0x8008FA6C: (0x80086C50, 'start a flying effect / shot of the 36-byte kind table (MoA 0x800981C8 = PP 0x8008EE20; '
+                             'a0-a3, then speed, kind, an unused word, a matrix, a 9th word). Read side by side '
+                             '2026-12-17: same code with addresses moved and the record fields 4 bytes down '
+                             '(fx_field), except (1) MoA kinds 11 / 12 take the kind 6 / 7 branch with a longer '
+                             'table copy, and Phantasma has no kinds past 9 (table rows 0-9 are byte-identical, '
+                             'row 10 on is MoA-only); (2) MoA hands the 9th word to 0x8008BCA0 as a3 where '
+                             'Phantasma passes 0 to its twin 0x8008370C. So a call is the same on both engines '
+                             'when its kind is a constant 0-9 and its 9th word is 0: checked per call below '
+                             '(FA6C_CALL), anything else is refused'),
 }
 
 # Engine routines only MoA has. Each call goes to a small routine of our own appended to the converted file
@@ -146,6 +161,12 @@ CUTSCENE_STANDINS = {
                       'While it waits it also marks the player inside the inner area boxes (player block +8 bits 1-2, '
                       'cleared by the engine every tick): the real cutscene holds the engine\'s out-of-area test, '
                       'and the player is still inside the hull'),
+    (5, 0x800A43AC): ('m5_stalker_in', {},
+                      'm5 film 0 ("Stalker comes in", a plain call when the mission state reaches 0xA0; listed with '
+                      'moa_film_dump.py): at its tick 30 it sends section commands 182 / 1 and 183 / 1 (the two hatch '
+                      'doors) and 181 / 0 (the lift Stalker, placement 5, stands on), and it shows radio line 99. Our '
+                      'routine sends the three commands at once and returns; the line and the camera work are left '
+                      'out. The code around the call needs nothing from the result'),
 }
 
 
@@ -206,11 +227,42 @@ def standin_code(at, which):
         ]
         assert len(body) <= n_body, len(body)
         return body + [NOP] * (n_body - len(body)) + [0]
+    if which == 'm5_stalker_in':
+        def section_cmd(sec, cmd):          # as in m1_intro: dispatcher kind 10 for one section
+            rec = PP_SECTIONS + 64 * sec
+            return [
+                _i(0x0F, 'zero', 'a0', ((rec + 0x8000) >> 16) & 0xFFFF),   # lui  a0, hi(record)
+                _i(0x09, 'a0', 'a0', rec & 0xFFFF),                       # addiu a0, a0, lo
+                _i(0x23, 'a0', 'v1', 0x2C),                               # lw   v1, controller
+                NOP,
+                _i(0x04, 'v1', 'zero', 7),                                # beqz v1, next
+                NOP,
+                _i(0x23, 'v1', 'v0', 4),                                  # lw   v0, its command routine
+                NOP,
+                _i(0x04, 'v0', 'zero', 3),                                # beqz v0, next
+                _i(0x0D, 'zero', 'a1', 0x8200 | cmd),                     # ori  a1, zero, 0x8200|cmd (delay)
+                _r(0x09, 'v0', rd='ra'),                                  # jalr v0
+                _r(0x21, 'zero', 'zero', 'a2'),                           # move a2, zero (delay)
+            ]
+        return ([_i(0x09, 'sp', 'sp', -0x20), _i(0x2B, 'sp', 'ra', 0x1C)]
+                + section_cmd(182, 1) + section_cmd(183, 1) + section_cmd(181, 0)
+                + [_i(0x23, 'sp', 'ra', 0x1C), NOP, _r(0x08, 'ra'), _i(0x09, 'sp', 'sp', 0x20)])
     raise KeyError(which)
 
 
 # Engine data tables the code takes the address of (MoA -> PP), read by hand.
 DATA_FIX = {0x80096740: 0x8008D42C}            # 28-byte effect records, same bytes (import plan §7b)
+# engine tables paired at low confidence, compared byte for byte 2026-12-17 (length compared, bytes the same):
+DATA_SAME = {
+    0x800968B8: (0x8008D580, 0x80),     # cannon table, 6-byte rows 0-9: the same
+    0x80097DCC: (0x8008EA90, 0x40),     # energy streak table, 24-byte rows: 0-4 the same, MoA adds rows 5 and 6
+    0x80096858: (0x8008D528, 0x58),     # launcher table, 8-byte rows 0-10 the same (the code only indexes it for
+                                        # shot codes below 11, enemy-ac.md)
+}
+# Rows the enemy AC records of m5 / m8 / m10 pick (weapon shot codes read from the three files 2026-12-17):
+# m5 0x4070 + launcher row 0; m8 bullets 0 / 2, launcher row 9, cannon 4; m10 0x6100 = streak row 1. All inside
+# the rows that are the same. A mission whose record picks streak row 5 / 6 would read zeros on Phantasma.
+DATA_FIX.update({k: v[0] for k, v in DATA_SAME.items()})
 BIOS = {0x8002C0F4: 0x8002CC30, 0x8002C0E4: 0x8002CC20}   # A0:2F rand, A0:2B (import plan §7b)
 PLAYER_BLOCK = (0x80045198, 0x800424E8)
 PAD_HALVES = (0, 2, 4, 6)
@@ -309,6 +361,8 @@ def routine_start(t, pp_exe, pp_eng):
 SKIP_CALLS = {
     0x80093844: 'play a cutscene (map block 4): Phantasma\'s runner 0x8008A558 reads its records differently '
                 '(not read yet), so cutscenes are skipped for now',
+    0x800907D0: 'MoA-only: sets bit 1 of a save-data byte (0x8004B5D5 + a0, a0 = 0x10 in m5 / m8 / m10, unless '
+                'byte 0x8003EAC9 is set). Returns nothing; Phantasma\'s save has no such table, so nothing is kept',
 }
 
 
@@ -502,6 +556,37 @@ class Mapper:
         return cl == 'data' and note.split()[0] in ('point', 'section', 'placement', 'run', 'engine')
 
 
+def fa6c_call(src, a):
+    """CHECKED_LOW 0x8008FA6C: the call is the same on Phantasma when the kind (6th word, 0x14(sp)) is a constant
+    0-9 and the 9th word (0x20(sp)) is 0. Both are read from the straight run of code before the call (and its
+    delay slot); returns None when that holds, else what is wrong"""
+    consts, kind, ninth = {0: 0}, None, None
+    words = []
+    x = a + 4
+    while x >= a - 4 * 24:
+        w = src.word(x); op = w >> 26
+        if x < a and (op in (2, 3, 4, 5, 6, 7, 1) or (op == 0 and (w & 63) in (8, 9))):
+            break
+        words.append((x, w)); x -= 4
+    for x, w in sorted(words):
+        op = w >> 26; rs = (w >> 21) & 31; rt = (w >> 16) & 31; im = w & 0xFFFF
+        if op in (9, 13) and rs == 0:
+            consts[rt] = im if op == 13 or im < 0x8000 else im - 0x10000
+        elif op == 0x2B and rs == 29 and im in (0x14, 0x20):
+            v = consts.get(rt)
+            if im == 0x14: kind = v if v is not None else 'not a constant'
+            else: ninth = v if v is not None else 'not a constant'
+        elif op == 0 and w != 0 and ((w >> 11) & 31) in consts and ((w >> 11) & 31) != 0:
+            consts.pop((w >> 11) & 31, None)
+        elif op not in (0, 0x28, 0x29, 0x2B) and rt in consts and rt != 0:
+            consts.pop(rt, None)
+    if not isinstance(kind, int) or not 0 <= kind <= 9:
+        return 'kind (6th word) is %s, not a constant 0-9' % (kind,)
+    if ninth != 0:
+        return '9th word is %s, not 0' % (ninth,)
+    return None
+
+
 def convert(data, mission, pp_exe, pp_eng):
     """returns (converted bytes, report); raises Undecided listing every problem"""
     src = C.Image(data, MOA_BASE)
@@ -551,6 +636,11 @@ def convert(data, mission, pp_exe, pp_eng):
             put(a, 0)
             rep['calls skipped (stand-in)'] += 1
             continue
+        if op == 3 and t == 0x8008FA6C:
+            bad = fa6c_call(src, a)
+            if bad:
+                problems.append('call at %08X -> 8008FA6C: %s' % (a, bad)); continue
+            rep['effect starts checked (kind 0-9, 9th word 0)'] += 1
         if op == 3 and t in MOA_ONLY:
             only_calls[t].append(a)             # pointed at our own routine once it is placed (end of file)
             continue
@@ -699,7 +789,7 @@ def convert(data, mission, pp_exe, pp_eng):
                 a0, _ = M.map(k)
             except Undecided as e:
                 problems.append('indexed table use at %08X: %s' % (a, e)); continue
-            if k in DATA_FIX and 0 <= off < 28:
+            if k in DATA_FIX and 0 <= off < DATA_SAME.get(k, (0, 28))[1]:
                 rep['indexed engine-table uses (table read by hand)'] += 1
             elif M.same_shift_near(t0, a0 - k):
                 rep['indexed engine-table uses (same shift)'] += 1
@@ -819,6 +909,16 @@ def convert(data, mission, pp_exe, pp_eng):
             if C.dest_reg(x) == reg and not (xop == 9 and xrs == reg and xim in (376, -376)):
                 break
             a += 4
+    # end of the pool as a compare bound: addiu x, pool, 0x1608 (15 x 376) right after the pool address is made
+    # (the hit-test callers in m5 / m8 / m10 keep a result only when it lies inside the pool): Phantasma 15 x 368
+    for a in sorted(code):
+        w = src.word(a)
+        if w >> 26 == 9 and (w & 0xFFFF) == 15 * 376 and (w >> 21) & 31 not in (0, 29):
+            rs = (w >> 21) & 31
+            near = [src.word(x) for x in range(a - 16, a, 4) if x >= MOA_BASE]
+            if any(n >> 26 == 9 and (n >> 16) & 31 == rs and (n & 0xFFFF) == 0x7248 for n in near):
+                put(a, (w & 0xFFFF0000) | (15 * 368))
+                rep['pool end bounds 15 x 376 -> 15 x 368'] += 1
     # object pool strides: MoA steps from one object to the next by 376 bytes, Phantasma by 368
     pool = (0x801E7248, 0x801E7248 + 16 * 376)
     pool_refs = sorted([u for l, uses in luis.items() for u, k, v in uses if v is not None and pool[0] <= v < pool[1]]

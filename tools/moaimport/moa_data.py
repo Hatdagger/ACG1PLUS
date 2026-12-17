@@ -26,6 +26,7 @@ MOA_BLOCKS = 20
 COLLISION = 6                  # block number after the front list is dropped
 POLY_AT, POLY_SIZE, POLY_FLAGS = 0x64, 20, 0x0E
 HIDDEN_PART = {12: 12, 118: 118}   # HD-HELM, P/CV keep their numbers (missions-import-pp.md §2); WX-ED2 (212): open
+NO_HOME_PART = {212: 'WX-ED2'}         # MoA back weapon: Phantasma's back-weapon table is full (docs/moa-parts.md)
 ITEM_KIND, ITEM_KIND_AT, ITEM_PART_AT = 7, 0x10, 0x12   # event 1 of the point: kind 7 = give part (spec §3.7)
 MESSAGE_SETS = (4, 5, 6)
 SOUND_BLOCK, SOUND_TABLE_AT, SOUND_RECORD, SOUND_SHARED = 3, 448, 10, 56
@@ -66,6 +67,12 @@ def fix_map(data):
             continue
         if pts[32 * i + ITEM_KIND_AT] == ITEM_KIND:
             ix = struct.unpack_from('<H', pts, 32 * i + ITEM_PART_AT)[0]
+            if ix in NO_HOME_PART:
+                # stand-in: the pickup is taken off the map (a point with -1 at +6 is an unused point)
+                struct.pack_into('<h', pts, 32 * i + 6, -1)
+                notes.append('event point %d: hidden part %d (%s) has no Phantasma number yet, pickup left out'
+                             % (i, ix, NO_HOME_PART[ix]))
+                continue
             if ix not in HIDDEN_PART:
                 raise ValueError('event point %d gives part %d: its Phantasma number is not decided' % (i, ix))
             struct.pack_into('<H', pts, 32 * i + ITEM_PART_AT, HIDDEN_PART[ix])
