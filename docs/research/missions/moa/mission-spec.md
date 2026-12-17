@@ -190,7 +190,7 @@ them (m1: the fall, then the hull, then the win; `0x800A6764`–`0x800A6824`).
 - `cutscenes`: every cutscene the mission plays, with the flags in words (§3.8) and which event plays it; where
   read, also what an engine that skips it must still do: `"takes"` (placements it makes), `"radio"` (lines it
   shows) and `"sections"` (commands it sends), each with its tick (§3.8). Also, where read: `"moves"` (what its
-  objects track does to a placement: `put_at_point`, `rotation`, `key_to_point`, `anim`, each with its tick; an
+  objects track does to a placement: `put_at_point`, `put_at` ([x, y, z]), `rotation`, `key_to_point`, `anim`, each with its tick; an
   engine that skips it leaves the placement where the last key goes) and `"hook_does"` (what the cutscene's
   per-tick hook does at which tick, as actions; m14).
 - `effects`: ambient / scripted effects the mission adds (smoke from wrecks, burning, sparks). Owner decision:
@@ -371,8 +371,9 @@ bare words 0x10 to 0x17 seen in tracks are flags (bits 16 to 23) with no argumen
 | `FFFF` | 0 | end of track |
 
 The tick of a command = the sum of the `FFF0` waits before it. `2 8003 n 0` (m6, one use) reads as a rotation key
-toward placement n (guess). A move `"put_at_placement": n` in a spec = `1001 8001 n 0` on an objects track (m16 does
-this to the player).
+toward placement n (guess). `1001 8001 n 0` on an objects track puts the object on placement n's spot (m16 does this to the player); a spec
+writes it as the move `"put_at": [x, y, z]` (the word Armored-CoreR's runner already reads, from m4) with
+`"put_at_placement": n` beside it as the source.
 
 ### 3.9 Clock `code`
 `0x80090FD8(ticks, code, message)`: counts down one per engine pass while the fight runs and the player is
@@ -517,7 +518,7 @@ Disc locations: mission m's module is `FDAT.T` entry 5m, file offset = address �
 
 | Mission (module) | Checker says the runner lacks | Also needed (not seen by the checker) | Order of work |
 |---|---|---|---|
-| m16 Eliminate Intruders (FDAT 80) | nothing | `unfreeze` (§2.4, new today): without it Nineball stays frozen after door 24. Shortest path: skip the `freeze` / `unfreeze` pair together with the film | 1 |
+| m16 Eliminate Intruders (FDAT 80) | nothing (with `unfreeze` in the spec it now names that action) | `unfreeze` (§2.4, new today): without it Nineball stays frozen after door 24. Shortest path: skip the `freeze` / `unfreeze` pair together with the film. The film also moves the player into the room and shuts door 24 (spec `cutscenes`, read 2026-12-17) | 1 |
 | m19 Final Mission (FDAT 95) | nothing | `unfreeze` at "control" (20 passes after the radio goes quiet). The boss's own routines are a changed copy of the enemy-AC library (`enemy-ac.md` §9a, 2026-12-17): the ordinary enemy-AC player is right for it on the ground and when hit (it dies at AP 0 like the others); it adds one flying form, an air-move chain, a MOONLIGHT wave on each ground swing, and its body stays standing after the death sequence | 2 |
 | m13 Assault Transports (FDAT 65) | `vehicle`, `flyer-gun-missile`, `carrier` | `player.drop` (§2.5); route end = `hook_event` 0 = "a truck reached the tunnel" | 3 |
 | m5 Enemy Fortress (FDAT 25) | `drone-missile`, `carrier` | `player.drop`; `left_below` is already a runner word | 4 |

@@ -471,7 +471,7 @@
    "hook_does": "0x800A5CC4 drives the PLAYER by writing the pad words (0x80045198) each tick while the player stands on a floor: forward, turning toward map point 5 (100, -500, 300) until within 256 of it, then turning to face Barrel (placement 4; its slot from record table entry 4, type block +0x211) to within 64 of 4,096; once facing, it sets the word 0x801F8E7E to 1 (taken as the film's ticks left: the film ends early; guess). So the player's AC walks to point 5 by itself and faces Barrel",
    "moves": [
     {
-     "tick": "end",
+     "tick": 600,
      "placement": 0,
      "put_at_point": 5,
      "note": "facing placement 4; the hook walks the player there, an engine that skips the film puts the player there"

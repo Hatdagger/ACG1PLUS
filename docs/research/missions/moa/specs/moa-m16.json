@@ -399,6 +399,11 @@
     {
      "tick": 120,
      "placement": 0,
+     "put_at": [
+      1900,
+      -3750,
+      -4600
+     ],
      "put_at_placement": 1
     }
    ]
