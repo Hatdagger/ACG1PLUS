@@ -243,6 +243,41 @@ keeps its state 16 bytes further into a record at `0x801E4588`, and copies AC1's
 `0x801AD66C` through registers instead of the stack. That needs a real read, not a quick sign-off. Then
 `0x8004D178` (slots 2, 6, 36), `0x8008A798` / `A778`, global `0x801E8B6C` (slots 5, 15).
 
+#### Headless run of every converted mission (2026-12-10)
+
+Built from main (all PRs through #94) with `scripts/linux/build.sh` on a test disc from the packs, pack made with
+the converter, then for each slot: test switch on that slot, load a hub savestate, MISSION → briefing → accept,
+wait 12 s, hold forward + fire for 10 s, wait 15 s, screenshots and log (script runner, not committed).
+
+- **All 44 converted missions (2–48 except 49 and the empty ones) load from the pack, draw their own map, and keep
+  running** for the whole window: no crash, no hang, the frame counter keeps moving (700–2,200 frames in 25 s,
+  interpreted mission code; slowest 42 and 15).
+- AC1 enemies, radio lines and timers show (e.g. 43's radio text, 06 / 22 / 28's countdowns).
+- Three ended early on the scripted input: 14 *Repulse Enemy Attack*, 17 and 24 show the results screen with no
+  reward. 14 run again with no input keeps going, so walking forward blind failed the mission (left the area /
+  fell); it's the mission's own rule, not a converter fault. 31 *Eliminate Squatters* lost all AP in 40 s
+  (enemies shooting a player who stands still).
+- Not checked: winning, the results screen after a win, money, the 48 → 49 chain, hidden-part pickups by hand,
+  speed with the background compiler (the sandbox can't fetch it). These need a person playing.
+
+#### Slot 49 (the last mission) and AC1's ranking record (2026-12-10)
+
+Slot 49's only blocker is one store: `sw zero, 0x80049E74`. What lives there (read from AC1's menu module,
+FDAT 201 `0x800B1ED0` / `0x800B219C` / `0x800B2398`):
+
+- `0x80049E70` u32 + `0x80049E74` 15 × u32 is AC1's **Raven ranking record** (saved at card +0xD08,
+  `records.md`). The menu builds the ranking list from it: 15 rivals plus the player (the player's entry takes
+  the pilot name and the u32 at `0x80049E70`), 16 bytes each, at `0x800BDFD4`. A rival whose word is 0 is left
+  out (`0x800B1ED0` counts the non-zero ones).
+- So slot 49 **removes rival 0 (the top of the ranking) from the list** when it runs. That is story progress.
+- PP keeps its **arena** record in the same place (`0x80043A78`: rank + 15 words, save +3528). globals.tsv pairs
+  the two by position, but mapping the store there would wipe a word of the player's Phantasma arena record.
+
+Decision needed with the endings work, not a converter pair: per §9 ("AC1 progress in its own block of the
+save"), AC1's 64-byte ranking record belongs in that block. Then `0x80049E70 .. 0x80049EAF` map to it (data,
+`CHECKED_LOW`), and the Raven ranking screen (MENU_TIM 11–51 portraits, on the import list) can read the same
+block. Until that block exists, slot 49 stays blocked on purpose.
+
 ### C. Running the converter in the launcher's first-run build
 
 1. **Launcher chat:** a new optional stage after "translate": if an AC1 disc (.cue/.bin, US or 2000 rerelease)
