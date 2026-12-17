@@ -75,10 +75,14 @@ pass was not measured"):
   `sra 22` at `0x8007CF28` / `0x8007CF40`) as this pass's step. The y part is not used for the step: height comes
   from the floor snap above. This is the same rule as the drones' "2,000 in 64ths = 31 a step" (`enemy-units.md`
   §4a).
-- `0x800541C0` then scales the step by a whole number: object byte +0x70, lowered so that no part of the step is
-  longer than three quarters of the object's size words (+0x28 for x / z, +0x2A for y). **Not read:** what sets
-  byte +0x70 for a vehicle. The drones' 31 a step takes it as 1; if it is more, the vehicles are that many times
-  faster. A wall met on the way sends message 5 ("blocked"), as for the drones.
+- `0x800541C0` then multiplies the step by a whole number: object byte +0x70 (set to **4** when an object is made
+  from its placement, engine `0x8007EC5C`), lowered so that no part of the step is longer than three quarters of
+  the object's size words (+0x28 for x / z, +0x2A for y). Which of the two wins for a vehicle was not followed in
+  the code. **The route time settles it as 1:** mission 13's first truck has 21,500 units to drive (placement 4
+  to point 4 to point 5, from the map file), which is 61 s at 16 a pass and 15 s at 64; in the recomp's converted
+  run (PR #102) the trucks reach the tunnel about 60 s in. So 16 and 24 a pass stand (`tested` by that run only,
+  a loose timing). Mission 7's car has about 36,900 units from its placement to the last point: about 70 s of
+  driving at 24 a pass. A wall met on the way sends message 5 ("blocked"), as for the drones.
 - On a slope the x / z part of a unit vector is a little under 1, so the ground speed drops slightly (a 3-D
   aim at a point above or below).
 
