@@ -194,7 +194,7 @@ byte − 2), `0x80193A70` → `0x80199C90`, `0x8019A008` → `0x801A03A0`, `0x80
 `0x80086C9C` (39 of 40, best match); variable `0x801E9AF8` → `0x801E8480` (`guess`: the same distance as the chunk-4
 pointers `0x801E9B18` / `0x801E84A0`, and both are used twice by their engine). Stage 34 needs none of these.
 
-**Not built:** stage 30 (uses `0x801AE330`, not matched yet; not a pick). **Sundown Desert (31)** is built from its
+**Stage 30** builds since 2026-12-17 (§6c; `0x801AE330` → `0x801B46F0`). **Sundown Desert (31)** is built from its
 **link** file instead (below), because its arena file is built for `0x801C9DD8` against another engine build. **Versus replay files** (k 3, load `0x8008F828`, calls FDAT 206) are built the same way from the built versus file
 (`--replay`): a second table (versus → replay), learned from all ten stages 20–29, rebuilds every one of the disc's
 ten replay files word for word. It also confirms two §6 guesses: the replay files' versus twins include `0x8006A1E0`,
@@ -237,6 +237,24 @@ needs only a different wrap, not a new table.
   `0x800A777C` reads the byte to pick the picture (if it reads a copy, hook the copy instead), and that VS START
   (`0x800A4720` … `0x800A4750` read the byte) passes it unchanged to player block +0x25D.
 - The owner wants stage pickers by picture only with "n / N"; PP's SELECT MAP already shows only the picture.
+
+## 6c. Stages 30 and 37: the last missing table rows (code; read 2026-12-17, PP disc)
+
+Both stages now build with `arena_to_vs.py --stage N --replay`. Sandbox 2026-12-17 (`testrun.py --only stage:30,37,38`): all three load in versus, both ACs move and fire, the match clock runs, 30 s without a crash. Not tried: replay, a full match, play by a person.
+
+- **Stage 30** (arena file FDAT 152, +0x128 / +0x12C: `lui` + `addiu` = `0x801AE330`). The stage's link file (FDAT 150)
+  has `0x801A5438` at the same instruction, and the link table already gives `0x801A5438` → versus `0x801B46F0`. The
+  distance (+0x63C0) is the same as for the neighbouring arena → versus rows. Check: the versus file built from the
+  arena file and the one built from the link file are the same program (0 lined-up words differ, 18 not lined up,
+  which is the usual link / versus layout difference).
+- **Stage 37** (arena file FDAT 187 opens with `0x801CA54C`, so it is built from link file FDAT 185, 6 KB). It calls
+  three link-engine (FDAT 203) routines no other stage calls. Twins by code match against all of FDAT 204 and 206:
+
+| Link (203), called at | Versus (204) | Replay (206) | Match |
+|---|---|---|---|
+| `0x80054620`, file +0x35C | `0x80053854` | `0x80053DB8` | 273 instructions, all the same after ignoring addresses |
+| `0x80084A2C`, file +0x3AC | `0x80083738` | `0x800839B8` | 79 instructions, all the same |
+| `0x80081024`, file +0x2A8 | `0x8007FD44` | `0x8007FFC4` | 0.81 (204 ↔ 206: all the same); every difference is the link engine going through the player pointers `0x8003BD04` / `0x8003BD08` where versus uses the blocks |
 
 ## 6b. Sundown Desert (PP 31): versus file from its link file (code; `arena_to_vs.py --from-link`)
 

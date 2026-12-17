@@ -11,6 +11,7 @@ It refuses a file that uses an engine address not in the table.
 Desert (31), whose arena file is built for another engine (stages-picked.md §6b).
 The tool also switches to the link file by itself when the arena file's opening pointers show it is built for
 another engine (31, 37, 38), so such a stage can't be turned into a file that crashes.
+Stages 30 and 37 needed rows of their own in the tables (stages-picked.md §6c).
 
 Runs on the player's PC on their own disc (work pack unpacked by setup.py); writes the new file to --out and never
 anywhere in this repo. Self-test: `--check` converts the six stages that have both files on the disc and compares,
@@ -42,6 +43,7 @@ DATA = {
     0x801D1C70: 0x801D8030, 0x801D1D20: 0x801D80E0,
     0x801E9AF8: 0x801E8480,
     0x8019A008: 0x801A03A0,   # table base + fixed offset (stage 20)
+    0x801AE330: 0x801B46F0,   # stage 30 only: its link file uses 0x801A5438 at the same spot, whose versus twin this is
 }
 # versus engine (FDAT 204) -> versus replay engine (FDAT 206), learned from stages 20-29 (both files on the disc).
 # The replay file loads at 0x8008F828. Every versus address above that a built file uses is among these.
@@ -52,6 +54,7 @@ REPLAY, REPLAY_CALLS, REPLAY_DATA = 0x8008F828, {
     0x80083088: 0x80083308, 0x80083234: 0x800834B4, 0x80083BE0: 0x80083E60, 0x80083F88: 0x80084208,
     0x80085170: 0x800853F0, 0x80086294: 0x80086514, 0x8008650C: 0x8008678C, 0x800866D0: 0x80086950,
     0x80086878: 0x80086AF8, 0x80086C9C: 0x80086F1C,
+    0x80053854: 0x80053DB8, 0x8007FD44: 0x8007FFC4, 0x80083738: 0x800839B8,   # stage 37 only, by code match (all exact)
 }, {
     0x8008F5C2: 0x8008F81A, 0x80199C90: 0x80189EF0, 0x801B46F0: 0x801A47B0, 0x801D1318: 0x801C13D8,
     0x801D1618: 0x801C16D8, 0x801D8030: 0x801C80F0, 0x801D80E0: 0x801C81A0, 0x801D80E8: 0x801C81A8,
@@ -68,6 +71,9 @@ LINK, LINK_CALLS, LINK_DATA = 0x800904B0, {
     0x8008437C: 0x80083088, 0x80084528: 0x80083234, 0x80084ED4: 0x80083BE0, 0x8008527C: 0x80083F88,
     0x80086464: 0x80085170, 0x80087588: 0x80086294, 0x80087800: 0x8008650C, 0x800879C4: 0x800866D0,
     0x80087B6C: 0x80086878, 0x80087F90: 0x80086C9C,
+    # stage 37 only, by code match (stages-picked.md §6c): the first two are the same instruction for instruction;
+    # the third differs only where the link engine goes through the player pointers (see LINK_PLAYER_PTRS)
+    0x80054620: 0x80053854, 0x80084A2C: 0x80083738, 0x80081024: 0x8007FD44,
 }, {
     0x800904A2: 0x8008F5C2, 0x8018AB78: 0x80199C90, 0x801A5438: 0x801B46F0, 0x801C2060: 0x801D1318,
     0x801C2360: 0x801D1618, 0x801C8D78: 0x801D8030, 0x801C8E28: 0x801D80E0, 0x801D91A0: 0x801E8480,
