@@ -512,7 +512,7 @@
      "anim": 0
     }
    ],
-   "note": "Barrel (placement 4) walks toward point 6 from tick 5 (animation 2) and stands from tick 45 (animation 0). The track also holds `1009 1 5B 1` at tick 0, which reads as command 1 to section 91, but section 91 has no handler on this map, so it is left out of `sections` (not understood). Deck door 132 gets command 2 at tick 40 and sections 132 / 133 are set to frame 161 (1008). Line 35 at tick 60. read from the map file's cutscene block (FDAT 34, block 4), 2026-12-17"
+   "note": "Barrel (placement 4) walks toward point 6 from tick 5 (animation 2) and stands from tick 45 (animation 0). The track also holds `1009 1 5B 1` at tick 0 (command 1 to section 91): section 91 has no handler on this map, and the interpreter skips a section without one, so it does nothing. Deck door 132 gets command 2 at tick 40 and sections 132 / 133 are set to frame 161 (1008). Line 35 at tick 60. read from the map file's cutscene block (FDAT 34, block 4), 2026-12-17"
   },
   {
    "n": 3,

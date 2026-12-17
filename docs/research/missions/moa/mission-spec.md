@@ -339,13 +339,40 @@ sections they command (`1008` / `1009`), radio they show (`1004 n`). The spec li
 player start may name `"rides_lift": s`: the player stands on that lift, which a cutscene raises before the fight.
 A `ship` gimmick may carry `"steer"` (m1: the hook steers the cruiser alongside the submarine).
 
-**Commands read from the films of missions 3, 5, 6, 7, 16 and 19 (2026-12-17, by their use; the interpreter was not
-re-read):** `1009 1 s k` = section s, command k (m1's hatch and lift fit: `1009 1 57 1`, `1009 1 58 0`); `1008 1 s f` =
-section s's animation set to frame f; `1004 n` radio line n; `1001 8001 n 0` on an objects track = put the taken
-object on placement n's spot (a move `"put_at_placement": n`; m16 does this to the player); `100D 0 n dx dy dz` = a
-point at placement n plus an offset, used as the camera's target (so a placement number after `100D` is not a
-"take"); `2 8003 n 0` = a rotation key toward placement n (m6, one use, guess). Not read: `1005`, `1006`, `100C`,
-`100E`, `1000` and the bare words 0x10 to 0x17. The tick of a command = the sum of the `FFF0` waits before it.
+**Command table (interpreter `0x80091D88`, MoA FDAT 207 + 0x40FB0, read 2026-12-17; counts are the u16 words
+that follow the command word).** Any command word below 0x20 also sets that bit in the cutscene's flag word, so the
+bare words 0x10 to 0x17 seen in tracks are flags (bits 16 to 23) with no arguments; who reads them was not followed.
+
+| Word | Args | Does |
+|---|---|---|
+| `0` / `2` | 3 | position / rotation key (`8000 n 0` = toward map point n; `8001 n 0` = placement n's spot; plain x y z otherwise) |
+| `8` / `9` | 3 | set the taken object's animation (`0x80054AC8`) |
+| `A` | 5 | a second animation form (byte to object +0x6D, words to +0x84, +0x7E, +0x80, +0x82): seen in no film of the seven |
+| `B` | 0 | clears flag bits 8 and 9, calls `0x80091CA0` |
+| `C`, `D` | 3 | further keys (kept at track +0x1E / +0x24; meaning not read) |
+| `E` | 7 | a sound (first argument the sound number: `E B5 …` = 181, the ship engine) |
+| `F` | 1 + 2n | n, then n pairs (not read) |
+| `18` | 1 | object +0x84 = argument, +0x7E…+0x82 cleared |
+| `1000 n` | 1 | the track's subject = record n of the 36-byte table at `0x801F8E8C` (camera tracks start with `1000 1`) |
+| `1001` / `1002` | 3 | put at a spot / set rotation at once (same operands as the keys) |
+| `1003 n` | 1 | take placement n (make its object if needed) |
+| `1004 n` | 1 | radio line n (`0x80058B1C(0, 0, n)`) |
+| `1005` | 0 | sets bit 15 of +0x32 on every live object of the 16 slots (the cutscene mark §3.8 speaks of; taken as "everything not taken stays out of the film") |
+| `1006` | 0 | puts away all 256 effect records (shots in flight) for the film: their kind word is saved in the track and set to -2, and given back at the track's end |
+| `1007 n` | 1 | music track n (`0x80053CA0`) |
+| `1008 c s f` | 3 | for c sections from s: animation frame = f (controller byte +6) |
+| `1009 c s k` | 3 | for c sections from s: command 0x8200 + k to the section's handler; **a section with no handler ignores it** (m6's `1009 1 5B 1`) |
+| `100A n` | 1 | ask for the mission end with code n & 0x7FFF (`0x80052490`); bit 15 also sets M+0x10 = 1 |
+| `100B n v` | 2 | map point n's word +0x1C = v, then `0x80078D70` |
+| `100C n` | 1 | placement n: record flag 0x40 set and, if its object is made, **the object is removed** (`0x8007ED68`) |
+| `100D 0 n dx dy dz` | 5 | a point at placement n plus an offset, used as the camera's target (read by its use; so a placement number after `100D` is not a "take") |
+| `100E n` | 1 | n = 1: the game's camera as it stood is kept for this track (copied into the mission camera block `0x801EAA28`); 0: back to the script's camera (read in part) |
+| `FFF0 n` | 1 | wait n ticks |
+| `FFFF` | 0 | end of track |
+
+The tick of a command = the sum of the `FFF0` waits before it. `2 8003 n 0` (m6, one use) reads as a rotation key
+toward placement n (guess). A move `"put_at_placement": n` in a spec = `1001 8001 n 0` on an objects track (m16 does
+this to the player).
 
 ### 3.9 Clock `code`
 `0x80090FD8(ticks, code, message)`: counts down one per engine pass while the fight runs and the player is
