@@ -240,7 +240,7 @@ needs only a different wrap, not a new table.
 
 ## 6c. Stages 30 and 37: the last missing table rows (code; read 2026-12-17, PP disc)
 
-Both stages now build with `arena_to_vs.py --stage N --replay`. Not played yet (no headless run before the window closed).
+Both stages now build with `arena_to_vs.py --stage N --replay`. Sandbox 2026-12-17 (`testrun.py --only stage:30,37,38`): all three load in versus, both ACs move and fire, the match clock runs, 30 s without a crash. Not tried: replay, a full match, play by a person.
 
 - **Stage 30** (arena file FDAT 152, +0x128 / +0x12C: `lui` + `addiu` = `0x801AE330`). The stage's link file (FDAT 150)
   has `0x801A5438` at the same instruction, and the link table already gives `0x801A5438` → versus `0x801B46F0`. The
