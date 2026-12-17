@@ -161,6 +161,12 @@ CUTSCENE_STANDINS = {
                       'While it waits it also marks the player inside the inner area boxes (player block +8 bits 1-2, '
                       'cleared by the engine every tick): the real cutscene holds the engine\'s out-of-area test, '
                       'and the player is still inside the hull'),
+    (5, 0x800A43AC): ('m5_stalker_in', {},
+                      'm5 film 0 ("Stalker comes in", a plain call when the mission state reaches 0xA0; listed with '
+                      'moa_film_dump.py): at its tick 30 it sends section commands 182 / 1 and 183 / 1 (the two hatch '
+                      'doors) and 181 / 0 (the lift Stalker, placement 5, stands on), and it shows radio line 99. Our '
+                      'routine sends the three commands at once and returns; the line and the camera work are left '
+                      'out. The code around the call needs nothing from the result'),
 }
 
 
@@ -221,6 +227,26 @@ def standin_code(at, which):
         ]
         assert len(body) <= n_body, len(body)
         return body + [NOP] * (n_body - len(body)) + [0]
+    if which == 'm5_stalker_in':
+        def section_cmd(sec, cmd):          # as in m1_intro: dispatcher kind 10 for one section
+            rec = PP_SECTIONS + 64 * sec
+            return [
+                _i(0x0F, 'zero', 'a0', ((rec + 0x8000) >> 16) & 0xFFFF),   # lui  a0, hi(record)
+                _i(0x09, 'a0', 'a0', rec & 0xFFFF),                       # addiu a0, a0, lo
+                _i(0x23, 'a0', 'v1', 0x2C),                               # lw   v1, controller
+                NOP,
+                _i(0x04, 'v1', 'zero', 7),                                # beqz v1, next
+                NOP,
+                _i(0x23, 'v1', 'v0', 4),                                  # lw   v0, its command routine
+                NOP,
+                _i(0x04, 'v0', 'zero', 3),                                # beqz v0, next
+                _i(0x0D, 'zero', 'a1', 0x8200 | cmd),                     # ori  a1, zero, 0x8200|cmd (delay)
+                _r(0x09, 'v0', rd='ra'),                                  # jalr v0
+                _r(0x21, 'zero', 'zero', 'a2'),                           # move a2, zero (delay)
+            ]
+        return ([_i(0x09, 'sp', 'sp', -0x20), _i(0x2B, 'sp', 'ra', 0x1C)]
+                + section_cmd(182, 1) + section_cmd(183, 1) + section_cmd(181, 0)
+                + [_i(0x23, 'sp', 'ra', 0x1C), NOP, _r(0x08, 'ra'), _i(0x09, 'sp', 'sp', 0x20)])
     raise KeyError(which)
 
 

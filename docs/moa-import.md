@@ -4,8 +4,8 @@ Master of Arena (MoA) missions running on Phantasma's missions engine, the same 
 (`ac1-import.md`). Research behind it: `research/missions/moa/` (`last-seven-needs.md`, `pilot-unsorted-spots.md`,
 `drop-ship.md`) and the cross-disc tables in `research/xdisc/`.
 
-**Status (2026-12-17):** missions 0, 1, 2, 5, 8, 10, 12, 13 and 15 convert with nothing undecided (5, 8 and 10: converted only,
-not run yet, see their section). The type pass now places almost
+**Status (2026-12-17):** missions 0, 1, 2, 5, 8, 10, 12, 13 and 15 convert with nothing undecided (5, 8 and 10 load and run in the
+headless test run, see their section). The type pass now places almost
 every object field by itself (2,201 undecided spots across the 20 missions → 117; 256 once the switch-table walk
 found much more live code), so most missions are down to a handful of shared engine questions (table below).
 The game side loads a MoA pack beside the AC1 one. **m1 plays in the sandbox** (below).
@@ -245,10 +245,16 @@ knows into switch cases, so spots inside them need no hand rows.
 MTs did not come into range in these runs, so no hits, AP-level calls or the shot hit test were seen working);
 the production-line stop and gates in m2; results and money; music and voices (the test disc has none).
 
-## Missions 5, 8 and 10 (2026-12-17): convert, not run yet
+## Missions 5, 8 and 10 (2026-12-17): convert and run in the test run
 
-All three share one block of enemy-AC code, so the same few answers settled them. **None of them has been run in
-the sandbox yet**: this is the converter side only.
+All three share one block of enemy-AC code, so the same few answers settled them. All three pass the headless test
+run (`tools/testrun/testrun.py run --only moa:5,8,10`, sandbox build of this branch): the mission loads from the
+pack, the game keeps drawing through 20 s of walking and firing and 10 s idle. Seen in the pictures: m5 opens with
+the drop ship and ends up in a fight (lock-on, "DAMAGED", AP falling); m8 shows the HUD and radar in the dark
+cavern; m10 shows the HUD, a lock-on and Lana's radio line ("It looks like the ship came to rest vertically").
+m10 failed once when three games ran at the same time (the menu presses landed on the SYSTEM screen, the mission
+was never picked) and passed on its own. **Not checked:** enemy ACs firing each weapon, a win, m5's Stalker
+entrance, results.
 
 - **0x8008FA6C (start a flying effect; 3 calls per mission, 43 over all 20):** read side by side with Phantasma's
   0x80086C50. It needs no routine of our own. MoA's takes a 9th word and has two more kinds (11, 12); Phantasma's
@@ -269,8 +275,11 @@ the sandbox yet**: this is the converter side only.
   m5 / m10 the unit step routines whose object register the type pass loses across a 9-way switch (`HAND` rows).
 - **m8's hidden part WX-ED2 (212):** a MoA back weapon with no Phantasma number yet (`moa-parts.md`: Phantasma's
   back-weapon table is full). **Stand-in:** the pickup point is taken off the map (`NO_HOME_PART` in `moa_data.py`).
-- **m5's opening film** opens hatch 182 / 183 and starts lift 181 with Stalker on it (`mission-spec.md` 3.8). Films
-  are skipped and m5 has no stand-in for it yet (m1's lift needed one), so expect m5 to start wrong until it has.
+- **m5's film** is not at the start (m5 starts from the drop ship like m13): it plays when Stalker comes in
+  (mission state 0xA0). It opens the two hatch doors (sections 182, 183, command 1) and starts the lift Stalker
+  stands on (181, command 0), and shows radio line 99. **Stand-in** (`CUTSCENE_STANDINS`, `m5_stalker_in`): our
+  routine sends the three section commands and returns; the line and the camera work are left out. Converted, not
+  reached in the test run.
 
 Missions 0, 1, 2, 12, 13 and 15 come out byte for byte as before.
 
@@ -279,7 +288,7 @@ Missions 0, 1, 2, 12, 13 and 15 come out byte for byte as before.
 | Mission | 2026-12-10 | now | of which object fields |
 |---|---|---|---|
 | 0, 1, 2, 12, 13, 15 | 0 / 28 / 11 / 6 / 6 / 0 | **converts** (counts below are from before the switch-table walk) | |
-| 5, 8, 10 | 116 / 112 / 132 | **converts** (not run yet) | |
+| 5, 8, 10 | 116 / 112 / 132 | **converts**, runs in the test run | |
 | 14, 16, 18 | 123 / 227 / 227 | 20-21 | 2 |
 | 9, 11 | 155 / 138 | 22 | 5 / 2 |
 | 19 | 169 | 26 | 4 |
