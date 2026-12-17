@@ -30,6 +30,10 @@ TABLE = 0xA0                                          # per-type set-up routine 
 TABLE_ROOM = 32                                       # entries free in the donor's files (+0xA0 ... +0x11C are zero)
 KIND_OF = {40: 40, 56: 40, 247: 247, 249: 249}        # object class -> routine kind (MoA 29's class 56 runs the same
                                                       # set-up routine as PP 20's class 40, stages-picked.md §8)
+# Swaying scenery: the donor's class-40 handler turns its model by -0x400 (a quarter turn) where MoA's class-56 handler
+# (Seabed) turns it by +0x400 (stages-picked.md §8b). For a stage whose swaying scenery is class 56 only, the one
+# `addiu a1, a1, -0x400` in the donor file becomes +0x400. Our own two constant words, not copied bytes.
+SWAY_TURN_PP, SWAY_TURN_MOA = 0x24A5FC00, 0x24A50400
 MEMOPS = {9, 32, 33, 34, 35, 36, 37, 38, 40, 41, 42, 43, 46, 50, 58}
 u32 = lambda d, o: struct.unpack_from("<I", d, o)[0]
 
@@ -165,6 +169,11 @@ def build_code(work, k, classes):
     for t in range(TABLE_ROOM):
         c = classes[t] if t < len(classes) else None
         struct.pack_into("<I", out, TABLE + 4 * t, routines.get(KIND_OF.get(c), 0) if c is not None else 0)
+    if 56 in classes and 40 not in classes:
+        at = [o for o in range(TABLE + 4 * TABLE_ROOM, len(out) - 3, 4) if u32(out, o) == SWAY_TURN_PP]
+        if len(at) != 1:
+            return None, ["swaying scenery turn found %d times in the donor file, not once" % len(at)]
+        struct.pack_into("<I", out, at[0], SWAY_TURN_MOA)
     return bytes(out), []
 
 

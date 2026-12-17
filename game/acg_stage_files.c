@@ -1,19 +1,20 @@
-/* Extra fight stages in versus: files the disc doesn't have, made on the player's PC.
+/* Extra fight stages in versus, its replay, the arena and link play: files the disc doesn't have, made on the
+ * player's PC.
  *
- * Phantasma's versus engine (FDAT 204) loads a stage as RTIM n (pictures), then FDAT 5n + 1 (the stage's versus
- * code, to 0x8008F5D0), then FDAT 5n + 4 (the stage data), each time reading the stage byte 0x8008F5B0 again.
- * The versus replay engine (FDAT 206) does the same with FDAT 5n + 3 (to 0x8008F828), stage byte 0x8008F808.
+ * Each of Phantasma's fight engines (FDAT 204 versus, 206 versus replay, 205 arena, 203 link) loads a stage as
+ * RTIM n (pictures), then FDAT 5n + k (the stage code for that engine: k 1, 3, 2, 0), then FDAT 5n + 4 (the stage
+ * data), each time reading its own stage byte again (docs/research/mapping/stages-picked.md §8b).
  *
  * Stages 30-39 (Phantasma's own): no versus / replay code file on the disc. tools/stageimport/arena_to_vs.py builds
- * them from the arena (or link) file (docs/research/mapping/stages-picked.md §6) into content/pp-stages/
- * a2-e<5n+1>.bin and a2-e<5n+3>.bin; this serves them when the engine asks. Pictures and data come from the disc.
+ * them from the arena (or link) file (stages-picked.md §6) into content/pp-stages/a2-e<5n+1>.bin and
+ * a2-e<5n+3>.bin; this serves them when versus or its replay asks. Arena and link use the disc's own files.
  *
  * Stages 40-52 (Master of Arena stage s plays as n = 40 + (s - 20)): everything comes from
- * tools/stageimport/moa_stage_pack.py (stages-picked.md §8): pictures a1-e<n>, code a2-e<5n+k> (Phantasma's own
- * stage code from a donor stage, its type table pointed at the MoA stage's objects), data a2-e<5n+4> and
- * moa-stages.txt. Phantasma's engines also index two small tables by stage that stop at 39: the sprite-pool
- * routine (versus 0x8007FCF8, replay 0x8007FF78) and the replay camera cycle (0x800751E4). For 40-52 those
- * routines are done here with MoA's own value for the stage (from moa-stages.txt).
+ * tools/stageimport/moa_stage_pack.py (stages-picked.md §8): pictures a1-e<n>, code a2-e<5n+k> for all four k
+ * (Phantasma's own stage code from a donor stage, its type table pointed at the MoA stage's objects), data
+ * a2-e<5n+4> and moa-stages.txt. Every engine also indexes two small tables by stage that stop at 39: the
+ * sprite-pool routine and (replay, arena, link) the camera cycle. For 40-52 those routines are done here with
+ * MoA's own value for the stage (from moa-stages.txt; Phantasma's four copies agree for 20-39).
  *
  * SELECT MAP (menu, FDAT 201): the map byte 0x8003BCDC is the stage; the arrows step it by one and wrap 29 -> 20 /
  * 20 -> 29, then call 0x800A777C, which loads MENU_TIM stage + 32 as the preview. A pre-hook there moves the byte on to
@@ -22,12 +23,14 @@
  * hook skips the game's load and puts the pack's preview-<n>.tim (MoA's own SELECT MAP picture, cut to Phantasma's
  * size by the pack maker) into VRAM with the game's own TIM upload; without that file the last picture stays.
  *
- * Test switch (kept for now, overrides the picker): content/pp-stages/vs-test-stage.txt with a stage number
- * (20-52) makes every versus match load that stage (the byte is set at the first stage load, the RTIM one).
+ * Test switches (kept for now): content/pp-stages/vs-test-stage.txt (overrides the picker) and arena-test-stage.txt
+ * (the arena has no picker for 40+ yet), each a stage number 20-52, make every fight of that engine load that stage
+ * (set at the first stage load, the RTIM one, also into both player blocks +0x25D so the replay follows).
  *
  * Project Phantasma USA addresses; the code words around each call are checked first, so another module or disc
- * leaves the game alone. Stands aside during netplay (both sides would need the same files). Nothing here is
- * game data.
+ * leaves the game alone. Versus, replay and arena stand aside during netplay (both sides would need the same
+ * files); link play, which is two machines by nature, is served (both need the same pack). Nothing here is game
+ * data.
  */
 #include "acg_mission_files.h"   /* acg_content_dir */
 #include "acg_stage_files.h"
@@ -39,6 +42,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <stddef.h>
 #include <time.h>
 
 #define G_LOADER        0x800171B4u
@@ -48,41 +52,55 @@
 #define FIRST_MOA       40
 #define LAST_STAGE      52
 
-/* FDAT 204 (versus) stage start-up */
-#define VS_STAGE_BYTE   0x8008F5B0u   /* lbu -0xA50(s2), s2 = 0x80090000 */
-#define VS_LBU_STAGE    0x9242F5B0u   /* lbu v0 / a1, -0xA50(s2): v0 form */
-#define VS_LBU_STAGE_A1 0x9245F5B0u
-#define VS_RTIM_JAL     0x8004DFB4u   /* loader(1, stage, buffer) */
-#define VS_CODE_JAL     0x8004E0B4u   /* loader(2, 5 * stage + 1, 0x8008F5D0) */
-#define VS_CODE_DEST    0x8008F5D0u
-#define VS_DATA_JAL     0x8004E0D4u   /* loader(2, 5 * stage + 4, buffer) */
-#define VS_SPRITES      0x8007FCF8u   /* sprite pool set-up: u16 table 0x8008ADE8[stage] -> 0x800893EA, 256 slots */
+#define PLAYER1         0x800424E8u   /* the two player blocks */
+#define PLAYER2         0x80042890u
 
-/* FDAT 206 (versus replay) stage start-up, stage byte 0x8008F808 */
-#define RP_STAGE_BYTE   0x8008F808u
-#define RP_LBU_STAGE    0x9242F808u   /* lbu v0, -0x7F8(s2) */
-#define RP_LBU_STAGE_A1 0x9245F808u
-#define RP_RTIM_JAL     0x8004DEDCu   /* loader(1, stage, buffer) */
-#define RP_CODE_JAL     0x8004DFDCu   /* loader(2, 5 * stage + 3, 0x8008F828) */
-#define RP_CODE_DEST    0x8008F828u
-#define RP_DATA_JAL     0x8004DFFCu   /* loader(2, 5 * stage + 4, buffer) */
-#define RP_SPRITES      0x8007FF78u   /* as VS_SPRITES: table 0x8008B03C -> 0x8008963E, slots from 0x801CA514 */
-#define RP_CAMERA       0x800751E4u   /* replay camera cycle: u8 table 0x80088BCC[stage], counter 0x801CA4C4 */
+/* Each fight engine loads a stage the same way (stages.md §1): loader(1, stage, buffer) for the pictures, then
+ * loader(2, 5 * stage + k, code address) and loader(2, 5 * stage + 4, buffer), each time reading the engine's own
+ * stage byte with an lbu just before the call. All four engines load at the same place (file + 0x800490D0). */
+struct engine {
+    const char* what;
+    uint32_t stage_byte;
+    uint32_t rtim_jal, rtim_lbu, rtim_lbu_word;   /* lbu a1, stage before the picture load */
+    uint32_t code_jal, code_lbu, data_jal, data_lbu, lbu_v0_word;
+    uint32_t k, code_dest;
+    int built_too;                                /* also serves the built Phantasma 30-39 code files */
+    const char* test_file;                        /* test switch file name, or NULL */
+};
+
+/* FDAT 204 versus, 206 versus replay, 205 arena, 203 link (link-play loads read 0x80090490, arena 0x800956D0). */
+static const struct engine k_vs = { "versus", 0x8008F5B0u, 0x8004DFB4u, 0x8004DFB0u, 0x9245F5B0u,
+    0x8004E0B4u, 0x8004E0A4u, 0x8004E0D4u, 0x8004E0C0u, 0x9242F5B0u, 1u, 0x8008F5D0u, 1, "vs-test-stage.txt" };
+static const struct engine k_rp = { "replay", 0x8008F808u, 0x8004DEDCu, 0x8004DED8u, 0x9245F808u,
+    0x8004DFDCu, 0x8004DFCCu, 0x8004DFFCu, 0x8004DFE8u, 0x9242F808u, 3u, 0x8008F828u, 1, NULL };
+static const struct engine k_arena = { "arena", 0x800956D0u, 0x8004E7B0u, 0x8004E7ACu, 0x924556D0u,
+    0x8004E8B0u, 0x8004E8A0u, 0x8004E8D0u, 0x8004E8BCu, 0x924256D0u, 2u, 0x800956F0u, 0, "arena-test-stage.txt" };
+static const struct engine k_link = { "link", 0x80090490u, 0x8004E55Cu, 0x8004E558u, 0x92450490u,
+    0x8004E658u, 0x8004E64Cu, 0x8004E678u, 0x8004E664u, 0x92420490u, 0u, 0x800904B0u, 0, NULL };
+
+/* Per-stage tables that stop at 39, one copy per engine (same values on every engine for 20-39):
+ *   sprite pool  routine, u16 written to `out`, 256 slots of 0xE0 bytes from `slots` get -1 at +6
+ *   camera cycle routine, counter (replay: the replay's cameras; arena / link: the same routine shape)
+ * First two code words of each routine are checked when it is registered. */
+struct tables {
+    const struct engine* e;
+    uint32_t sprites, sprite_out, sprite_slots, sprite_w0, sprite_w1;
+    uint32_t camera, camera_counter;
+};
+static const struct tables k_tables[] = {
+    { &k_vs,    0x8007FCF8u, 0x800893EAu, 0x801DA47Cu, 0x3C02801Eu, 0x2445A47Cu, 0, 0 },
+    { &k_rp,    0x8007FF78u, 0x8008963Eu, 0x801CA514u, 0x3C02801Du, 0x2445A514u, 0x800751E4u, 0x801CA4C4u },
+    { &k_arena, 0x80085068u, 0x8008F506u, 0x801DBAF4u, 0x3C02801Eu, 0x2445BAF4u, 0x800771C8u, 0x801DB830u },
+    { &k_link,  0x80080FD8u, 0x8008A676u, 0x801CB19Cu, 0x3C02801Du, 0x2445B19Cu, 0x80075FE0u, 0x801CB14Cu },
+};
 
 static void note(const char* what) { fprintf(stderr, "[acg stages] %s\n", what); }
 
-static int vs_engine_resident(void)
+static int engine_resident(const struct engine* e)
 {
-    return psx_mod_read_word(VS_RTIM_JAL) == JAL(G_LOADER) && psx_mod_read_word(VS_RTIM_JAL - 4u) == VS_LBU_STAGE_A1
-        && psx_mod_read_word(VS_CODE_JAL) == JAL(G_LOADER) && psx_mod_read_word(0x8004E0A4u) == VS_LBU_STAGE
-        && psx_mod_read_word(VS_DATA_JAL) == JAL(G_LOADER) && psx_mod_read_word(0x8004E0C0u) == VS_LBU_STAGE;
-}
-
-static int replay_engine_resident(void)
-{
-    return psx_mod_read_word(RP_CODE_JAL) == JAL(G_LOADER) && psx_mod_read_word(0x8004DFCCu) == RP_LBU_STAGE
-        && psx_mod_read_word(RP_RTIM_JAL) == JAL(G_LOADER) && psx_mod_read_word(RP_RTIM_JAL - 4u) == RP_LBU_STAGE_A1
-        && psx_mod_read_word(RP_DATA_JAL) == JAL(G_LOADER) && psx_mod_read_word(0x8004DFE8u) == RP_LBU_STAGE;
+    return psx_mod_read_word(e->rtim_jal) == JAL(G_LOADER) && psx_mod_read_word(e->rtim_lbu) == e->rtim_lbu_word
+        && psx_mod_read_word(e->code_jal) == JAL(G_LOADER) && psx_mod_read_word(e->code_lbu) == e->lbu_v0_word
+        && psx_mod_read_word(e->data_jal) == JAL(G_LOADER) && psx_mod_read_word(e->data_lbu) == e->lbu_v0_word;
 }
 
 static FILE* open_stage_file(const char* name, const char* mode)
@@ -92,20 +110,23 @@ static FILE* open_stage_file(const char* name, const char* mode)
     return fopen(p, mode);
 }
 
-static int s_test_stage = -2;   /* -2 not read, -1 off */
+/* Test switches: a stage number (20-52) in the file makes every fight of that engine load that stage. */
+static int s_test_stage[2] = { -2, -2 };   /* versus, arena; -2 not read, -1 off */
 
-static int test_stage(void)
+static int test_stage(const struct engine* e)
 {
-    if (s_test_stage != -2) return s_test_stage;
-    s_test_stage = -1;
-    FILE* f = open_stage_file("vs-test-stage.txt", "r");
+    if (!e->test_file) return -1;
+    int* t = &s_test_stage[e == &k_arena];
+    if (*t != -2) return *t;
+    *t = -1;
+    FILE* f = open_stage_file(e->test_file, "r");
     if (f) {
         int s;
-        if (fscanf(f, "%d", &s) == 1 && s >= 20 && s <= LAST_STAGE) s_test_stage = s;
+        if (fscanf(f, "%d", &s) == 1 && s >= 20 && s <= LAST_STAGE) *t = s;
         fclose(f);
-        if (s_test_stage >= 0) fprintf(stderr, "[acg stages] versus test switch: every match on stage %d\n", s_test_stage);
+        if (*t >= 0) fprintf(stderr, "[acg stages] %s test switch: every fight on stage %d\n", e->what, *t);
     }
-    return s_test_stage;
+    return *t;
 }
 
 /* ---- MoA stage values (moa-stages.txt: "n sprite-pool replay-camera" per line) ------------------------------- */
@@ -189,94 +210,106 @@ static int serve(struct CPUState* cpu, uint32_t arc, uint32_t entry, long limit,
 #define RTIM_LIMIT  0x40000L     /* Phantasma's biggest stage pictures (RTIM 27) are 244 KB */
 #define DATA_LIMIT  0x80000L     /* Phantasma's biggest stage data (FDAT 189) is 508 KB */
 
-/* One engine's three stage loads. ra_* are the return addresses of the three loader calls. */
-static int serve_stage(struct CPUState* cpu, uint32_t stage, uint32_t ra, uint32_t ra_rtim, uint32_t ra_code,
-                       uint32_t k, uint32_t code_dest, const char* what)
+/* One engine's three stage loads (ra = the loader call's return address). */
+static int serve_stage(struct CPUState* cpu, const struct engine* e, uint32_t ra)
 {
+    const uint32_t stage = psx_mod_read_byte(e->stage_byte);
     if (stage < FIRST_BUILT || stage > LAST_STAGE) return 0;   /* 20-29 have all their files on the disc */
     const int moa = stage >= FIRST_MOA;
+    if (!moa && !e->built_too) return 0;          /* arena / link: 30-39 use the disc's own files */
     if (moa && !moa_stage(stage)) {
-        fprintf(stderr, "[acg stages] %s stage %u: not in the MoA stage pack (moa_stage_pack.py)\n", what, stage);
+        fprintf(stderr, "[acg stages] %s stage %u: not in the MoA stage pack (moa_stage_pack.py)\n", e->what, stage);
         return 0;
     }
-    if (ra == ra_code) {
-        if (cpu->gpr[6] != code_dest) return 0;
-        return serve(cpu, 2u, 5u * stage + k, CODE_LIMIT, stage, what);
+    if (ra == e->code_jal + 8u) {
+        if (cpu->gpr[6] != e->code_dest) return 0;
+        return serve(cpu, 2u, 5u * stage + e->k, CODE_LIMIT, stage, e->what);
     }
     if (!moa) return 0;                           /* 30-39: pictures and data are on the disc */
-    if (ra == ra_rtim) return serve(cpu, 1u, stage, RTIM_LIMIT, stage, what);
-    return serve(cpu, 2u, 5u * stage + 4u, DATA_LIMIT, stage, what);
+    if (ra == e->rtim_jal + 8u) return serve(cpu, 1u, stage, RTIM_LIMIT, stage, e->what);
+    return serve(cpu, 2u, 5u * stage + 4u, DATA_LIMIT, stage, e->what);
+}
+
+static const struct engine* const k_engines[] = { &k_vs, &k_rp, &k_arena, &k_link };
+
+/* Link play is two players by nature, so it is served during netplay too (both sides need the same pack); the
+ * one-machine engines stand aside during netplay. */
+static int engine_on(const struct engine* e)
+{
+    return (e == &k_link || !psx_mod_netplay_is_active()) && engine_resident(e);
 }
 
 int acg_stage_files_load(struct CPUState* cpu)
 {
     const uint32_t ra = cpu->gpr[31];
-    if (ra == RP_RTIM_JAL + 8u || ra == RP_CODE_JAL + 8u || ra == RP_DATA_JAL + 8u) {   /* versus replay */
-        if (psx_mod_netplay_is_active() || !replay_engine_resident()) return 0;
-        return serve_stage(cpu, psx_mod_read_byte(RP_STAGE_BYTE), ra, RP_RTIM_JAL + 8u, RP_CODE_JAL + 8u,
-                           3u, RP_CODE_DEST, "replay");
-    }
-    if (ra != VS_RTIM_JAL + 8u && ra != VS_CODE_JAL + 8u && ra != VS_DATA_JAL + 8u) return 0;
-    if (psx_mod_netplay_is_active() || !vs_engine_resident()) return 0;
-
-    if (ra == VS_RTIM_JAL + 8u) {                 /* first load of the stage: the test switch picks it */
-        const int t = test_stage();
-        if (t >= 0 && (cpu->gpr[4] & 0xFFFFu) == 1u) {
-            psx_mod_write_byte(VS_STAGE_BYTE, (uint8_t)t);
-            cpu->gpr[5] = (uint32_t)t;
+    for (size_t i = 0; i < sizeof k_engines / sizeof k_engines[0]; i++) {
+        const struct engine* e = k_engines[i];
+        if (ra != e->rtim_jal + 8u && ra != e->code_jal + 8u && ra != e->data_jal + 8u) continue;
+        if (!engine_on(e)) continue;
+        if (ra == e->rtim_jal + 8u) {             /* first load of the stage: a test switch picks it */
+            const int t = test_stage(e);
+            if (t >= 0 && (cpu->gpr[4] & 0xFFFFu) == 1u) {
+                psx_mod_write_byte(e->stage_byte, (uint8_t)t);
+                /* the engines copy the stage from player block +0x25D; the versus replay reads it there again,
+                 * so both blocks get it too (else the replay plays on the menu's stage) */
+                psx_mod_write_byte(PLAYER1 + 0x25Du, (uint8_t)t);
+                psx_mod_write_byte(PLAYER2 + 0x25Du, (uint8_t)t);
+                cpu->gpr[5] = (uint32_t)t;
+            }
         }
+        return serve_stage(cpu, e, ra);
     }
-    return serve_stage(cpu, psx_mod_read_byte(VS_STAGE_BYTE), ra, VS_RTIM_JAL + 8u, VS_CODE_JAL + 8u,
-                       1u, VS_CODE_DEST, "versus");
+    return 0;
 }
 
 /* ---- the two per-stage tables that stop at 39 ------------------------------------------------------------- */
 
-/* Sprite pool set-up (same routine in both engines, its own addresses in each):
- *   *(u16*)out = table[stage]; for 256 slots of 0xE0 bytes from slots: *(s16*)(slot + 6) = -1  */
-static int sprites(struct CPUState* cpu, uint32_t stage_byte, uint32_t out, uint32_t slots)
+static int table_ok(const struct tables* t)
 {
-    const uint32_t s = psx_mod_read_byte(stage_byte);
-    if (psx_mod_netplay_is_active() || !moa_stage(s)) return 0;   /* the game's own routine */
-    psx_mod_write_half(out, (uint16_t)s_moa_sprite[s]);
-    for (uint32_t i = 0; i < 256u; i++) psx_mod_write_half(slots + 6u + 0xE0u * i, 0xFFFFu);
+    return engine_on(t->e) && moa_stage(psx_mod_read_byte(t->e->stage_byte));
+}
+
+/* Sprite pool set-up (same routine in every engine, its own addresses in each):
+ *   *(u16*)out = table[stage]; for 256 slots of 0xE0 bytes from slots: *(s16*)(slot + 6) = -1  */
+static int sprites(struct CPUState* cpu, const struct tables* t)
+{
+    if (!table_ok(t)) return 0;                   /* the game's own routine */
+    const uint32_t s = psx_mod_read_byte(t->e->stage_byte);
+    psx_mod_write_half(t->sprite_out, (uint16_t)s_moa_sprite[s]);
+    for (uint32_t i = 0; i < 256u; i++) psx_mod_write_half(t->sprite_slots + 6u + 0xE0u * i, 0xFFFFu);
     cpu->gpr[2] = 0x80090000u;                    /* what the routine leaves in v0 (nothing reads it) */
     return 1;
 }
 
-static int vs_sprites(struct CPUState* cpu)
-{
-    if (!vs_engine_resident()) return 0;
-    return sprites(cpu, VS_STAGE_BYTE, 0x800893EAu, 0x801DA47Cu);
-}
-
-static int rp_sprites(struct CPUState* cpu)
-{
-    if (!replay_engine_resident()) return 0;
-    return sprites(cpu, RP_STAGE_BYTE, 0x8008963Eu, 0x801CA514u);
-}
-
-/* Replay camera cycle, called as the replay plays: unless either AC has flag bit 20 set (+0x258 of each player
- * block), count up 0x801CA4C4; kind 0 wraps it at 3, kind 1 jumps 2 -> 3 and wraps at 5 (Phantasma has no kind 2:
- * it leaves the counter alone, as here). */
-static int rp_camera(struct CPUState* cpu)
+/* Camera cycle (replay, arena and link have the same routine): unless either AC has flag bit 20 set (+0x258 of
+ * each player block), count the counter up; kind 0 wraps it at 3, kind 1 jumps 2 -> 3 and wraps at 5 (Phantasma
+ * has no kind 2: it leaves the counter alone, as here). */
+static int camera(struct CPUState* cpu, const struct tables* t)
 {
     (void)cpu;
-    const uint32_t s = psx_mod_read_byte(RP_STAGE_BYTE);
-    if (psx_mod_netplay_is_active() || !replay_engine_resident() || !moa_stage(s)) return 0;
-    if ((psx_mod_read_word(0x800424E8u + 0x258u) >> 20) & 1u) return 1;
-    if ((psx_mod_read_word(0x800424E8u + 0x600u) >> 20) & 1u) return 1;
-    const uint32_t c = psx_mod_read_word(0x801CA4C4u) + 1u;
-    psx_mod_write_word(0x801CA4C4u, c);
+    if (!table_ok(t)) return 0;
+    const uint32_t s = psx_mod_read_byte(t->e->stage_byte);
+    if ((psx_mod_read_word(PLAYER1 + 0x258u) >> 20) & 1u) return 1;
+    if ((psx_mod_read_word(PLAYER2 + 0x258u) >> 20) & 1u) return 1;
+    const uint32_t c = psx_mod_read_word(t->camera_counter) + 1u;
+    psx_mod_write_word(t->camera_counter, c);
     const int kind = s_moa_camera[s];
     if (kind == 0) {
-        if ((int32_t)c >= 3) psx_mod_write_word(0x801CA4C4u, 0);
+        if ((int32_t)c >= 3) psx_mod_write_word(t->camera_counter, 0);
     } else if (kind == 1) {
-        if (c == 2u) psx_mod_write_word(0x801CA4C4u, 3);
-        else if ((int32_t)c >= 5) psx_mod_write_word(0x801CA4C4u, 0);
+        if (c == 2u) psx_mod_write_word(t->camera_counter, 3);
+        else if ((int32_t)c >= 5) psx_mod_write_word(t->camera_counter, 0);
     }
     return 1;
 }
+
+static int vs_sprites(struct CPUState* c)    { return sprites(c, &k_tables[0]); }
+static int rp_sprites(struct CPUState* c)    { return sprites(c, &k_tables[1]); }
+static int arena_sprites(struct CPUState* c) { return sprites(c, &k_tables[2]); }
+static int link_sprites(struct CPUState* c)  { return sprites(c, &k_tables[3]); }
+static int rp_camera(struct CPUState* c)     { return camera(c, &k_tables[1]); }
+static int arena_camera(struct CPUState* c)  { return camera(c, &k_tables[2]); }
+static int link_camera(struct CPUState* c)   { return camera(c, &k_tables[3]); }
 
 /* ---- SELECT MAP: list the built stages after 20-29 -------------------------------------------------------- */
 
@@ -422,15 +455,23 @@ static int preview(struct CPUState* cpu)
 PSX_MOD_CONSTRUCTOR(acg_stage_files_register)
 {
     static const uint32_t menu[2] = { 0x27BDFFE8u, 0xAFBF0010u };
-    static const uint32_t vs_spr[2] = { 0x3C02801Eu, 0x2445A47Cu };
-    static const uint32_t rp_spr[2] = { 0x3C02801Du, 0x2445A514u };
-    static const uint32_t rp_cam[2] = { 0x3C028004u, 0x244324E8u };
+    static const uint32_t cam[2] = { 0x3C028004u, 0x244324E8u };
+    static int (*const spr_fn[4])(struct CPUState*) = { vs_sprites, rp_sprites, arena_sprites, link_sprites };
+    static int (*const cam_fn[4])(struct CPUState*) = { NULL, rp_camera, arena_camera, link_camera };
+    static uint32_t spr_words[4][2];
+    static char names[8][40];
     if (func_override_add_guarded("acg:stages:select-map", MENU_PREVIEW, preview, menu, 2, 0) != FO_OK)
         note("could not register the SELECT MAP hook");
-    if (func_override_add_guarded("acg:stages:vs-sprites", VS_SPRITES, vs_sprites, vs_spr, 2, 0) != FO_OK)
-        note("could not register the versus sprite-pool hook");
-    if (func_override_add_guarded("acg:stages:replay-sprites", RP_SPRITES, rp_sprites, rp_spr, 2, 0) != FO_OK)
-        note("could not register the replay sprite-pool hook");
-    if (func_override_add_guarded("acg:stages:replay-camera", RP_CAMERA, rp_camera, rp_cam, 2, 0) != FO_OK)
-        note("could not register the replay camera hook");
+    for (int i = 0; i < 4; i++) {
+        const struct tables* t = &k_tables[i];
+        spr_words[i][0] = t->sprite_w0;
+        spr_words[i][1] = t->sprite_w1;
+        snprintf(names[2 * i], sizeof names[0], "acg:stages:%s-sprites", t->e->what);
+        if (func_override_add_guarded(names[2 * i], t->sprites, spr_fn[i], spr_words[i], 2, 0) != FO_OK)
+            fprintf(stderr, "[acg stages] could not register the %s sprite-pool hook\n", t->e->what);
+        if (!cam_fn[i]) continue;
+        snprintf(names[2 * i + 1], sizeof names[0], "acg:stages:%s-camera", t->e->what);
+        if (func_override_add_guarded(names[2 * i + 1], t->camera, cam_fn[i], cam, 2, 0) != FO_OK)
+            fprintf(stderr, "[acg stages] could not register the %s camera hook\n", t->e->what);
+    }
 }
