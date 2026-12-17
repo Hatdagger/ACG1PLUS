@@ -432,7 +432,7 @@
   "Player start: placement 0 (guess); the drop ship carries the player in.",
   "Drop ship timings added up from the key lengths (same as m3), not watched.",
   "Cutscene 0 read 2026-12-17: it opens doors 182 / 183 and starts lift 181 at tick 30 (see cutscenes). Not watched in play.",
-  "Player object +0x32 bit 4 around the cutscene: meaning not read.",
+  "Player object +0x32 value 4 around the cutscene: by Armored-CoreR's reading of the shot sweep (0x8007A310 skips objects whose +0x32 has 4; its docs/missions/RUNNER.md, 'Not done') this makes the player shot-proof while Stalker's film plays. Not re-read here.",
   "What the count means in play (worked out, not watched): placements 4-22 are 19 records (the ship, Stalker, the 9 starting enemies 6-14, the 8 unmade reinforcements). The ship removes itself about 400 passes in, so 'below 10' = all 9 starting enemies down, and 'below 2' = all 8 reinforcements down too (only Stalker, unmade, left). Live test worth doing.",
   "Point handlers: compared 2026-12-17 (mission-spec.md 7.4): the same code as m1's point routines (0x800A56A8, 0x800A56E0). Its doors and lifts are m1's door and lift code."
  ],
