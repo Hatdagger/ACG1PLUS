@@ -13,8 +13,18 @@
  *                menu opens
  *   LAUNCH GAME  the title opens, without the logos and intro movie unless
  *                FULL BOOT is on (the title's own "skip" argument)
+ *   MISSION      MISSION SELECT (free play): the starting AC, or a save's AC,
+ *                is put in the garage and the picked mission starts at once,
+ *                the way the garage's TEST does it (0x80070BC8), with the
+ *                mission's number in place of the test stage 19, the
+ *                mission's music, and no "back from the test" flag. Any game's mission can be picked
+ *                (Phantasma 0-16, Master of Arena 20-39, AC1 50-119), as long
+ *                as its pack is there (acg_mission_files.c serves the files).
+ *                When the menu comes back after it, the game closes so the
+ *                launcher's list returns (acg_escape.c), or, when no
+ *                launcher started it, the title opens. Nothing is saved.
  *
- * NEW, LOAD and VS happen once per start; after that a title is the player's
+ * NEW, LOAD, VS and MISSION happen once per start; after that a title is the player's
  * (opened without logos). Every road replays what the game itself does, as
  * mapped in docs/research/mapping/direct-starts.md (and boot-loads.md PP-5).
  * Before anything is changed, the first code word of every routine used is
@@ -88,6 +98,16 @@
 #define G_HUB_TILE_COPY   0x80043180u
 #define G_HUB_CLUT_RECT   0x800BC358u  /* RECT (368,225,16,1): its 16 colours */
 #define G_HUB_CLUT_COPY   0x80043B80u
+#define G_COMPILE         0x8009A238u  /* (player): the garage AC's stat block */
+#define G_LEAVE_MENU      0x8005C5E4u  /* leave the menu for a fight */
+#define G_MENU_ENTRY      0x80098EF0u  /* every menu start (boot and after each fight) */
+#define G_LOADING_PIC     0x80012B04u  /* exe: loading picture (RTIM n) */
+#define G_MISSION_SLOT    0x80043108u  /* byte: mission list slot played, -1 = none */
+#define G_NEXT_MISSION    0x80042745u  /* player block 1 +0x25D: engine number to start */
+#define G_MUSIC           0x8003BC85u  /* byte: fight music, 0xFF = the mission's own */
+#define G_GO_TITLE        0x8003BCD6u  /* byte: the next menu start opens the title */
+#define PIC_LOADING       61u          /* RTIM 61: NOW LOADING */
+#define PP_PICTURES       63u          /* RTIM pictures on the Phantasma disc */
 #define TASK_STATE        0x74u        /* task: the routine run each frame, a0 = the task */
 #define ARCH_MENU_TIM     4u
 
@@ -119,6 +139,9 @@ static const struct { uint32_t at, w0, w1; } k_code[] = {
     { G_EMBLEM_RECT,    0x01800220u, 0 },           { G_EMBLEM_CLUT,    0x01FE0100u, 0 },
     { G_WEAPON_RECT,    0x01000180u, 0 },           { G_WEAPON_CLUT,    0x01E20140u, 0 },
     { G_HUB_TILE_RECT,  0x00C001C0u, 0 },           { G_HUB_CLUT_RECT,  0x00E10170u, 0 },
+    { G_COMPILE,        0x27BDFFB8u, 0 },           { G_LEAVE_MENU,     0x27BDFFE0u, 0xAFB00010u },
+    /* the garage TEST's launch, which MISSION replays: sb -1 to the slot, sb 19 to the next mission */
+    { 0x80070C0Cu,      0x2402FFFFu, 0 },           { 0x80070C20u,      0x24020013u, 0xA0622745u },
 };
 
 /* LOAD's copy of a Phantasma save (0x80066E28 .. 0x80067348): every byte it
@@ -156,6 +179,12 @@ static int s_inside = 0;           /* our own call of the real title open */
 static uint8_t s_save[ACG_SAVE_BYTES];
 static uint8_t s_ac1_block[ACG_AC1_BLOCK_BYTES];   /* AC1 block after the save on the card (acg_ac1_save.h) */
 static int s_ac1_have = 0;
+static int s_have_save = 0;        /* MISSION: play it with s_save's AC */
+static int s_mission = -1;         /* MISSION: engine number */
+static int s_free_play = 0;        /* 1 from the MISSION start until the menu is back */
+static int s_free_play_ran = 0;    /* the mission was launched */
+
+int acg_free_play_active(void) { return s_free_play; }
 
 static void note(const char* what)
 {
@@ -180,16 +209,47 @@ int acg_start_set(int mode, int full_boot, const unsigned char* save)
     s_mode = ACG_START_NONE;
     s_pending = 0;
     s_full_boot = 0;
+    s_have_save = 0;
     if (mode == ACG_START_LOAD) {
         if (!acg_start_save_ok(save, ACG_SAVE_BYTES)) return 0;
         memcpy(s_save, save, ACG_SAVE_BYTES);
         s_ac1_have = 0;
+    } else if (mode == ACG_START_MISSION) {
+        s_ac1_have = 0;                            /* the caller sets it once the card's AC1 block is read */
+        if (s_mission < 0) return 0;               /* acg_start_set_mission() first */
+        if (save) {                                /* a save that doesn't check out: the starting AC */
+            s_have_save = acg_start_save_ok(save, ACG_SAVE_BYTES);
+            if (s_have_save) memcpy(s_save, save, ACG_SAVE_BYTES);
+        }
     } else if (mode != ACG_START_NEW && mode != ACG_START_TITLE && mode != ACG_START_VS) {
         return mode == ACG_START_NONE;
     }
     s_mode = mode;
     s_pending = mode != ACG_START_TITLE;
+    s_free_play = mode == ACG_START_MISSION;
+    s_free_play_ran = 0;
     s_full_boot = mode == ACG_START_TITLE && full_boot;
+    return 1;
+}
+
+/* Engine numbers (game/acg_mission_files.h, not built into every region, so
+ * repeated here): Phantasma 0-16 (its 17 missions; 19 is the garage TEST),
+ * Master of Arena 20-39, AC1 50-119. */
+static int mission_valid(unsigned n) { return n <= 16u || (n >= 20u && n < 40u) || (n >= 50u && n < 120u); }
+static int from_phantasma(unsigned n) { return n < 20u; }
+
+/* The fight music the mission list's launch gives each Phantasma mission
+ * (MIS.T 0, docs/research/mapping/scenario.md §4b; 0xFF = none). The other
+ * games' missions get 0xFF, as the garage TEST does: their music isn't
+ * brought over yet, and Phantasma's numbers would play other tracks. */
+static const uint8_t k_pp_music[17] = { 6, 5, 0xFF, 0xFF, 0xFF, 4, 1, 18, 0xFF, 19, 23, 22, 0, 5, 19, 3, 0xFF };
+static uint8_t mission_music(unsigned n) { return n < 17u ? k_pp_music[n] : 0xFFu; }
+
+int acg_start_set_mission(unsigned number)
+{
+    s_mission = -1;
+    if (!mission_valid(number)) return 0;
+    s_mission = (int)number;
     return 1;
 }
 
@@ -240,6 +300,24 @@ static void read_env(void)
     if (!strcmp(what, "title")) ok = acg_start_set(ACG_START_TITLE, full_boot, NULL);
     else if (!strcmp(what, "new")) ok = acg_start_set(ACG_START_NEW, 0, NULL);
     else if (!strcmp(what, "vs")) ok = acg_start_set(ACG_START_VS, 0, NULL);
+    else if (!strcmp(what, "mission")) {
+        const char* m = getenv("ACG1PLUS_START_MISSION");
+        char* end = NULL;
+        const long n = m && m[0] ? strtol(m, &end, 10) : -1;
+        if (n < 0 || !end || *end || !acg_start_set_mission((unsigned)n)) {
+            note("acg.start.mission_bad_number");
+            acg_start_set(ACG_START_TITLE, 0, NULL);   /* the title, so the player can go on by hand */
+            return;
+        }
+        const char* name = getenv("ACG1PLUS_START_SAVE");
+        static uint8_t save[ACG_SAVE_BYTES];
+        const int have = name && name[0] && read_card_save(name, save);
+        if (name && name[0] && !have) note("acg.start.mission_save_unreadable");   /* starting AC instead */
+        ok = acg_start_set(ACG_START_MISSION, 0, have ? save : NULL);
+        s_ac1_have = ok && s_have_save;            /* the save's AC1 block came with it (read_card_save) */
+        if (ok) fprintf(stderr, "[acg start] mission select: engine number %ld, %s\n", n,
+                        s_have_save ? "the save's AC" : "the starting AC");
+    }
     else if (!strcmp(what, "load")) {
         const char* name = getenv("ACG1PLUS_START_SAVE");
         static uint8_t save[ACG_SAVE_BYTES];
@@ -420,9 +498,10 @@ static int new_game(struct CPUState* cpu)
 /* LOAD GAME: the SCENARIO row, LOAD's copy and tail (0x80066E28 ...), the
  * card screen's finish as when opened from the title (0x800532C4 ...), then
  * what LOAD's callback does: the hub. */
-static int load_game(struct CPUState* cpu)
+/* The save into memory, as LOAD and the card screen's finish leave it, with
+ * the AC's textures in VRAM. Shared by LOAD GAME and MISSION. */
+static void apply_save(struct CPUState* cpu)
 {
-    scenario(cpu);
     for (size_t k = 0; k < sizeof k_unpack / sizeof k_unpack[0]; k++)
         write_bytes(k_unpack[k].dst, s_save + k_unpack[k].from, k_unpack[k].bytes);
     if (!s_ac1_have || !acg_ac1_block_from_card(s_ac1_block)) acg_ac1_progress_reset();   /* as LOAD's own hook */
@@ -460,9 +539,42 @@ static int load_game(struct CPUState* cpu)
         call(cpu, G_MOVE_IMAGE, G_WEAPON_CLUT, 0, 494);
         call(cpu, G_DRAW_SYNC, 0, 0, 0);
     }
+}
+
+static int load_game(struct CPUState* cpu)
+{
+    scenario(cpu);
+    apply_save(cpu);
     hub_tile(cpu);
     cpu->gpr[2] = call(cpu, G_HUB_OPEN, 0, 0, 0);
     note("acg.start.load_hub");
+    return 1;
+}
+
+/* MISSION SELECT: the AC into the garage, then what the garage's TEST does
+ * (0x80070BC8): mission slot -1, the number in player block 1 +0x25D, the
+ * music, compile, leave the menu. The copy-backs TEST makes
+ * first (0x800857A4 ...) are left out: the menu's mission tables were never
+ * filled on this road, and nothing is saved after a free-play mission. */
+static int mission(struct CPUState* cpu)
+{
+    scenario(cpu);
+    if (s_have_save) {
+        apply_save(cpu);
+    } else {
+        /* The starting AC, as NEW GAME leaves it before the name entry. */
+        call(cpu, G_AC_TEXTURES, 0, 0, 0);
+        wait_disc(cpu, "acg.start.mission_disc_wait_cap");
+    }
+    psx_mod_write_byte(G_MISSION_SLOT, 0xFFu);
+    psx_mod_write_byte(G_NEXT_MISSION, (uint8_t)s_mission);
+    psx_mod_write_byte(G_MUSIC, mission_music((unsigned)s_mission));
+    call(cpu, G_COMPILE, 0, 0, 0);
+    call(cpu, G_LEAVE_MENU, 0, 0, 0);
+    s_free_play_ran = 1;
+    fprintf(stderr, "[acg start] mission select: starting engine mission %d\n", s_mission);
+    note("acg.start.mission_launch");
+    cpu->gpr[2] = 0;                    /* the menu start doesn't use the title's task */
     return 1;
 }
 
@@ -496,12 +608,42 @@ static int title_open(struct CPUState* cpu)
                 case ACG_START_LOAD: return load_game(cpu);
                 case ACG_START_NEW:  return new_game(cpu);
                 case ACG_START_VS:   return versus(cpu);
+                case ACG_START_MISSION: return mission(cpu);
                 default: break;
             }
         }
     }
     if (!s_full_boot) cpu->gpr[4] = 1;  /* the title's own "skip logos and intro" */
     return 0;
+}
+
+/* Every menu start. After a free-play mission the title opens in place of the
+ * mission results and the hub (nothing of a free-play mission is kept), and
+ * the game closes when launcher2 started it, so its mission list comes back. */
+extern int acg_escape_mission_over(void);
+
+static int menu_entry(struct CPUState* cpu)
+{
+    (void)cpu;
+    if (!s_free_play || !s_free_play_ran || psx_mod_netplay_is_active()) return 0;
+    s_free_play = 0;
+    s_free_play_ran = 0;
+    psx_mod_write_byte(G_GO_TITLE, 1);
+    psx_mod_write_byte(G_MISSION_SLOT, 0xFFu);
+    note(acg_escape_mission_over() ? "acg.start.mission_over_quit" : "acg.start.mission_over_title");
+    return 0;   /* the menu start runs as usual */
+}
+
+/* The loading screen before a mission shows RTIM (number + 40). Phantasma has
+ * 63 pictures, made for its own missions 0-19; a mission from another game
+ * gets NOW LOADING instead of a wrong picture or a read past the end. */
+static int loading_picture(struct CPUState* cpu)
+{
+    if (psx_mod_netplay_is_active() || psx_mod_read_byte(G_MODE) != 0) return 0;
+    const uint32_t n = psx_mod_read_byte(G_NEXT_MISSION);
+    if (cpu->gpr[4] == n + 40u && (!from_phantasma(n) || cpu->gpr[4] >= PP_PICTURES))
+        cpu->gpr[4] = PIC_LOADING;
+    return 0;   /* the game's routine shows it */
 }
 
 PSX_MOD_CONSTRUCTOR(acg_quick_start_register)
@@ -511,4 +653,11 @@ PSX_MOD_CONSTRUCTOR(acg_quick_start_register)
      * The game routines it calls charge their own time as they run. */
     if (func_override_add_guarded("acg:start", G_TITLE_OPEN, title_open, guard, 2, 0) != FO_OK)
         fprintf(stderr, "[acg start] could not register the title hook\n");
+    static const uint32_t g_menu[2] = { 0x27BDFED0u, 0x3C02801Bu };
+    static const uint32_t g_pic[2] = { 0x27BDFF60u, 0xAFB20098u };
+    /* Both only change a byte or an argument and let the game's routine run. */
+    if (func_override_add_guarded("acg:start:menu", G_MENU_ENTRY, menu_entry, g_menu, 2, 0) != FO_OK)
+        fprintf(stderr, "[acg start] could not register the menu start hook\n");
+    if (func_override_add_guarded("acg:start:loading", G_LOADING_PIC, loading_picture, g_pic, 2, 0) != FO_OK)
+        fprintf(stderr, "[acg start] could not register the loading picture hook\n");
 }
