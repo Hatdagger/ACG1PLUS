@@ -105,6 +105,9 @@ bool start(const fs::path& disc_cue, const How& how, std::string* error) {
         { "ACG1PLUS_ASPECT", settings::aspect_ratio() },
         /* SETTINGS > DISPLAY > DRAW DISTANCE (game/acg_draw_distance.c). */
         { "ACG1PLUS_DRAW_DISTANCE", settings::draw_distance() },
+        /* SETTINGS > DISPLAY > MODEL DETAIL / FOG DISTANCE (same file). */
+        { "ACG1PLUS_MODEL_DETAIL", settings::model_detail() },
+        { "ACG1PLUS_FOG_DISTANCE", settings::fog_distance() },
     };
 #if !defined(_WIN32)
     /* The launcher points Mesa's shader cache into its own folder (main.cpp);

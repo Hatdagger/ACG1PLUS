@@ -76,6 +76,34 @@ Left out on purpose:
 Each hook first checks the instruction words it expects, so on a different module or disc it does
 nothing. The band and cloud addresses were found with the debug server's draw trace (`wtrace_range`).
 
+## HUD at the screen edges: not done yet, what is known (2026-12-17)
+
+The framework can move a HUD piece without touching the game: `psx_mod_tag_hud_primitive(packet
+address, -1 left / +1 right)` (psxrecomp `mod_plugins.h`) shifts that one drawing packet out by the
+side strip's width when the picture is put together. The config switch `[widescreen]
+nw_hud_corners` is **not** usable here: without a per-sprite marker it would also shift the 3D
+world's polygons that happen to sit in the outer thirds.
+
+So a plugin has to say which packets are HUD. Found by script on FDAT 202-206 (the call just before
+each engine's stage routine, in the per-view draw):
+
+| | 202 missions | 203 | 204 VS | 205 arena | 206 VS replay |
+|---|---|---|---|---|---|
+| Stage routine | `0x8005B0D4` | `0x8005AD94` | `0x8005A0F4` | `0x8005C148` | `0x8005A52C` |
+| HUD routine (called right before it) | `0x80051670` `?` (a different shape: may be only part of the HUD) | `0x8005FC48` | `0x8005EF80` | `0x80060FFC` | `0x8005F3E0` |
+| Sight / lock box inside it | `?` | `0x80050A48` `?` (called twice) | `0x8004FC6C` | `0x80050B18` `?` | `0x800501E0` `?` |
+
+(`?` on the sight rows: placed by its distance from the neighbouring routines, which matches 204's
+layout; not read.) 204 and 205 agree with `renderer.md`.
+
+What stopped it: the HUD routine draws fixed pieces (AP, energy, radar, ammo) and pieces that follow
+things in the world (the sight, the lock box, markers put through `RotTrans`) one after the other.
+A world-following piece must not be shifted, or the lock box would jump sideways whenever it enters
+the outer third of the screen. Each sub-routine has to be looked at in a run (which pieces it draws)
+before it is marked "fixed". Plan: hook the entry of each sub-routine in call order; the packets a
+fixed one wrote (drawing buffer "next free" at its entry to "next free" at the next entry) are
+tagged left or right by where they sit; in versus only the outer side of each view is moved.
+
 ## VS split screen
 
 VS draws two 160-wide views side by side. In a wider picture the left view gains a strip on its

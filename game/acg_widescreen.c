@@ -137,6 +137,7 @@ static void on_cloud_row(struct CPUState* cpu, uint32_t address)
 /* game/acg_draw_distance.c: the DRAW DISTANCE row shares this plugin (the
  * framework allows one activation callback per plugin). */
 void acg_draw_distance_activate(void);
+void acg_draw_distance_register(const char* plugin_id);
 
 static void acg_display_activate(void)
 {
@@ -171,6 +172,7 @@ PSX_MOD_CONSTRUCTOR(acg_display_register)
     psx_mod_register_function_entry_plugin(ACG_WS_PLUGIN_ID, ACG_SETDEFDRAWENV, on_setdefdrawenv);
     for (unsigned i = 0; i < sizeof kBandRoutines / sizeof kBandRoutines[0]; ++i)
         psx_mod_register_function_entry_plugin(ACG_WS_PLUGIN_ID, kBandRoutines[i], on_band);
+    acg_draw_distance_register(ACG_WS_PLUGIN_ID);   /* MODEL DETAIL, FOG DISTANCE */
     /* Listed in game.toml [recompiler] mod_instruction_sites. */
     for (unsigned i = 0; i < sizeof kCloudSites / sizeof kCloudSites[0]; ++i)
         psx_mod_register_instruction_plugin(ACG_WS_PLUGIN_ID, kCloudSites[i], ACG_CLOUD_SB, on_cloud_row);

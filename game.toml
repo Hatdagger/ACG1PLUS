@@ -55,9 +55,21 @@ mod_function_entry_funcs = [
   "0x80059BCC",                # 204 VS
   "0x8005BC20",                # 205 arena
   "0x8005A004",                # 206 VS replay
+  # FOG DISTANCE (game/acg_draw_distance.c): SetFogNearFar in the main program.
+  "0x800295C0",
 ]
 # The cloud row's start (one per engine, 202-206): starts a tile further left.
-mod_instruction_sites = ["0x8005CE84", "0x8005C974", "0x8005BCAC", "0x8005DD28", "0x8005C10C"]
+mod_instruction_sites = [
+  "0x8005CE84", "0x8005C974", "0x8005BCAC", "0x8005DD28", "0x8005C10C",
+  # MODEL DETAIL (game/acg_draw_distance.c): the six "within 1,300 of the area's
+  # box" instructions of each engine's area routine (202, 203, 204, 205, 206).
+  # Unused at ORIGINAL.
+  "0x8005ADD0", "0x8005ADE8", "0x8005AE00", "0x8005AE18", "0x8005AE30", "0x8005AE48",
+  "0x8005AA90", "0x8005AAA8", "0x8005AAC0", "0x8005AAD8", "0x8005AAF0", "0x8005AB08",
+  "0x80059DF0", "0x80059E08", "0x80059E20", "0x80059E38", "0x80059E50", "0x80059E68",
+  "0x8005BE44", "0x8005BE5C", "0x8005BE74", "0x8005BE8C", "0x8005BEA4", "0x8005BEBC",
+  "0x8005A228", "0x8005A240", "0x8005A258", "0x8005A270", "0x8005A288", "0x8005A2A0",
+]
 
 [runtime]
 window_title = "Armored Core: Project Phantasma"
