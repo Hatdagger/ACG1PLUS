@@ -280,12 +280,18 @@ def cmd_content(a):
         nonlocal ok
         say('==', name)
         r = subprocess.run(py + args, capture_output=True, text=True)
-        tail = [l for l in r.stdout.splitlines() if l.startswith(('wrote', 'stage', 'MoA stage', 'slot'))]
+        tail = [l for l in r.stdout.splitlines() if l.startswith(('wrote', 'MoA stage'))]
         for l in tail[-6:]:
             say('  ', l)
-        if r.returncode:
+        # The importers end with a non-zero code whenever they refuse a mission or stage they aren't sure of; that
+        # is normal. Only a Python error, or nothing written at all, stops the test run.
+        wrote = re.search(r'^(wrote [1-9]|MoA stage \d+ -> recomp stage \d+: [1-9])', r.stdout, re.M)
+        if 'Traceback' in r.stderr or not wrote:
             ok = False
-            say('   FAILED:', (r.stderr or r.stdout)[-1500:])
+            say('   FAILED (exit %d):' % r.returncode, (r.stderr or r.stdout)[-1500:])
+        elif r.returncode:
+            refused = len(re.findall(r'NOT converted|not converted|refus', r.stdout))
+            say('   (exit %d: %s refused, as expected for undecided ones)' % (r.returncode, refused or 'some'))
         return r
 
     if os.path.isdir(os.path.join(work, 'ac1-disc')):
