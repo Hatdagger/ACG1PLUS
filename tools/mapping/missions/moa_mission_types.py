@@ -230,6 +230,17 @@ def analyse(m, code):
 ROOTS = {
     (13, 0x800A1CD8): ('OBJ', 'stored by the m13 helper 0x800A1714 (a0 = object) through engine 0x8007C104, which '
                               'calls it with the object; callers 0x800A21C0 / 0x800A2BCC pass it as the 6th argument'),
+    (12, 0x800A1820): ('OBJ', 'MT step routine (enemy type): stored at 0x800A1B50 and handed to the engine mover with the '
+                              'object; the engine calls it with a0 = the object (seen running from PP 0x80076748)'),
+    (12, 0x800A2908): ('OBJ', 'the same step routine for the allied MTs (stored at 0x800A2C38, same engine caller)'),
+    (12, 0x800A1988): ('OBJ', 'called with a0 = s0 = the object from the enemy MT code (0x800A1BD0, 0x800A1D7C, ...)'),
+    (12, 0x800A1AA0): ('OBJ', 'called with a0 = the object from the enemy MT per-tick routine (0x800A1C94, ...)'),
+    (12, 0x800A1C24): ('OBJ', 'enemy MT per-tick routine: the type handler 0x800A263C stores it in the object +0x58 slot'),
+    (12, 0x800A229C): ('OBJ', 'the +0x5C slot routine 0x800A2290 set by the type handler runs into it; called with a0 = the object (0x800A26B8)'),
+    (12, 0x800A2A70): ('OBJ', 'allied MT copy of 0x800A1988'),
+    (12, 0x800A2B88): ('OBJ', 'allied MT copy of 0x800A1AA0'),
+    (12, 0x800A2D0C): ('OBJ', 'allied MT per-tick routine: the type handler 0x800A3724 stores it in +0x58'),
+    (12, 0x800A3384): ('OBJ', 'allied MT copy of 0x800A229C'),
     (13, 0x800A2D14): ('OBJ', 'handed to the engine mover 0x8007CEBC with the object (as m0 0x800A16E4)'),
     (13, 0x800A35A8): ('OBJ', 'MT per-tick routine: stored in object +0x58 at 0x800A3FE0 (s0 = the object being set up)'),
     (13, 0x800A3C14): ('OBJ', 'MT routine stored in object +0x5C at 0x800A3FEC (same object); its first call is the '
@@ -269,6 +280,27 @@ HAND = {
     (13, 0x800A340C): ('OBJ', 'same switch as 0x800A3370'),
     (13, 0x800A372C): ('OBJ', 'switch case of 0x800A35A8: s0 = a0 = the object, set at entry'),
     (13, 0x800A3CFC): ('OBJ', 'switch case of 0x800A3C14: s0 = a0 = the object, set at 0x800A3C28'),
+    # m2 (2026-12-17)
+    (2, 0x800A1628): ('OBJ', 'routine 0x800A1608: a0 (kept in s1) just went to the engine 0x8007BA94 (PP 0x80073BE8); '
+                             'the same base has +0x6C/+0x8 to the animation step 0x80055190, +0x58 per-tick slot, '
+                             '+0x4A think byte, +0xD4 speed (as m0 0x800A1870)'),
+    (2, 0x800A1794): ('OBJ', 'same base as 0x800A1628: +0x58 per-tick slot, called with a0 = the object'),
+    (2, 0x800A17A4): ('OBJ', 'same base as 0x800A1628: +0x4A think byte passed to the per-tick slot'),
+    (2, 0x800A2F88): ('ABS', 'base is the point-class array 0x801E46D8 + index x 52: +0x306 = event point +6 in the '
+                             'point array 0x801E49D8 (block +0x300). PP keeps the same gap (0x801D8F50 / 0x801D9250) '
+                             'and the same 52-byte points, so the offset stays'),
+    (2, 0x800A324C): ('ABS', 'base is the boot-program byte table 0x80036FEC + index: +0x100 is its second half. '
+                             'globals.tsv pairs both 0x80036FEC and 0x800370EC high with the same 0x100 gap on PP'),
+    (2, 0x800A3994): ('TYPEPLC', 'a3 = object-type block 0x801E65E8, + index x 44 + 0x174 = placement +0x14 '
+                                 '(placement records start at block +0x160 on MoA, +0x580 on PP: moa_code.py)'),
+    (2, 0x800A39A4): ('TYPEPLC', 'same store as 0x800A3994'),
+    (2, 0x800A3A70): ('MSG', 'message ring 0x800AE5D8 +0xB0 = message offset table; +0x13E is message 159 (as m0 0x800A3048)'),
+    (2, 0x800A3AF4): ('MSG', 'same as 0x800A3A70'),
+    # m12 (2026-12-17)
+    (12, 0x800A28C8): ('OBJ', 'routine 0x800A2718: a0 (s2) is compared with every pool object (skips itself) and its '
+                              '+8/+0xC position is read; the nearest object is stored at +0x50 (target slot)'),
+    (12, 0x800A417C): ('ABS', 'same point-class base + index x 52 + 0x306 read as m2 0x800A2F88'),
+    (12, 0x800A4440): ('ABS', 'same boot-program byte table 0x80036FEC +0x100 as m2 0x800A324C'),
 }
 
 def main():
