@@ -269,7 +269,7 @@ forward-left / forward-right, 7 / 8 back-left / back-right (left first, as the o
 | 47 | 33 (0x21) | **Blade, air slash** | `0x80073B00`, case `0x8007CB34` |
 | 45 / 46 | 34 / 35 (0x22 / 0x23) | **Kneel for a back cannon** (left / right cannon; number = aim table + 42, kept in player block +0x1A) and standing up from it | cases `0x8007CB98` / `0x8007CBE0` (`back-cannons-quad-cat.md` §3.8) |
 | 37 / 39 / 38 / 40 | 128 (0x80) | **Hit stagger**, by the quarter the hit came from (quarter 0 / 1 / 2 / 3 of the hit angle). Live: **37 = hit from the front, 39 = from the left, 38 = from behind, 40 = from the right** (quarter 0 is the front, then left, back, right) | hit reaction `0x8007A2F0`–`0x8007A3CC` |
-| 41 / 43 / 42 / 44 | 129 (0x81) | **Big or airborne hit**, same four quarters: **41 front, 43 left, 42 back, 44 right** (live) (AC in the air, or the hit's knock below −29). The VS area edge uses this reaction too (live: 41 / 43 / 44 seen with AP loss and no shot fired) | `0x8007A1E4`–`0x8007A2E0` |
+| 41 / 43 / 42 / 44 | 129 (0x81) | **Big or airborne hit**, same four quarters: **41 front, 43 left, 42 back, 44 right** (live) (AC in the air, or the hit's knock below −29). Something on the default versus stage other than the other AC's shots gives this reaction too (live: 41 / 43 / 44 seen with a large AP loss and no shot fired; what it is was not found) | `0x8007A1E4`–`0x8007A2E0` |
 | 7, 10, 13, 20 | – | **Started by no code found** in any fight engine (each sits after a walk pair: likely unused stop / turn moves left in the archive) | – |
 
 States 9 and 65–75 (0x41–0x4B, rising and falling) start no animation of their own: the air animation chosen
@@ -330,8 +330,9 @@ for about 0.6 s, then stand. Cross from a stand: 22 on the ground (state 0x40, m
 airborne (mode 0xC0), then by the direction held: forward 0x41 / 26, back 0x44 / 27, left 0x47 / 28, right 0x48 / 29,
 forward-left 0x42 / 32, forward-right 0x43 / 33, back-left 0x45 / 34, back-right 0x46 / 35, turn left 0x49 / 30, turn
 right 0x4A / 31, nothing held 0x4B / 24. Landing: state 0x60 anim 23 after a short hop, state 0x61 anim 36 after a long
-fall. Not run: walking off a ledge (the default stage is flat) and the blade (the default versus AC did not swing on
-Circle).
+fall. Circle on the ground: state 0x20, animation 56 (movement mode 0x10, then 0x12 from about 0.5 s), about 2 s in all.
+Not run: walking off a ledge (the default stage is flat), the air slash, the kneel, and four-legged or caterpillar
+bodies (the versus garage only offers the starter parts when no save is loaded).
 
 **363, hit reactions.** P2 stood still and fired its rifle; P1 was turned in quarter turns. Each shot staggered P1 once.
 
@@ -342,8 +343,10 @@ Circle).
 | behind | 38 | 42 |
 | to the right | 40 | 44 |
 
-One rifle hit took 252 off AC +0x160, 63 on the HUD: the HUD shows +0x160 ÷ 4. Walking out of the versus area also
-gives the big-hit reaction (state 0x81) and a large AP loss, with no shot involved.
+One rifle hit took 252 off AC +0x160, 63 on the HUD: the HUD shows +0x160 ÷ 4. A few times P1 also got the
+big-hit reaction (state 0x81, 41 / 43 / 44) with a large AP loss (about 1,200 to 1,700 on the HUD) while P2 fired nothing: after
+boosting or lunging some way from its start spot on the default stage. What causes it was not found (the area edge, or
+something on the stage).
 
 **For Kaze "Both sides" and ACR:** the walk / boost / air / hit groups are the same for every two-legged and
 reverse-joint body, so swapping animation sets is safe as long as both sets have all 57 slots (unused ones included).
