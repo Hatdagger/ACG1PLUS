@@ -18,7 +18,9 @@
  "player": {
   "start": {
    "placement": 0,
-   "src": "guess"
+   "rides_section": 151,
+   "src": "code+data",
+   "note": "Placement 0 (-8000, -675, 10500) stands on section 151, the transport platform (box at load x -8625..-7063, y -800..-300, z 8875..11175). The opening gives the platform move record 0 and plays cutscene 0 with the 'sections run' flag (word 12), so during the 220-tick film the platform carries the player 10,550 south (z 10500 -> -50, the z of map points 21-23) and then lowers 455. The fight starts there, not at the placement. An engine that skips the film must move section 151 by (0, +455, -10550) and the player with it (read 2026-12-17; y grows downward; not watched in play)."
   }
  },
  "units": [
@@ -104,8 +106,121 @@
    ],
    "kind": "mover",
    "handler": 1,
-   "note": "This mission's own mover (0x800A4CA8, 28-byte controller). On the first pass the hook clears its routines and gives it move record 0 (0x800AD738, first word 80) before the opening cutscene; record 1 (0x800AD794) is never chosen by the hook. Not read further",
-   "src": "code (0x800A64E0-0x800A6504)"
+   "note": "This mission's own mover (0x800A4CA8, 28-byte controller): the player's transport. 0x800A5BBC(section, k) starts move record k (0: 0x800AD738, 1: 0x800AD794), stepped by 0x800A5A74; a record's end switches to the idle stepper 0x800A59C8 (a slow bob, 128-tick cycle). On the first pass the hook stops it (0x800A56E4) and starts record 0 before the opening cutscene; record 1 is started by the second ending's film hook once Barrel stands on it (0x800A61BC). The mover itself is m1's ship mover (the cruiser's handler 0x800A4F34: equal for 219 instructions from the start, addresses masked), so an engine that plays m1's ships has this code already.",
+   "src": "code (0x800A64E0-0x800A6504, 0x800A5A74, 0x800A5BBC) + the two records, read 2026-12-17",
+   "records": {
+    "format": "18-byte keys: s16 velocity x, y, z, one unused word, s16 change of velocity a tick x, y, z, one unused word, s16 ticks (-1 = end). Each tick the section moves by the velocity (0x800A5984), then the velocity gains the change. A sound (0x42) plays with a level from the section's height.",
+    "0": [
+     {
+      "velocity": [
+       0,
+       0,
+       -100
+      ],
+      "change": [
+       0,
+       0,
+       0
+      ],
+      "ticks": 80
+     },
+     {
+      "velocity": [
+       0,
+       0,
+       -100
+      ],
+      "change": [
+       0,
+       0,
+       2
+      ],
+      "ticks": 50
+     },
+     {
+      "velocity": [
+       0,
+       10,
+       0
+      ],
+      "change": [
+       0,
+       0,
+       0
+      ],
+      "ticks": 40
+     },
+     {
+      "velocity": [
+       0,
+       10,
+       0
+      ],
+      "change": [
+       0,
+       -1,
+       0
+      ],
+      "ticks": 10
+     }
+    ],
+    "0_total": "z -8,000 then -2,550 more while slowing to rest (-10,550 in 130 ticks), then y +400 and +55 (lowered 455 in 50 ticks): 180 ticks in all",
+    "1": [
+     {
+      "velocity": [
+       0,
+       0,
+       0
+      ],
+      "change": [
+       0,
+       -1,
+       0
+      ],
+      "ticks": 10
+     },
+     {
+      "velocity": [
+       0,
+       -10,
+       0
+      ],
+      "change": [
+       0,
+       0,
+       0
+      ],
+      "ticks": 40
+     },
+     {
+      "velocity": [
+       0,
+       0,
+       0
+      ],
+      "change": [
+       0,
+       0,
+       -2
+      ],
+      "ticks": 50
+     },
+     {
+      "velocity": [
+       0,
+       0,
+       -100
+      ],
+      "change": [
+       0,
+       0,
+       0
+      ],
+      "ticks": 500
+     }
+    ],
+    "1_total": "rises 445, then speeds up to 100 a tick and leaves along -z"
+   }
   }
  ],
  "points": [
@@ -262,6 +377,16 @@
     {
      "cutscene": 2,
      "code": "0x202"
+    },
+    {
+     "lock": {
+      "sections": [
+       132,
+       133
+      ],
+      "message": 161
+     },
+     "note": "on the disc this is inside film 2 (1008 1 132 161 and 1008 1 133 161 at its tick 40, after deck door 132 gets command 2)"
     },
     {
      "spawn": [
@@ -451,7 +576,14 @@
    "ticks": 220,
    "takes": [
     0
-   ]
+   ],
+   "radio": [
+    {
+     "tick": 20,
+     "line": 100
+    }
+   ],
+   "note": "takes the player (1003 0) only for the camera to aim at; no move by command, no section command; but its `12 10` flags keep the map sections running, so the transport (section 151, move record 0) carries the player 10,550 south and lowers 455 during the film (see player.start). Line 100 at tick 20. read from the map file's cutscene block (FDAT 34, block 4), 2026-12-17"
   },
   {
    "n": 1,
@@ -460,7 +592,16 @@
    "ticks": 600,
    "takes": [],
    "hook": "0x800A5F3C",
-   "note": "hook not read"
+   "note": "The cutscene itself is one camera track with flag commands only: no takes, no radio, no section command; its hook (read 2026-12-17) walks the player. read from the map file's cutscene block (FDAT 34, block 4), 2026-12-17",
+   "hook_does": "0x800A5CC4 drives the PLAYER by writing the pad words (0x80045198) each tick while the player stands on a floor: forward, turning toward map point 5 (100, -500, 300) until within 256 of it, then turning to face Barrel (placement 4; its slot from record table entry 4, type block +0x211) to within 64 of 4,096; once facing, it sets the word 0x801F8E7E to 1 (taken as the film's ticks left: the film ends early; guess). So the player's AC walks to point 5 by itself and faces Barrel",
+   "moves": [
+    {
+     "tick": 600,
+     "placement": 0,
+     "put_at_point": 5,
+     "note": "facing placement 4; the hook walks the player there, an engine that skips the film puts the player there"
+    }
+   ]
   },
   {
    "n": 2,
@@ -469,7 +610,34 @@
    "ticks": 200,
    "takes": [
     4
-   ]
+   ],
+   "radio": [
+    {
+     "tick": 60,
+     "line": 35
+    }
+   ],
+   "sections": [
+    {
+     "tick": 40,
+     "section": 132,
+     "cmd": 2
+    }
+   ],
+   "moves": [
+    {
+     "tick": 5,
+     "placement": 4,
+     "anim": 2,
+     "key_to_point": 6
+    },
+    {
+     "tick": 45,
+     "placement": 4,
+     "anim": 0
+    }
+   ],
+   "note": "Barrel (placement 4) walks toward point 6 from tick 5 (animation 2) and stands from tick 45 (animation 0). The track also holds `1009 1 5B 1` at tick 0 (command 1 to section 91): section 91 has no handler on this map, and the interpreter skips a section without one, so it does nothing. Deck door 132 gets command 2 at tick 40 and deck doors 132 / 133 are locked with COM line 161 (1008: their params byte +6). Line 35 at tick 60. read from the map file's cutscene block (FDAT 34, block 4), 2026-12-17"
   },
   {
    "n": 3,
@@ -481,7 +649,45 @@
     6
    ],
    "hook": "0x800A6174",
-   "note": "hook not read (the large MT rising, going by the outline)"
+   "note": "The large MT (placement 6) walks under water from point 10 to 11, leaps to 12 and lands on the deck at point 13 turned half round; an engine that skips it leaves it on point 13. Line 36 at tick 0. Same steps as Armored-CoreR docs/research/gen1-stages.md \"Mission script\" (read there 2026-11-24), here with ticks. read from the map file's cutscene block (FDAT 34, block 4), 2026-12-17",
+   "radio": [
+    {
+     "tick": 0,
+     "line": 36
+    }
+   ],
+   "moves": [
+    {
+     "tick": 40,
+     "placement": 0,
+     "note": "rotation key toward placement 6 (2 8003 6 0): the player turns to face the large MT"
+    },
+    {
+     "tick": 50,
+     "placement": 6,
+     "put_at_point": 10,
+     "anim": 26,
+     "key_to_point": 11
+    },
+    {
+     "tick": 110,
+     "placement": 6,
+     "anim": 29,
+     "key_to_point": 12
+    },
+    {
+     "tick": 144,
+     "placement": 6,
+     "put_at_point": 13,
+     "rotation": [
+      0,
+      2048,
+      0
+     ],
+     "anim": 27
+    }
+   ],
+   "hook_does": "0x800A6174: the large MT's object (placement 6; slot from record table entry 6, type block +0x269) gets byte +0x42 = 0x10 while its y is greater than 0 (y grows downward: under the sea line), else 0. Meaning of +0x42 not read (the engine's in-water mark, guess). Film only"
   },
   {
    "n": 4,
@@ -490,7 +696,14 @@
    "ticks": 350,
    "takes": [],
    "hook": "0x800A63FC",
-   "note": "hook not read"
+   "note": "Camera only (points 23 / 24 from tick 160). Line 153 comes from the film at tick 200, which is why the ending's code shows none: an engine that skips it must show 153. read from the map file's cutscene block (FDAT 34, block 4), 2026-12-17",
+   "radio": [
+    {
+     "tick": 200,
+     "line": 153
+    }
+   ],
+   "hook_does": "0x800A63FC -> 0x800A61BC drives BARREL (placement 4): tick 0 put on map point 22 (-5500, -500, -50) turned 0x400, standing; ticks 40-59 action byte (+0x4A, +0x45) 0x40; from 60 he steers by the player's x (0x41 when more than 700 past it, 0x44 when less than 350 past it, on some ticks of each 16; else 0x4B) until the floor under him is section 151 (within 2 of it); then he stops and 10 ticks later section 151 is started (0x800A56E4, 0x800A5BBC(section 151, 1)), with 0x800A6B5C run on him each tick. The action byte values were not looked up. Film only: Barrel leaves on section 151"
   }
  ],
  "effects": [],
@@ -509,13 +722,13 @@
   "next_mission": null
  },
  "unsure": [
-  "Player start: placement 0 (guess).",
+  "Player start: on the transport (section 151), which moves during the opening film; where the fight starts is worked out from the move record, not watched.",
   "Condition all_destroyed_except and placement_below_y are new words for this spec (the hook's own tests); ACR needs them or a stand-in.",
-  "Section 151's mover (handler 1, records 0x800AD738 / 0x800AD794) not read.",
-  "Cutscene hooks 0x800A5F3C, 0x800A6174, 0x800A63FC and the large MT's per-tick 0x800A5F5C not read.",
-  "Door params +0x0A values 4 and 3 and player +0x42 = 0x20 under water: meanings not read.",
+  "Section 151's two move records are read (gimmicks); its idle stepper 0x800A59C8 (the bob) only roughly. How the player is carried was not followed in the code, but the mover is m1's ship mover, and on m1 that code carries the guns that stand on the cruiser. The exact sums assume record 0's second key slows from -100 by 2 a tick for 50 ticks.",
+  "Cutscene hooks 0x800A5F3C, 0x800A6174, 0x800A63FC read 2026-12-17 (see cutscenes' hook_does); the large MT's per-tick 0x800A5F5C not read.",
+  "Door params +0x0A values 4 and 3: meanings not read. Object byte +0x42 looks like a water mark: the player gets 0x20 under water, and film 3's hook gives the large MT 0x10 while it is under the sea line; what the engine does with it was not read.",
   "Line 123 and the Raven call happen twice on the pass Barrel falls (read so; harmless on the disc, an engine copy should do them once).",
-  "Point handlers 0x800A5254 / 0x800A55D8 not read."
+  "Point handlers 0x800A5254 / 0x800A55D8: compared 2026-12-17 (mission-spec.md 7.4): the same code as m1's point routines (0x800A56A8, 0x800A56E0)."
  ],
  "src": {
   "objectives": "code",

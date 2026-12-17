@@ -17,8 +17,8 @@ CONDS = {'ticks_after_load', 'after_event', 'ticks_after_control', 'ticks_after'
          'player_below_y', 'player_on_floor', 'hook_event', 'timer_left_le', 'radio_idle', 'radio_showing', 'flag',
          'every', 'idle_ticks', 'all_destroyed_except', 'placement_below_y', 'damaged', 'all', 'any', 'not', 'note'}
 ACTS = {'message', 'box', 'spawn', 'cutscene', 'flags', 'hook', 'code', 'end', 'set_flag', 'clear_flag', 'start_timer',
-        'stop_timer', 'music', 'sound', 'unlock', 'section_command', 'respawn_off', 'remove_point', 'give_part',
-        'raven_beaten', 'hold_controls', 'fade', 'keep_alive', 'freeze', 'streaks', 'break_sections', 'note'}
+        'stop_timer', 'music', 'sound', 'unlock', 'lock', 'section_command', 'respawn_off', 'remove_point', 'give_part',
+        'raven_beaten', 'hold_controls', 'fade', 'keep_alive', 'freeze', 'unfreeze', 'fall', 'streaks', 'break_sections', 'note'}
 
 def walk_cond(c, out):
     if isinstance(c, list):

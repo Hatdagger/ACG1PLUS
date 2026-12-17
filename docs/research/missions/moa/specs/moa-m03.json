@@ -525,7 +525,8 @@
    "ticks": 290,
    "takes": [],
    "hook": "0x800A4980",
-   "hook_does": "draws the cannon's shot from the map's extra models 72-74 (0x800A4694, 0x800A44D8) and its sounds: film only"
+   "hook_does": "draws the cannon's shot from the map's extra models 72-74 (0x800A4694, 0x800A44D8) and its sounds: film only",
+   "note": "camera only: ten shots along points 22 down to 14, then 6 and 7; no takes, no radio, no section command. read from the map file's cutscene block (FDAT 19, block 4), 2026-12-17"
   },
   {
    "n": 1,
@@ -534,7 +535,7 @@
    "takes": [
     4
    ],
-   "note": "code word 1, no hook (a1 is left over from earlier, not read). Makes Toll-Keeper's drop ship; Toll-Keeper himself comes from the ship's keys"
+   "note": "code word 1, no hook (a1 is left over from earlier, not read). Makes Toll-Keeper's drop ship; Toll-Keeper himself comes from the ship's keys. Read: takes placement 4 at tick 0, camera fixed on it (100D), nothing else. read from the map file's cutscene block (FDAT 19, block 4), 2026-12-17"
   },
   {
    "n": 2,
@@ -545,7 +546,26 @@
     7
    ],
    "hook": "0x800A52CC",
-   "hook_does": "smoke puffs (0x8008CA14) at random spots and sounds (0x800A4F10 / 0x800A4F34 / 0x800A5250 / 0x800A4FA4 not read): film only"
+   "hook_does": "smoke puffs (0x8008CA14) at random spots and sounds (0x800A4F10 / 0x800A4F34 / 0x800A5250 / 0x800A4FA4 not read): film only",
+   "radio": [
+    {
+     "tick": 170,
+     "line": 153
+    }
+   ],
+   "moves": [
+    {
+     "tick": 0,
+     "placement": 7,
+     "key_to_point": 26
+    },
+    {
+     "tick": 200,
+     "placement": 7,
+     "note": "command 100C 7: the ship's object is removed (and its record flagged 0x40)"
+    }
+   ],
+   "note": "the pick-up ship (placement 7) flies toward point 26. Line 153 comes from the film at tick 170, which is why the win event shows none: an engine that skips it must show 153. read from the map file's cutscene block (FDAT 19, block 4), 2026-12-17"
   }
  ],
  "effects": [
@@ -593,7 +613,8 @@
   "Toll-Keeper's ship drops him about 14 key-passes after it appears; whether cutscene 1 runs the ship's keys during the film or only after it was not followed.",
   "Fade colours: 'from black' / 'to black' are read from the value rising or falling, not from the renderer's mode byte (1 and 2).",
   "M+0x10 = 1 at the win and the record at 0x800AE67C +0x10 = 0 at the cannon: meaning not read.",
-  "Point handlers 2 and 3 (sound box, area boxes) assumed to be m1's code, not compared."
+  "Point handlers 2 and 3: compared 2026-12-17 (mission-spec.md 7.4): the same code as m1's point routines (0x800A56A8, 0x800A56E0). Point handler 1 is m2's (0x800A32DC / 0x800A3338). Section handler 0 (the bomb spots, 0x800A39B4) has no twin in the played missions.",
+  "Extra models measured 2026-12-17: slots 72 and 74 = one six-sided tube 1,342 x 1,600 x 6,000 long with two texture looks (the beam); slot 73 = a ball of radius 1,000. Textures not looked at."
  ],
  "src": {
   "objectives": "code",

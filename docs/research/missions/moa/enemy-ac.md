@@ -274,7 +274,115 @@ two linked points, **+0x2B = the mode to use while heading there**, +0x2C = goal
 - **Mission 19 (final boss)** replaces the state, think and hit routines with its own (`0x800A4310` 1,443
   instructions, `0x800A2684`, `0x800A599C`) and, **when all 19 other missions are complete (`0x8003EACB` ≠ 0),
   rewrites its record's movement numbers** before the fight: lift 80, max climb 10,240, air 2,048 / 57,344, boost
-  1,536 / 32,768. Its own routines are **not read**.
+  1,536 / 32,768. **Compared with the library 2026-12-17: they are a second, slightly changed copy of it** (§9a).
+
+### 9a. The final boss's routines against the library (mission 19, FDAT 95; read 2026-12-17) `code`
+
+Module 19 holds the enemy-AC library twice: the ordinary one (start `0x800A6F3C`, §1) and, in front of it
+(`0x800A1D60`-`0x800A5CDC`), a copy for the boss. Each routine of the copy was matched to its library routine by
+instruction shape (addresses masked), then the differences were read where marked.
+
+| Boss routine | Library twin (offset) | Instructions | Result |
+|---|---|---|---|
+| **hit `0x800A599C`** | +0x3CC0 | 208 / 208 | **the same routine** (two address words differ: they name library movers). So the boss is hit, pushed, knocked into the air and **starts dying at AP 0 (`0x8007B024`) like every enemy AC**: it is not kept alive. The hook then counts 72 passes to the win |
+| waypoint pick `0x800A2034`, gun `0x800A2FA8`, `0x800A1D60`, `0x800A1E6C`, `0x800A3A8C`, `0x800A3FF8` | +0x1920, +0x2FC8, +0x164C, +0x1758, +0x41D4, +0x0000 | equal | the same |
+| death routine `0x800A3470` with its own sequence `0x800A334C` | +0x380C (which calls the engine's `0x8007B0D8`) | 22 / 22; 73 own | read, below (per tick) |
+| command issuer `0x800A2440`, walk mover `0x800A394C` | +0x1DCC, +0x409C | 145 / 143, 80 / 78 | read: where the library tests for the take-off animation 0x16, these also accept the boss's 0x2D (`0x800A2538`, `0x800A3998`). Nothing else |
+| **per tick `0x800A34C8`** | +0x3864 | 281 / 279 | read, below: the end of its death, and two more flames |
+| weapon aim `0x800A2D50` | +0x2564 | 150 / 162 | read: the library writes the aim angles (object +0x7E … +0x82) one of two ways by the weapon entry's first word (`0x800A9698`); the boss always writes them the first way (+0x7E, +0x80 = 0, +0x82 = −angle, `0x800A2F48`). What the two ways mean was not followed |
+| **think `0x800A2684`** | +0x2008 | 435 / 343 | read, below: chained air moves, always reacts to being shot at |
+| **state `0x800A4310`** | +0x42FC | 1,443 / 1,241 | read, below: animation swaps for one flying form |
+| **blade hit test `0x800A3C04`, ground blade mover `0x800A4078`** | +0x0CF4, +0x0FD8 | 253 / 185, 166 / 112 | read, below: the area blade's centre, and **a MOONLIGHT wave on every ground swing** |
+| (none) | cannon +0x27EC, launcher +0x336C, the other movers | | the boss copy has none of its own; where it needs them it calls the ordinary library's (the hit routine names the kneel mover `0x800A83B4`, the state the air mover `0x800A7644`) |
+
+**The switch is object +0x14C.** The boss's handler (`0x800A5CDC`) sets it to 1 (`0x800A5D80`) and nothing in the
+module writes it again; every difference read so far is behind a test of it. The handler also sets team 2, the
+record `0x800AC5E8`, fly height range 4,000 (+0x104), waypoint group 0 (+0x106), +0x107 = 1 (heights from its own
+floor), and a per-tick wrapper `0x800A392C`.
+
+**State: one flying form** (the same commands, other animations):
+
+| When | Library animation | Boss (with +0x14C) | Where |
+|---|---|---|---|
+| every air move 0x41-0x48 | 0x1A, 0x20, 0x21, 0x1B, 0x22, 0x23, 0x1C, 0x1D by direction | **0x2F for all eight**, with the library's own air mover and turn | `0x800A4FA0` … `0x800A5230` (8 cases); also `0x800A44A0` … `0x800A4580` → `0x800A45B8` |
+| take-off (command 0x40) | 0x16 | **0x2D** | `0x800A4F0C` |
+| in the air after take-off | 0x19 | **0x2F** | `0x800A4F50` |
+| fall (0x4B) | 0x18 | **0x2F** | `0x800A45A0` |
+| landing | 0x17 | **0x2E** | `0x800A53D4`, `0x800A5404` |
+
+So it changes shape to fly: 0x2D on the way up, 0x2F while flying whatever the direction, 0x2E coming down
+(what the three animations look like on model 179 was not checked). **Every other changed spot of the state
+routine was read and is the same thing**: a second landing animation 0x24 also becomes 0x2E (`0x800A54BC`,
+`0x800A54EC`); after a ground blade swing (animation 0x38) the take-off uses 0x2D (`0x800A4EA4`); and the tests
+that ask "is it taking off / landing" accept the new numbers beside the old (0x16 or 0x2D at `0x800A4354`; 0x17
+or 0x2E at `0x800A527C`, `0x800A5384`; 0x24 or 0x2E at `0x800A5474`). One spot differs in kind: at `0x800A57B0`
+the boss only clears bit 0x10 of +0x36 and leaves, where the library goes on to look at the running animation.
+
+**Think: air moves are chained, not diced from the move set.** Where the library dices an action from the
+current move set, the boss, **while airborne** (+0x46 = 0xC0), instead picks its next air move from a table keyed
+by the command it holds (+0x4A), weights in brackets (`0x800A2B90`-`0x800A2CCC`, jump table `0x800A0EF0`, tables
+`0x800ACB2C`-`0x800ACB7B`; the dice `0x800151B4` is the library's weighted pick):
+
+| Holding | Next (weight) |
+|---|---|
+| none (0x00) | forward 0x41 (15), forward +512 0x42 (10), side +1,024 0x47 (10), side −1,024 0x48 (10), forward −512 0x43 (10) |
+| forward 0x41 | 0x41 (10), 0x42 (5), 0x43 (5) |
+| forward +512 0x42 | 0x41 (15), 0x42 (10), side 0x47 (5) |
+| forward −512 0x43 | 0x41 (15), 0x43 (10), side 0x48 (5) |
+| back 0x44 | 0x44 (5), back +1,536 0x45 (10), back +2,560 0x46 (10) |
+| back +1,536 0x45 | 0x44 (5), side 0x47 (10), 0x45 (5) |
+| back +2,560 0x46 | 0x44 (5), side 0x48 (10), 0x46 (5) |
+| side +1,024 0x47 | 0x42 (10), 0x47 (5) |
+| side −1,024 0x48 | 0x43 (10), 0x48 (5) |
+| any other command | nothing new this think |
+
+The pick is set with the engine's command setter (`0x8007B598`) through a boss-only helper (`0x800A23D4`) that
+gives it a random goal offset: x and z each rand(8,000) − 4,000, and up to 2,000 **up** (y = −rand(2,000)). On
+the ground it dices from its move set as the library does. Also behind the switch: the block just before it that dices a new move set (it stores
+object +0x138) is skipped for the boss (`0x800A2B0C`); how its move set changes otherwise was not followed. Two more differences, both read:
+- **Shot at, it always reacts.** On messages 1-3 (someone fired at it, §12.9) the library takes the sender as
+  its target and then goes on to a new action only 30 % of the time (rand() < 0x2667, library `0x800A9014`). The
+  boss's copy has no dice (`0x800A2764`-`0x800A27A8`): **every such message makes it pick a new action at once**
+  (in the air: the next link of the chain above).
+- On message 4 (landed) the library clears +0x49 when the running command is 0x61 and +0x49 is not 255
+  (`0x800A8FE0`); the boss's copy has no such test. What command 0x61 is was not read.
+
+**Blade.** The boss's record has the area blade (+0x42 = 0x9388: reach 904, bit 0x8000).
+- *Hit test* (`0x800A3C04`): the library puts the area's centre its reach ahead of the AC; the boss's copy puts
+  it a fixed **1,000** ahead (`0x800A3C58`, `0x800A3CA0`). (Its line-blade branch was also rewritten, to two
+  fixed joint pairs 10-12 and 6-16 with the half-step sample; the boss never takes that branch.)
+- *Ground swing* (`0x800A4078`): a flag (`0x800ACBC4`) is set to 1 on the swing's first frame (`0x800A40B0`).
+  On the first pass of the hit frames, right after the hit test, the boss **fires a blade wave** and clears the
+  flag (`0x800A4194`-`0x800A423C`): the model-shot spawner `0x8008FA6C` with row **6, the MOONLIGHT wave**
+  (`../../mapping/blade.md`: the big fast wave with cyan light), from its position raised by half its height
+  (+0x2A ÷ 2), level along its facing (+0x12), range 10,000, hit record `0x800A1064` = flags 7, **attack 5,120**,
+  impact 32: the same attack as the player's MOONLIGHT wave. One wave a ground swing. The boss copy has no air-swing
+  mover of its own (none matched the library's +0x1198), so no wave was found for the air swing.
+
+**Per tick** (`0x800A34C8`):
+- *Its death is its own.* Dying (+0x49 ≠ 255), the library's death routine (+0x380C) makes dust at the feet and
+  then runs the engine's death sequence (`0x8007B0D8`). The boss's copy (`0x800A3470`) makes the same dust and
+  then runs **a routine of its own, `0x800A334C`**: while +0x49 counts down by one a pass, every second pass an
+  explosion at a random spot on the body (x and z within ± its +0x72, up to its +0x74 high; `0x8008CA14` and
+  `0x8008D56C` with the numbers of the death table row), and every fourth pass a sound (table row +0x1A, heard
+  from 16,000 / 18,000). No final blast: when +0x49 reaches 0 it is over. The hit routine hands the start of dying 60 for this
+  record (its +0x4B is 0: the first of the two values); if that is the count (`guess`), the explosions last 60
+  passes and the hook's win comes 12 passes after them.
+- *The end of its death.* When the sequence is over the library **removes the
+  object** (`0x8007EE04`, library `0x800AA840`). The boss's copy instead gives it command 0 (stand) through its
+  issuer and clears its think routine (+0x5C = 0) (`0x800A356C`-`0x800A357C`): **the dead boss stays on the map,
+  standing**, while the hook counts its 72 passes to the win.
+- *Flames.* While the flying animation runs, two more bits (0x11000) are added to the flame mask kept in +0x164
+  (`0x800A3510`): two more jets shown.
+
+**For an engine (Armored-CoreR):** play the final boss with the ordinary enemy-AC player and its record; that
+is right for the hit, the gun, the waypoints and everything on the ground as far as read. Add: one flying
+animation set (0x2D / 0x2F / 0x2E), the air-move chain above while airborne, a MOONLIGHT wave on each ground
+swing, its own death (small explosions all over it, no final blast, the body left standing), and the all-19
+movement numbers. It also reacts to every shot fired at it
+(the library: 30 %). Every difference between the two copies is now accounted for except the meaning of
+the aim's two ways and of command 0x61; none of it was watched in play.
+
 - Mission 17's handler gives each gate attacker a waypoint group from the placement it came from.
 
 ## 10. For Armored-CoreR

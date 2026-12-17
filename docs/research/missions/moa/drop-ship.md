@@ -21,18 +21,18 @@ same code at other addresses. Per-tick routine: m3 `0x800A1600`.
 | +0x08 | length of the key in passes |
 | +0x0A | action (0, 1, 2 or 9; below) |
 | +0x0B | radio line: index into the mission's line table (255 = none); said once as the key starts |
-| +0x0C, +0x0D | two camera angle bytes (below) |
+| +0x0C, +0x0D | the engine sound's volume and a second sound byte (below; first read as camera angles, corrected 2026-12-17) |
 | +0x0E | sound said once as the key starts (0 = none) |
 | +0x0F | animation of the ship's model, 0-4 (below) |
 
-**Blending.** Speeds and camera bytes are not stepped: on every pass of a key the value used is
+**Blending.** Speeds and the two sound bytes are not stepped: on every pass of a key the value used is
 `this key's value + (previous key's value - this key's value) x passes left / key length`, so each value slides
 from the previous key's to this key's over the key's length. The forward speed is turned by the facing into an x
 and z step (sine and cosine in 4096ths); the vertical speed is added to y. After moving, the ship's floor
 height (object +0x16) is looked up again.
 
 **Order of a pass.** When the key's counter (object +0x4C) is 0 the next key starts (key number in +0x4B,
-counter = its length, its line and sound are said). Then the ship moves, the camera is set, the animation runs,
+counter = its length, its line and sound are said). Then the ship moves, its engine sound is set, the animation runs,
 the action runs, and the counter goes down by one.
 
 ## Mission 3's keys (m5's are the same bytes)
@@ -54,11 +54,12 @@ the action runs, and the counter goes down by one.
 | 13 | 900 | -3 | 200 | 9 | - | - | 0 | flies off |
 
 Speeds in the table are the key's end values; with blending, key 4 for example goes from 50 forward / 0 down to
-0 forward / 26 down over its 40 passes. Camera bytes (+0x0C, +0x0D): 127 / 253 on keys 1-2, 110 / 255 on key 3,
+0 forward / 26 down over its 40 passes. Sound bytes (+0x0C, +0x0D): 127 / 253 on keys 1-2, 110 / 255 on key 3,
 100 / 0 on keys 4-9, then 127 / 254, 253, 252, 251.
 
 **Mission 13 differs in two keys, not one:** key 1 lasts **140** passes and key 2 **20** (m3 / m5: 20 and 40).
-So line 92 (m13's first line) starts about 141 passes in and line 151 about 261. The spec `moa-m13.json` says only
+So line 92 (m13's first line) starts about 141 passes in, line 151 (key 6) about 321 and the let-go (key 8)
+about 381 (keys 1-7 add up to 380; an earlier "261" here was a slip, corrected 2026-12-17). The spec `moa-m13.json` says only
 key 1 changes; this corrects it (all other bytes of the 14 keys compared equal). Its line table is 92, 151.
 
 ## The actions
@@ -75,11 +76,17 @@ key 1 changes; this corrects it (all other bytes of the 14 keys compared equal).
   say). This answers the specs' open question: the let-go key is the one that writes it, on its single pass.
 - **9, flying off:** the ship removes itself (`0x8007EE04`) once x or z is past +/-32,000.
 
-## Camera and animation
+## Engine sound and animation
 
-- **Camera:** each pass a camera routine (`0x80052D88`, first argument 0xB5) gets the ship's position and the two
-  blended angle bytes, with 13,000 and 14,000 (likely distances). The handler took the camera at load; let-go
-  gives it back. Not followed further: an engine can place a chase camera from the two angles.
+- **Not a camera: the ship's engine sound** (corrected 2026-12-17). Each pass `0x80052D88` is called with
+  0xB5 = **sound 181**, the ship's position, the blended byte +0x0C as its **volume** (127 flying in, 110, then
+  100 while it hovers, 127 again flying off), the blended byte +0x0D as the last word (253 … 255, 0, 254 … 251:
+  small steps around 0, a pitch shift `guess`) and 13,000 / 14,000 as the distances it is heard from (m3
+  `0x800A186C`-`0x800A188C`). It is the same routine the floating mine's blast uses for sound 6 at volume 127
+  (`0x8008E738`, `last-seven-needs.md`) and `engine-routines.md` lists it as "3D sound volume by distance". So
+  the key table's two "camera angle bytes" are sound bytes; the ship's keys hold no camera move. The camera is
+  still held from load until the let-go (the flag at `0x801EAA28` +8, below); where it looks meanwhile was not
+  read.
 - **Animation +0x0F:** 0 none; 1-4 start one of the model's animations through `0x80054AC8` (two animations, each
   one way or back) and step it (`0x80054DD4`). On two of them, once the animation has ended (`0x80054D24`), sound
   182 is played. Which value is which door / hatch move was not matched to the model.
@@ -106,7 +113,8 @@ is needed to fly the ship in.
 
 Called every pass by m13's ship while word `0x800AABB4` is set (from load until the let-go key clears it). Two
 tracks of 8 steps, 16 bytes a step, at `0x800AA9C4`: track 0 writes the camera's own spot (`0x801EAA44`), track 1
-the spot it looks at (`0x801EAA4C`). Clocks at `0x800AAAC4`, step numbers at `0x800AAACC` (start at -1).
+the spot it looks at (`0x801EAA4C`). On the disc the tracks are at FDAT 65 +0x9BF4 (track 0) and +0x9C74 (track 1). Missions 3 and 5 have no
+such show (their ship routine has no such call). Clocks at `0x800AAAC4`, step numbers at `0x800AAACC` (start at -1).
 
 | Step field | Meaning |
 |---|---|

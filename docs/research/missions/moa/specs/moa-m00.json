@@ -47,8 +47,13 @@
       ] }
   ],
   "cutscenes": [
-    { "n": 0, "ticks": 250, "tracks": "camera, 2 object tracks", "takes": [0, 4], "played_by": "win" },
-    { "n": 1, "ticks": 950, "tracks": "camera, 3 general, 3 object tracks", "takes": [0, 4, 5], "played_by": "win", "note": "the ending: the armored car (placement 5) is shown" }
+    { "n": 0, "ticks": 250, "tracks": "camera, 2 object tracks", "takes": [0, 4], "played_by": "win",
+      "moves": [ { "tick": 0, "placement": 30, "note": "command 100C: removed (record flagged 0x40, object removed if made)" }, { "tick": 0, "placement": 33, "note": "command 100C: removed" } ],
+      "note": "The win film first removes placements 30 and 33 (two type-2 units), so they are gone whether or not they were destroyed; an engine that skips the film should remove them too if it shows the scene after. No radio, no section command. Read from the map file's cutscene block (FDAT 4, block 4), 2026-12-17." },
+    { "n": 1, "ticks": 950, "tracks": "camera, 3 general, 3 object tracks", "takes": [0, 4, 5], "played_by": "win",
+      "radio": [ { "tick": 10, "line": 12 }, { "tick": 110, "line": 13 }, { "tick": 210, "line": 14 }, { "tick": 300, "line": 15 }, { "tick": 370, "line": 122 }, { "tick": 450, "line": 16 }, { "tick": 540, "line": 17 }, { "tick": 740, "line": 18 }, { "tick": 840, "line": 19 } ],
+      "sections": [ { "tick": 0, "section": 290, "cmd": 1 } ],
+      "note": "the ending: the armored car (placement 5) is shown. The whole ending talk is inside this film: lines 12-15, 122, 16-19 at the ticks listed; section 290 (a door by the car, handler 0) gets command 1 at tick 0. An engine that skips the film must show the nine lines or the ending is silent. Read from the map file's cutscene block (FDAT 4, block 4), 2026-12-17." }
   ],
   "effects": [
     { "kind": "map_sprites", "note": "map block 10 holds 365 records only on this map (plants of the botanical zone? guess); not drawn by any reader found yet", "src": "data" }

@@ -42,7 +42,8 @@
   ],
   "cutscenes": [
     { "n": 0, "ticks": 355, "tracks": "camera, 2 general", "takes": [0, 4, 5, 6, 7, 8, 9, 10], "played_by": "intro",
-      "note": "films the tank: takes every part (4-10), so they exist from the start of the fight; an engine that skips it must spawn 4-10 itself" }
+      "radio": [ { "tick": 10, "line": 63 } ],
+      "note": "films the tank: takes every part (4-10), so they exist from the start of the fight; an engine that skips it must spawn 4-10 itself. Line 63 is shown at tick 10 of the film: an engine that skips it must show it. Read from the map file's cutscene block (FDAT 79, block 4), 2026-12-17." }
   ],
   "effects": [
     { "kind": "smoke_emitter", "points": [15, 16, 17, 18, 19, 20], "src": "code",

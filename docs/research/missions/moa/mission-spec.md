@@ -161,15 +161,18 @@ them (m1: the fall, then the hull, then the win; `0x800A6764`–`0x800A6824`).
 | `{"sound": id}` | play a sound effect | `0x80053320` |
 | `{"unlock": {"sections": [s…], "message": m}}` | clear the doors' locked message, show m | event kind 1 |
 | `{"section_command": {"sections": [s…], "cmd": k}}` | send command 0x8200 + k (doors: 0 open, 1 open + unlock, 2 close) | event kind 10 |
+| `{"lock": {"sections": [s…], "message": m}}` | the doors' locked line = m: from now on using them shows COM line m and they stay shut (the reverse of `unlock`). A word Armored-CoreR's runner already has; here it stands for a film's `1008` command, written after the `cutscene` action so that an engine that skips the film still locks the doors (m16, m6, m18) | film command `1008` (§3.8): params byte +6 |
 | `{"respawn_off": [n…]}` | clear placement flag 0x10 (stop respawning) | m2 |
 | `{"remove_point": p}` | remove event point p | |
 | `{"give_part": i}` | add one of inventory part i | `0x8009090C` |
 | `{"raven_beaten": rank}` | mark arena-0 rank `rank` as beaten in a mission (owner rule: removed from the arena list until the game's end, not an arena win) | `0x800907D0` |
 | `{"hold_controls": t}` | ignore the pad for t ticks | m10 |
-| `{"fade": {"ticks": t, "to": "black" \| "white"}}` | screen fade (`"from": "black"`: from black to clear, m4's fade-in after its film) | m4, m18, m19 |
+| `{"fade": {"ticks": t, "to": "black" \| "white"}}` | screen fade (`"from": "black"` / `"from": "white"`: from that colour to clear; m4's fade-in after its film is from white, the film's additive fade register, as ACR read 2026-12-07) | m4, m18, m19 |
 | `{"break_sections": [s…]}` | send map sections s a hit of 10,000 (message 0x8000): breakables break (and become their wrecks, or go) | m4 `0x800A3C9C` |
 | `{"keep_alive": n}` | placement n's object stays at AP 0 without dying (+0x49 = 255). On the disc the hook writes it on the pass it sees AP 0 (m17 `0x800A2038`–`0x800A2044`). An engine whose units die on the hit itself must mark the placement before that hit: Armored-CoreR marks every placement a `keep_alive` names when it is made (`unit.keep`, ACR PR #343) | m17 |
 | `{"freeze": [n…]}` | placement n's object stops for good: its five routines (object +0x54 … +0x64) are cleared, so it neither thinks, moves nor fires; a cutscene may still move it | m14 `0x800A24F4`; m11 `0x800A1ECC` does the same for its intro, then gives the routines back |
+| `{"unfreeze": [n…]}` | placement n's type handler is run again: the five routines a `freeze` cleared (object +0x54 … +0x64) come back, so it thinks, moves and fires as made. There is no other switch (`last-seven-needs.md`, "how the bosses start fighting"). An engine that skips the film between the two can skip both | m16 door step `0x800A3C0C`–`0x800A3CA0` (placement 30), m19 control step `0x800A6E14`–`0x800A6E6C` (placement 4); m11 does the same after its intro |
+| `{"fall": {"model": k, "from_point": a, "to_point": b, "speed": v, "ticks": t}}` | fly extra map model k (map file's front block, model slot 72 + n) on the line from point a to point b at v a pass, for t passes: what m4's intro film hook does with the meteorite (launched at film tick 150 from point 6 toward point 5 at 128 a pass). A word Armored-CoreR added (its `docs/missions/RUNNER.md`, 2026-12-07) when it stopped skipping that film; taken back here with ACR's m4 spec on 2026-12-17 | m4 film 0 hook `0x800A3AB4` → `0x800A39CC` |
 | `{"streaks": {"from_points": [p…], "at": "player", "shot": "D", "row": r, "hit": {"flags", "attack", "impact"}, "reach": d}}` | one shot from each point toward the player's position: the engine's shot spawner of that family and table row (look, speed, spread), the given hit record, no owner | m14 `0x800A2564` → `0x8008ECD4` |
 | `{"note": "..."}` | something the code does that no action covers yet (left for chat 3 to decide) | |
 
@@ -189,7 +192,7 @@ them (m1: the fall, then the hull, then the win; `0x800A6764`–`0x800A6824`).
 - `cutscenes`: every cutscene the mission plays, with the flags in words (§3.8) and which event plays it; where
   read, also what an engine that skips it must still do: `"takes"` (placements it makes), `"radio"` (lines it
   shows) and `"sections"` (commands it sends), each with its tick (§3.8). Also, where read: `"moves"` (what its
-  objects track does to a placement: `put_at_point`, `rotation`, `key_to_point`, `anim`, each with its tick; an
+  objects track does to a placement: `put_at_point`, `put_at` ([x, y, z]), `rotation`, `key_to_point`, `anim`, each with its tick; an
   engine that skips it leaves the placement where the last key goes) and `"hook_does"` (what the cutscene's
   per-tick hook does at which tick, as actions; m14).
 - `effects`: ambient / scripted effects the mission adds (smoke from wrecks, burning, sparks). Owner decision:
@@ -225,7 +228,9 @@ this sequence (m15).
 ### 3.2 Player start `guess`
 Placement **0** (type 0, with a facing) is the player's drop: ACR found it sits on the floor facing along the
 map on 15 of 20 maps, and every cutscene that films the player "takes" placement 0. The engine line that reads
-it was not found. A start may also name **`"rides_lift": s`** (m1): placement 0 stands on lift section s, which a
+it was not found. **Checked on all 20 maps (2026-12-17):** placement 0 stands inside a section that has a handler on
+only three: m1 (lift 58), m6 (the transport, section 151, `"rides_section"`) and m19 (lift 221); on the other 17
+the start is plain floor. A start may also name **`"rides_lift": s`** (m1): placement 0 stands on lift section s, which a
 cutscene raises before the fight (§3.8); an engine that skips the cutscene must carry the player up with it.
 Placements 1–3 (type 0) are camera / cutscene positions (cutscene command `0x8001 n` reads a
 placement's position) `code`. The engine never spawns placements 0–3 (`0x8007ECEC` refuses records below 4) `code`.
@@ -335,8 +340,59 @@ half; the "takes" list is a plain word scan, so treat it as a hint).
 An engine may **skip** cutscenes, but it must still do what they change: objects they take (made / moved),
 sections they command (`1008` / `1009`), radio they show (`1004 n`). The spec lists those per cutscene where read:
 `"radio": [{"tick": t, "line": n}]` and `"sections": [{"tick": t, "section": s, "cmd": k}]` (chat 4g, m1). A
-player start may name `"rides_lift": s`: the player stands on that lift, which a cutscene raises before the fight.
+player start may name `"rides_lift": s`: the player stands on that lift, which a cutscene raises before the fight. m6 has the
+same with a platform that travels: `"rides_section": 151`, with the platform's move records under its gimmick
+(`records`: velocity, change of velocity a tick and ticks per key).
 A `ship` gimmick may carry `"steer"` (m1: the hook steers the cruiser alongside the submarine).
+
+**Command table (interpreter `0x80091D88`, MoA FDAT 207 + 0x40FB0, read 2026-12-17; counts are the u16 words
+that follow the command word).** Any command word below 0x20 also sets that bit in the cutscene's flag word, so the
+bare words 0x10 to 0x17 seen in tracks are flags (bits 16 to 23) with no arguments. The flag word is the track's own
+(track record +0x14) and is cleared only when the track starts its next batch of commands, so a flag holds through
+the wait that follows it; the player acts on the flags every tick (`0x80093224`-`0x800934B4`, FDAT 207 + 0x4244C):
+
+| Word | Args | Does |
+|---|---|---|
+| `10` | 0 | the effect records keep running: each live one's own routine is called every tick (`0x8008DACC`) |
+| `11` | 0 | the 128 map points' routines are called every tick (`0x800792B8`) |
+| `12` | 0 | every map section's step routine is called every tick (`0x80078D04`): doors and lifts move during the film. That is why a track that sends a `1009` command carries `12` beside it (m1's lift, m16's door) |
+| `13` | 0 | M+0x0C gets bit 0x400, then `0x8007F6A4`: the fight-held bit the start sequence also sets (§3.1) |
+| `14` | 0 | the track's subject is put on the floor under it (floor query `0x800779B8` in a box 50 each side, from 200 above to 4,096 below; its y becomes the floor's) |
+| `15` | 0 | fade out: the screen fade bytes (`0x801BA7C0`…, mode byte 2) rise 8 a tick to 255 and the sound level (`0x80044203`) falls 4 a tick, while the track's wait has fewer than 34 ticks left (the two fades were read quickly: which counter each tests was not double-checked) |
+| `16` | 0 | fade in: full (255, mode 2, sound 0) on the first tick of the wait that follows, then down 8 a tick and the sound up 4 a tick; clear at its tick 33 |
+| `17` | 0 | M+0x0C gets bit 0x8000, then `0x8007F6A4` |
+| `0` / `2` | 3 | position / rotation key (`8000 n 0` = toward map point n; `8001 n 0` = placement n's spot; plain x y z otherwise) |
+| `8` / `9` | 3 | set the taken object's animation (`0x80054AC8`) |
+| `A` | 6 by the code | a second animation form: one word whose place in the track is kept, a byte to object +0x6D, words to +0x84, +0x7E, +0x80, +0x82. **Quirk:** the two films that use it (m14, m17) write only `A n FF FFFF` as the last thing in the track, with no end word after it, so by the code the reader takes the next track's first words as the remaining arguments. A decoder should stop a track at `A n FF FFFF` |
+| `B` | 0 | clears flag bits 8 and 9, calls `0x80091CA0` |
+| `C`, `D` | 3 | further keys (kept at track +0x1E / +0x24; meaning not read) |
+| `E` | 7 | a sound (first argument the sound number: `E B5 …` = 181, the ship engine) |
+| `F` | 1 + 2n | n, then n pairs (not read) |
+| `18` | 1 | object +0x84 = argument, +0x7E…+0x82 cleared. m0's last use is `18 FFFF` at the very end of its track with no end word after it (same quirk as `A`): stop there |
+| `1000 n` | 1 | the track's subject = record n of the 36-byte table at `0x801F8E8C` (camera tracks start with `1000 1`) |
+| `1001` / `1002` | 3 | put at a spot / set rotation at once. Position operands (`0x800920E8`): `8000 n 0` map point n; `8001 n 0` placement n's spot (its record, made or not); `8004 0 0` where the game's camera stood and `8005 0 0` what it aimed at (as `100E 1` saved them); anything else is x, y, z as written. When the subject is the player's object the put also stands the player still (action bytes +0x45 / +0x4A and routine +0x54 cleared, pad words cleared). Rotation operands (`0x80092344`): `8000 n` map point n's own angles; `8002 n` turned to face map point n; `8003 n` turned to face placement n's object; `8007 n` the same with only the turn kept (the other two angles 0); anything else is the three angles as written (`0x80014F28` works the facing out) |
+| `1003 n` | 1 | take placement n (make its object if needed) |
+| `1004 n` | 1 | radio line n (`0x80058B1C(0, 0, n)`) |
+| `1005` | 0 | sets bit 15 of +0x32 on every live object of the 16 slots (the cutscene mark §3.8 speaks of; taken as "everything not taken stays out of the film") |
+| `1006` | 0 | puts away all 256 effect records (shots in flight) for the film: their kind word is saved in the track and set to -2, and given back at the track's end |
+| `1007 n` | 1 | music track n (`0x80053CA0`) |
+| `1008 c s v` | 3 | for c sections from s: params byte +6 = v. On a door that byte is its **locked COM line** (§5 `door`: 0 = unlocked), so `1008 1 24 159` **locks door 24 with line 159**; 159 and 161 are the two values the films write. (Read as "animation frame" before 2026-12-17, in ACR's map 6 notes and in spec m18: it is the lock) |
+| `1009 c s k` | 3 | for c sections from s: command 0x8200 + k to the section's handler; **a section with no handler ignores it** (m6's `1009 1 5B 1`) |
+| `100A n` | 1 | ask for the mission end with code n & 0x7FFF (`0x80052490`); bit 15 also sets M+0x10 = 1 |
+| `100B n v` | 2 | map point n's word +0x1C = v, then `0x80078D70` |
+| `100C n` | 1 | placement n: record flag 0x40 set and, if its object is made, **the object is removed** (`0x8007ED68`) |
+| `100D k n dx dy dz` | 5 | the track follows something, plus an offset: k = 0 placement n's object (only if it is made), k = 1 map point n (`0x80092284`). On a camera or look-at track this is what the camera sits on or aims at, so a placement number after `100D` is not a "take" |
+| `100E n` | 1 | n = 1: the game's camera as it stood is kept for this track (copied into the mission camera block `0x801EAA28`); 0: back to the script's camera (read in part) |
+| `FFF0 n` | 1 | wait n ticks |
+| `FFFF` | 0 | end of track |
+
+`tools/mapping/missions/moa_film_dump.py --disc <unpacked MoA disc> [--missions …] [--brief]` lists any film this
+way from a player's own disc (screen output only; all 20 maps' films decode with no unknown word).
+
+The tick of a command = the sum of the `FFF0` waits before it. `2 8003 n 0` (m6, m0) is a rotation key
+toward placement n's object. `1001 8001 n 0` on an objects track puts the object on placement n's spot (m16 does this to the player); a spec
+writes it as the move `"put_at": [x, y, z]` (the word Armored-CoreR's runner already reads, from m4) with
+`"put_at_placement": n` beside it as the source.
 
 ### 3.9 Clock `code`
 `0x80090FD8(ticks, code, message)`: counts down one per engine pass while the fight runs and the player is
@@ -381,11 +437,11 @@ names `guess`. Angles in 4,096ths of a turn, ranges in world units. "Read" = the
 | `turret-b` | range = object +0x104 (per placement); −708…+1,024; ±2,048 | 32 / 16 | **checked line by line (§8a)**: line of sight every 10 ticks, 1 shot then 30 ticks, first shot after 20 ticks | 8:2, 10:2 |
 | `flyer-indoor` (was `walker-10000`) | 10,000; ±512; ±512 (both weapons) | 32 | **read (§8d): it flies** 128–384 above the floor, 60 a tick. Every 101 ticks a coin flip swaps gun mode (5 shots one every 2 ticks, then 10) and energy mode (faces the player, 3 shots one every 2 ticks, then 30); read line by line in §8e (chat 4s) | 9:2, 10:1 |
 | `enemy-ac` | from its weapon table | — | **read (chat 2): `enemy-ac.md`**. No bytecode: a 1,348-byte parameter record at object +0x110 played by a shared library that is in every module: every 16 ticks dice for mode → move set → action (command codes: walk / boost / fly in 8 directions, jump), weapon dice, per-tick aim and fire with lead. **Its weapons fire the player's weapon shots**: the record's shot code is a player weapon's model number (chat 4j, `enemy-ac.md` §12) | see §4.1 |
-| `vehicle` | — | 96 a tick | drives a route of event points (m7, m13), see `missions.md` "Routes" | 7:3, 13:2 |
+| `vehicle` | — | 96 a pass, each of its three angles | **read (2026-12-10, `last-seven-needs.md`)**: follows the floor, moves straight toward its point at **24 units a pass (m7 car) / 16 (m13 trucks)** (velocity 0x600 / 0x400 in 64ths, re-read 2026-12-17), its model turning toward the point; the next point is the point record's link byte +0x28; link 0 = route end = the mission's event hook called with 0. Recipe: §7.2 | 7:3, 13:2 |
 | `aim-marker` | — | — | **read (chat 4g)**: no model, no routines, the player's team: what mission 1's picker aims at besides the player (the submarine) | 1:6 |
 | `carrier` | — | — | **read (2026-12-07)**: the drop ship. No weapons; plays a key table (16 bytes a key: movement, length in passes, action, line index, angles, sound, animation): action 1 lowers what it carries, action 2 lets go, then it flies off and removes itself past ±32,000 (so it never blocks "everything destroyed"). Brings the player in m3, m5 and m13 (`player.drop`, §3.1); m3's type 2 brings Toll-Keeper the same way | 3:1, 3:2, 5:4, 13:4 |
 | `prop` | — | — | no weapons; may be a one-hit target (AP 1) or scenery | 0:1, 0:3, 1:4, 1:5, 3:1, 3:2, 5:4, 6:4, 7:1, 8:4, 10:3, 13:4, 16:4, 17:3 |
-| `emitter-3` (was `other`) | none | — | **read (§8a)**: never aims; fires along its three muzzles in turn at tick 0, 50, 100 of a 176-tick cycle (MoA-only shot kind, attack 1,000) | 7:2 |
+| `emitter-3` (was `other`) | none | — | **read (§8a)**: never aims; fires along its three muzzles in turn at tick 0, 50, 100 of a 176-tick cycle (a floating mine: the WRR-10 mine's code, second record, `last-seven-needs.md`; attack 1,000) | 7:2 |
 
 A unit entry may carry `"rules"` (where its behaviour is written up) and `"was"` (its kind name before chat 2b).
 
@@ -434,7 +490,7 @@ Grouped by identical code across the 20 modules (signature of the handler and th
 | `door` | 0:0, 1:0, 2:0, 5:0, 6:0, 7:0, 9:0, 14:0, 16:0, 18:0, 19:0 | sliding door. Params (bytes): +6 locked COM line (0 = unlocked), +8 / +9 open / close sound, +0x0A stays open, **+0x0B = 1 automatic** (opens when the player's box overlaps the door's, exe `0x80012BAC`), else opens on "use" (message 0x8100). Opening clears section flag 0x100 (solid). Controller state 1 = opening. Commands 0x8200 + 0 open / 1 open and unlock / 2 close state |
 | `breakable` | 0:1; 2:1, 12:0, **11:0** (same code as each other, close to 0:1; 11:0 compared instruction for instruction in chat 4j: 13 structures of 5,000, no event, no wreck) | breakable structure: param u16 +0 = HP; shots (message 0x8000) take the hit's damage; at 0 it explodes and is either swapped for a wreck (param +0x10) or removed; then runs the stored event at param +6 (kind, a, u16 b, c, d) through the dispatcher (§3.7). **Kind 1 only unlocks** (`0x80090990`: shows line c, clears the locked line of a doors from b; it sends no door command, so the doors stay shut until used): m0's device (a 2, b 153, c 160), m2's gate locks 69 → 141 and 70 → 72. **Kind 9 calls the mission's hook with b**: m2's production line 143 (b 0). `code` (m0, m2; chat 4b) |
 | `lift` | 1:1, 5:1, 7:1, 9:1, 16:1, 18:1, 19:1 | elevator: a section that moves between two heights in steps when used (0x8100) or commanded (0x8200), carrying what stands on it; plays its sound at the ends `code` (m1, shape) |
-| `lift-call` | 7:2, 16:2, 18:2 | switch: when the player uses it, calls the lift in its first linked section `code` (m7) |
+| `lift-call` | 7:2, 16:2, 18:2 | switch: when the player uses it, calls the lift in its first linked section `code` (m7). **The toggle it calls** (read 2026-12-17 in m16, `0x800A3818`; the same routine, compared with call targets masked, sits in modules 1, 5, 7 (`0x800A39C4`), 9, 16, 18 and 19): the linked lift or door at rest (controller +0x12 = 0) has its state byte (controller +0x10) flipped, with a sound; one that is moving is flipped back only while controller word +0x18 is under half the distance left to the end it is heading for, otherwise the press does nothing |
 | `sub-hull` | 1:3 (sections 54, 55, 56) | the submarine's hull in three pieces, 30,000 each (handler `0x800A51B8`): a hit takes its damage off data word +0; at 0 or less the word becomes 0xFFFF and the piece is swapped for its wreck record, which is itself: **it stays, solid** (`"broken": "stays"`, §2.2). Section type 0x30, so sight lines pass it (§3.10). Mission 1's hook then makes the explosions and smoke; only the loss of 56 fails the mission `code` (chats 4g, 4i) |
 | one-off | 1:2 (the two ships; mission 1's hook steers them, §2.2 `"steer"`; the handler itself is read only in ACR's notes), 3:0, 4:0, 6:1, 6:2 (the deck nodes 132 / 133), 7:3, 10:0, 16:3 | not read |
 
@@ -464,3 +520,113 @@ Block numbers count from the first block after MoA's extra chunk (as `missions.m
 - Event point fields: disc +0x0E is the point's **map section** (the class 60/61 smoke points in m15 test it).
   For points with no events (classes 253, 254) the event bytes can hold an editor label in ASCII (m0 point 4)
   `data`.
+
+## 7. The seven missions Armored-CoreR does not play yet (3, 5, 6, 7, 13, 16, 19) — 2026-12-17
+
+All seven specs are `full` here. ACR's `main` (2026-12-16) still carries their **outline** copies in
+`data/missions/moa/`. This section is the work list for making each one playable from its spec: what ACR's own
+checker (`acr-mspec-check`, built from ACR `main` and run on these seven specs on 2026-12-17) says the runner
+lacks, and where each missing piece is written up. Nothing here was re-read from the disc today except where a
+line says so; each row names the page that did the reading.
+
+Disc locations: mission m's module is `FDAT.T` entry 5m, file offset = address − `0x800A0DD0`; its map is entry
+5m + 4. Engine addresses (`0x80050DD8`…`0x800A0DCF`) are MoA's missions engine, entry 207, file offset = address
+− `0x80050DD8`. All MoA US disc 1 (SLUS-01030).
+
+### 7.1 Per mission
+
+| Mission (module) | Checker says the runner lacks | Also needed (not seen by the checker) | Order of work |
+|---|---|---|---|
+| m16 Eliminate Intruders (FDAT 80) | nothing (with `unfreeze` in the spec it now names that action) | `unfreeze` (§2.4, new today): without it Nineball stays frozen after door 24. Shortest path: skip the `freeze` / `unfreeze` pair together with the film. The film also moves the player into the room and shuts door 24 (spec `cutscenes`, read 2026-12-17) | 1 |
+| m19 Final Mission (FDAT 95) | nothing | `unfreeze` at "control" (20 passes after the radio goes quiet). The boss's own routines are a changed copy of the enemy-AC library (`enemy-ac.md` §9a, 2026-12-17): the ordinary enemy-AC player is right for it on the ground and when hit (it dies at AP 0 like the others); it adds one flying form, an air-move chain, a MOONLIGHT wave on each ground swing, and its body stays standing after the death sequence. Lines 115 to 118 are in the four intro films | 2 |
+| m13 Assault Transports (FDAT 65) | `vehicle`, `flyer-gun-missile`, `carrier` | `player.drop` (§2.5); route end = `hook_event` 0 = "a truck reached the tunnel" | 3 |
+| m5 Enemy Fortress (FDAT 25) | `drone-missile`, `carrier` | `player.drop`; `left_below` is already a runner word. Stalker's film opens hatch 182 / 183, raises him on lift 181 and shows line 99 (spec `cutscenes`) | 4 |
+| m6 Assist Marine Lab (FDAT 30) | `big-mt`, `all_destroyed_except`, `placement_below_y` | Barrel is on the player's side (team 0x101, §4.1). **The player rides in on the transport (section 151) during the opening film**: 10,550 south and 455 down (spec `player.start`, gimmick `records`); the door film walks the player to point 5; lines 100, 35, 36, 153 are in the films | 5 |
+| m7 Retrieve Secret Files (FDAT 35) | `vehicle`, `emitter-3` | the emitter's shot (engine `0x8008E794`) is the **WRR-10 floating mine** with the second mine record (read 2026-12-17); ACR has that mine already, so no stand-in is needed | 6 |
+| m3 Destroy Cannon (FDAT 15) | `carrier`, `flyer-gun-missile`, `show_sections`, `extra_models`, `screen_flash` | `player.drop`; Toll-Keeper's own ship (type 2, 18-byte keys at `0x800AB0F8`) is **not tabled**; `bomb_spot` gimmick; the win's line 153 is in film 2 | 7 |
+
+### 7.2 The missing pieces, each once
+
+| Piece | Used by | What to build | Read in | Still open |
+|---|---|---|---|---|
+| `unfreeze` action | m16, m19 (m11 implied) | run the placement's type handler again; or drop the freeze when the film is skipped | `last-seven-needs.md` "how the bosses start fighting" | none |
+| `carrier` + `player.drop` | m3, m5, m13 | play the 16-byte key table (keys 1-13, values blended over each key's length); action 0 carries the player, 1 lowers (y gains 4, 8, 12 … a pass), 2 lets go = control; removed past ±32,000. m3 / m5 share the keys (let-go about pass 281); m13: key 1 = 140 passes, key 2 = 20 (let-go about 381), lines 92 and 151 | `drop-ship.md` (m3 per-tick `0x800A1600`, m13 `0x800A4378`, key table m13 `0x800AAAD4`) | the +0x49 branch; which animation value is which hatch move. (m13's extra sequence `0x800A409C` is its camera script, decoded 2026-12-17 in `drop-ship.md`: show only) |
+| `vehicle` | m7 (type 3), m13 (type 2) | a "next point" per vehicle, first 6 (m7) / 4 (m13); follow the floor (box 50 either side, 200 above to 4,096 below); move x and z straight toward the point by 24 units a pass (m7 car) or 16 (m13 trucks); turn each angle of the model toward the point by at most 96 a pass (looks only); inside the arrival box (64 on x and z, 72 above to 64 below) take the point's link byte +0x28; link 0 fires the mission's event hook with 0. Hit only while its +0x168 is 0; engine sound 129 | `last-seven-needs.md` "the route vehicle" (drive routine `0x800A2350` in m7; handlers m7 `0x800A2720`, m13 `0x800A30EC`) | read from the disc 2026-12-17; the whole-number multiplier on the step (object byte +0x70, 4 at spawn, cut down by the object's size) is taken as 1 because the route time fits: m13's first truck has 21,500 units to go = 61 s at 16 a pass, and the recomp's converted run (PR #102) saw about 60 s. m7's car: about 36,900 units, about 70 s |
+| `flyer-gun-missile` | m3 type 3, m13 type 1 | free flight 1,000-12,000 high at 120 a pass; gun a shot every pass in 20-shot bursts, 2 passes' wait; then faces the target 10 passes and fires 2 seeking missiles (type 9) | `enemy-units.md` §8d, missiles §9 | none listed |
+| `drone-missile` | m5 type 3 | the `mt-short` frame at 30 a pass; after 20 passes with the target in its box it faces it 10 passes and fires 2 seeking missiles (type 9) | `enemy-units.md` §8b | none listed |
+| `big-mt` | m6 type 1 | the light MT's state / think / hit routines; swaps every 128-255 passes between a 3-shot burst gun and a 3-at-once spread gun (attack 1,000), plus 4 seeking missiles 5 passes apart every 120 passes (type 11). Its entrance routine is show only | `enemy-units.md` §8c (per step `0x800A2784`); entrance `last-seven-needs.md` (`0x800A5F5C`) | none listed |
+| `emitter-3` | m7 type 2 | never aims: a mine along muzzle pairs (0,1), (2,3), (4,5) at step 0, 50, 100 of a 176-step cycle, first cycle 25 steps after it appears. Each mine: level, 24 a step and never slowing, armed after 48 steps, life 1,000, trigger radius about 400, hit record attack 1,000 / impact 4; can be shot | `enemy-units.md` §8a (`0x800A22C4`, `0x800A1F80`); the mine `last-seven-needs.md` (engine `0x8008E794`, record `0x80097EA2`) | the blast's reach |
+| `all_destroyed_except`, `placement_below_y` | m6 | §2.3 (hook `0x800A65BC`, `0x800A686C`) | the spec | none |
+| `show_sections`, `extra_models`, `screen_flash` | m3 | the cannon sequence's look: the module's own routines draw model slots 72-74 from the map's extra chunk (§6; `0x800A44D8`, `0x800A4694`) | the spec's `effects` rules | measured 2026-12-17 from the map file's front block (FDAT 19): **72 and 74 are the same six-sided tube**, 1,342 wide, 1,600 high and 6,000 long (from z 0 back to -6,000; 12 points, 6 side faces), differing only in which part of the texture they show: the beam, in two looks. **73 is a ball of radius 1,000** (62 points, 72 faces): the blast at the muzzle or the hit. Their textures were not looked at |
+
+### 7.3 What the recomp's converted runs add (2026-12-17)
+
+Missions 13, 12, 2, 1, 0 and 15 now run as converted MoA code on Phantasma's engine (ACG1PLUS PRs #97, #100,
+#102, #108; `docs/moa-import.md` on those branches). These runs are the recomp, not the MoA disc, so they
+confirm a spec only where the converted code is the mission's own. Seen there:
+
+- **m13:** the drop-ship intro plays, the three trucks drive their route, take damage, shoot back and can be
+  destroyed; a truck reaching the end of the route ends the mission with no reward (the spec's `escape`). The
+  win path (all trucks down) and the gunship were not played.
+- **m13, do not copy:** its 4 MTs are let go by their drop ships and their object slot is cleared about a second
+  after touching ground. This is an open fault of the conversion (seen before and after the switch-table fix),
+  not a mission rule.
+- **Two MoA-only engine routines** were read to stand them in (PR #102; all seven modules call the first, m3,
+  m7, m13, m16 and m19 the second, `last-seven-needs.md`): the hit level
+  `0x8007B354` (0-5, from the object's max AP at object +0x16C) and the texture scroll starter `0x8005CCF0`
+  (m13 uses kind 1 only). ACR already plays the hit level (its `acr_gen1_battle.c`); the scroll is show only.
+- **Shot hit test `0x800730A4`** (m12, m2; PR #108): MoA has a third check, shots can also hit some flagged
+  effect records (`0x8008E3C0`). The missions only ask "hit or not". An engine that leaves it out loses only
+  shots stopped by those effects.
+- **m1:** the intro film is what raises lift 58 under the player (section commands hatch 57 open, lift 58 up,
+  120 passes); skipped without them the player starts below the sea line and fails at once. ACR already carries
+  these as the cutscene's `sections` (its RUNNER.md, chat 4i); the same trap waits in any mission whose film
+  moves the floor the player stands on.
+- **m12:** the MT step routines are handed out through a switch table; the conversion missed them at first and
+  every MT slid and sank. A reminder for hand readings too: routines reached only from a jump table are live.
+
+### 7.4 The seven missions' door, lift, switch and point routines are the played missions' code (2026-12-17)
+
+Each handler a module names (set-up routine, then the message / step routines it installs) was compared with the
+13 modules ACR already plays: same instructions in a row from the routine's start, with call targets and address
+halves masked (so it is "the same code built at another address", not a byte compare; the count is where the run
+of equal instructions ends, often the routine's end).
+
+| Mission | Handler | Routine | Same as | Equal for |
+|---|---|---|---|---|
+| m5, m7, m16, m19 | section 0 (door) | `0x800A36E8`, `0x800A38BC`, `0x800A2DA4`, `0x800A641C` | m1 `0x800A43C8` | 373 instructions |
+| m5, m7, m16, m19 | section 1 (lift): installs two routines | m5 `0x800A3890` / `0x800A3980`, m7 `0x800A3A64` / `0x800A3B54`, m16 `0x800A2F4C` / `0x800A303C`, m19 `0x800A65C4` / `0x800A66B4` | m1 `0x800A4570` / `0x800A4660` | 267 / 207 |
+| m7, m16 | section 2 (switch): installs | m7 `0x800A3ADC`, m16 `0x800A2FC4` | m1 `0x800A45E8` | 237 |
+| m16 | section 3 (breakable): installs | `0x800A3474` | m1 `0x800A51B8` (the hull pieces' hit handler) | 58 |
+| m6 | section 0 (the deck doors 132 / 133): installs two | `0x800A3FDC` / `0x800A44A0` | m14 `0x800A1628` / `0x800A1AEC` (m14's doors) | 462 / 157 |
+| m6 | section 1 (the transport, section 151) | `0x800A4CA8` | m1 `0x800A4F34` (m1's ship mover: the cruiser) | 219 |
+| m6, m7 | m6 section 2, m7 section 3 (breakables) | `0x800A513C`, `0x800A419C` | m4 `0x800A2D3C` (m4's breakables) | 172 |
+| m3, m5, m6, m13 | point handler (m3: 2, m5: 1, m6: 1, m13: 2) | m3 `0x800A3CB4`, m5 `0x800A3D9C`, m6 `0x800A5254`, m13 `0x800A4B50` | m1 `0x800A56A8` (m1's point handler 3) | 102 |
+| m7 | point 1 | `0x800A42B4` | m1 `0x800A56A8` | 239 |
+| m3, m5, m6, m7, m13 | the routine their other point handler installs | m3 `0x800A3CEC`, m5 `0x800A3DD4`, m6 `0x800A528C`, m7 `0x800A42EC`, m13 `0x800A4B88` | m1 `0x800A56E0` | 88 (m7: 225) |
+| m3 | point 1: installs two | `0x800A3AA8` / `0x800A3B04` | m2 `0x800A32DC` / `0x800A3338` | 75 / 52 |
+| m3 | section 0 (the bomb spots): installs | `0x800A39B4` | nothing in the played missions | its own code, 43 instructions, already read (spec m3, gimmick `bomb_spot`) |
+
+So for doors, lifts, switches, breakables and the event points' boxes the seven need nothing new: they are the
+routines ACR's runner already stands in for on m1, m2, m4 and m14. Two things stand out. **m6's transport runs on
+m1's ship mover** (the cruiser's code) with its own two key records (spec m6, gimmick 151). **m3's bomb-spot
+section handler is the only routine with no twin** in the played missions, and it is short and already read
+(spec m3: used by the player, it fires the mission's event hook once).
+
+**The unit kinds, the same way** (each type's set-up routine followed to the routines it installs; "m12 `…` / 701" =
+equal to that routine of mission 12 for 701 instructions from its start):
+
+| Kind | Where | Installed routines and their twins in the played missions |
+|---|---|---|
+| `mt-7000` | m6 type 2, m13 type 3, m16 type 2 | all four are m12's MT: `0x800A1C24` / 701, `0x800A2290` / 290, `0x800A20A8` / 412, `0x800A24B4` / 153. Nothing new |
+| `big-mt` | m6 type 1 | m12's MT for three of four (`0x800A1C24` / 47 then its own, `0x800A2290` / 253, `0x800A24B4` / 116); the per-step routine `0x800A2784` is its own (as `enemy-units.md` §8c says) |
+| enemy ACs | m3 type 4, m5 type 5, m7 type 5, m16 types 1 and 3 | the enemy-AC library of the played missions (long equal runs, up to 2,906 instructions); m7 type 4 shares m17's `0x800A1898` / 105 |
+| final boss | m19 type 1 | hit routine `0x800A599C` = m0's library hit `0x800A6D44` / 211; state and think equal the library's only for their first 17 / 25 instructions (the changed copy, `enemy-ac.md` §9a); `0x800A392C` its own |
+| `flyer-gun-missile` | m3 type 3, m13 type 1 | two of four are m1's (`0x800A20E0` / 33, `0x800A2BEC` / 58); the other two (m3 `0x800A34EC`, `0x800A30BC`; m13 `0x800A28A4`, `0x800A2474`) have no twin |
+| `drone-missile` | m5 type 3 | `0x800A262C` = m2's `0x800A1B7C` / 155; `0x800A22F8` and `0x800A23F0` have no twin |
+| `turret-burst`, `turret-single`, `emitter-3` | m5 types 1 and 2, m7 type 2 | one routine each is m1's (`0x800A3430` / 23 and 51; `0x800A3938` / 36); the others have no twin |
+| `vehicle` | m7 type 3, m13 type 2 | two short routines equal m0's (`0x800A1600` / 33, `0x800A1648` / 15); the two that drive the route (m7 `0x800A25F0`, `0x800A2640`; m13 `0x800A2FBC`, `0x800A300C`) have no twin |
+| `carrier` | m3 types 1 and 2, m5 type 4, m13 type 4 | no twin in the played missions (none of them has a drop ship). m3 type 1, m5 and m13 open alike (67 equal instructions between m3 and m5); m3 type 2 (Toll-Keeper's ship) is separate |
+
+A short equal run (under about 40 instructions) can be a shared opening rather than a shared routine; the long runs
+are the safe ones.
