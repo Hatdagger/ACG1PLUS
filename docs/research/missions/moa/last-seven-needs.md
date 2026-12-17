@@ -52,8 +52,9 @@ are the same code; only the starting point and the speed differ.
     takes that floor's height;
   - it turns toward the point: the direction to the point is worked out and each of its three angles turns toward
     it by at most **96 a pass**;
-  - it drives along its facing: the mover gets a speed of **0x600 (1,536)** for the car and **0x400 (1,024)**
-    for the trucks, in the mover's units (the distance a pass was not measured);
+  - it moves **straight toward the point, not along its facing** (re-read 2026-12-17, below): the speed is
+    **0x600 (1,536)** for the car and **0x400 (1,024)** for the trucks, in 64ths of a unit, so **24 units a pass
+    for the car and 16 for the trucks** (528 and 352 a second at 22 passes);
   - it plays its engine sound (129) at its position (volume 100, heard from 8,000 to 8,500);
   - **arrival:** when it is within 64 of the point on x and z and between 72 above and 64 below it, the next point
     is the point record's link byte (+0x28). Link 0 = the end of the route: the mission's event routine is called
@@ -63,9 +64,28 @@ are the same code; only the starting point and the speed differ.
 - The helpers after the handler (`0x800A27D8`-`0x800A2B1C`) and `0x800A2B20` belong to m7's guard MTs (type 4),
   not to the car.
 
-**For an engine:** keep a "next point" per vehicle, starting at 6 (m7) or 4 (m13); turn toward it at 96 a pass on
-each angle; drive forward at the vehicle's speed; follow the floor; when inside the arrival box take the point's
-link; at link 0 fire the mission's escape event.
+**The speed, read from the disc on 2026-12-17** (corrects "drives along its facing" and fills in "the distance a
+pass was not measured"):
+- The drive routine hands the boot program's `0x80014714(vector, speed, out)` the **difference point − vehicle**
+  (x, y, z, built at `0x800A2404`-`0x800A2450`), the speed (`0x800A2490`: 0x600; m13 `0x800A2E54`: 0x400) and
+  object +0xD4 as the place for the answer. That routine (MoA `SLUS_010.30` file +0x3F14) makes the vector one
+  unit long (`0x80028FD4`) and multiplies each part by the speed (>> 12). So object +0xD4 … +0xD8 is a velocity of
+  that length **pointing at the next point**. The three angle turns (96 a pass) only turn the model.
+- The engine mover `0x8007CEBC` (FDAT 207 +0x2C0E4) takes the velocity's x and z parts **divided by 64** (`sll 16`,
+  `sra 22` at `0x8007CF28` / `0x8007CF40`) as this pass's step. The y part is not used for the step: height comes
+  from the floor snap above. This is the same rule as the drones' "2,000 in 64ths = 31 a step" (`enemy-units.md`
+  §4a).
+- `0x800541C0` then scales the step by a whole number: object byte +0x70, lowered so that no part of the step is
+  longer than three quarters of the object's size words (+0x28 for x / z, +0x2A for y). **Not read:** what sets
+  byte +0x70 for a vehicle. The drones' 31 a step takes it as 1; if it is more, the vehicles are that many times
+  faster. A wall met on the way sends message 5 ("blocked"), as for the drones.
+- On a slope the x / z part of a unit vector is a little under 1, so the ground speed drops slightly (a 3-D
+  aim at a point above or below).
+
+**For an engine:** keep a "next point" per vehicle, starting at 6 (m7) or 4 (m13); each pass move x and z toward
+the point by 24 (car) or 16 (truck) units, shortened by the slope as above; follow the floor; turn the model
+toward the point at 96 a pass on each angle; when inside the arrival box take the point's link; at link 0 fire
+the mission's escape event.
 
 ## m16 / m19: how the bosses start fighting
 
