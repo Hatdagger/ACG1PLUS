@@ -599,7 +599,7 @@
  "unsure": [
   "Player start: placement 0 (guess).",
   "Condition all_destroyed_except and placement_below_y are new words for this spec (the hook's own tests); ACR needs them or a stand-in.",
-  "Section 151's mover (handler 1, records 0x800AD738 / 0x800AD794) not read.",
+  "Section 151 (a platform about 1,560 x 2,300 whose box at load surrounds the player's start: the player's transport, guess) is moved by key records: 0x800A5BBC(section, k) starts record 0 (0x800AD738) for k = 0 or record 1 (0x800AD794) for k = 1, both stepped by 0x800A5A74; k = 2 sets the stepper 0x800A59C8; 0x800A56E4 stops it. The opening starts record 0; the second ending's film hook starts record 1 once Barrel stands on it. The records' keys and the two steppers were not read (2026-12-17).",
   "Cutscene hooks 0x800A5F3C, 0x800A6174, 0x800A63FC read 2026-12-17 (see cutscenes' hook_does); the large MT's per-tick 0x800A5F5C not read.",
   "Door params +0x0A values 4 and 3: meanings not read. Object byte +0x42 looks like a water mark: the player gets 0x20 under water, and film 3's hook gives the large MT 0x10 while it is under the sea line; what the engine does with it was not read.",
   "Line 123 and the Raven call happen twice on the pass Barrel falls (read so; harmless on the disc, an engine copy should do them once).",
