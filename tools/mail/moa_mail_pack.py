@@ -9,9 +9,11 @@ CONTENT/mail/ and is game data: it stays on the player's PC and never goes in th
 
 What it writes (game/acg_mail.c reads it):
   mail.txt          "acg1plus-mail 2", then one line per MoA mail:
-                    <slot> <group> <kind> <value> subject=<file> page=<file>... [gift_credits=N] [gift_part=I]
+                    <slot> <group> <kind> <value> subject=<file> page=<file>... [picture=<file>]...
+                    [gift_credits=N] [gift_part=I]
   moa-sNN.bin       the mail's subject, 32 bytes as on the disc (MIS.T 386 +0x40 + 32n)
   moa-pNNN.bin      one text page, 2,048 bytes = MIS.T entry NNN (387 ...)
+  moa-iNNN.bin      one mail picture (a TIM, 12,288 bytes) = MIS.T entry NNN (407, 408)
   earned.txt        Phantasma owned-part indexes that must never be in the shop on a new game (earned parts)
 
 Choices (mail-earned-parts-pp.md §4a, each easy to change):
@@ -19,7 +21,8 @@ Choices (mail-earned-parts-pp.md §4a, each easy to change):
   - MoA's mails are all timed by its story chapter (kind 0). Phantasma's chapter means something else, so they
     get kind 4 = "MoA chapter": due once that many MoA missions are completed (the game never delivers kind 4;
     acg_mail.c does). MoA's own extra waits on arena rank (chapters 14-21) are not copied.
-  - Pictures (MoA mails 3 and 9) are left out for now: Phantasma's mail picture loader is not hooked yet.
+  - Pictures (MoA mails 3 and 9, "Arena Registration" and "Promotion") come along: Phantasma's mail screen still
+    has MoA's picture code, and acg_mail.c feeds it our picture. Picture n goes with page n.
   - Gifts: MoA's chapter 5 and 14 results give 50,000 credits and a part each (missions.md "Mission results and
     chapters"). They ride on the two mails that arrive at that moment (Arena Registration, Promotion) as
     gift_credits. The parts (LS-1000W, WG-RF/E) are added only with --with-part-gifts, once MoA's parts are in
@@ -61,7 +64,7 @@ def main():
     out = os.path.join(a.out, 'mail')
     os.makedirs(out, exist_ok=True)
     lines = ['acg1plus-mail 2', '# Master of Arena mail, made by tools/mail/moa_mail_pack.py from your own disc.',
-             '# slot group kind value subject=FILE page=FILE... [gift_credits=N] [gift_part=INDEX]']
+             '# slot group kind value subject=FILE page=FILE... [picture=FILE]... [gift_credits=N] [gift_part=INDEX]']
     gifts_given = set()
     count = 0
     for n in range(32):
@@ -88,8 +91,19 @@ def main():
             pname = 'moa-p%03d.bin' % entry
             open(os.path.join(out, pname), 'wb').write(data)
             words.append('page=' + pname)
-        if any(p >= 0 for p in rec[:8]):
-            print('mail %d: its picture is left out for now' % n)
+        picts = list(rec[:8])
+        while picts and picts[-1] < 0:
+            picts.pop()
+        if any(p < 0 for p in picts):
+            sys.exit('mail %d: a picture after a page with none (%r); acg_mail.c pairs them in order' % (n, rec[:8]))
+        for p in picts:
+            entry = PAGE_BASE + p
+            data = open(os.path.join(misdir, '%03d.bin' % entry), 'rb').read()
+            if len(data) > 20480 or data[:1] != b'\x10':
+                sys.exit('MIS.T %d: not a TIM picture of at most 20,480 bytes' % entry)
+            iname = 'moa-i%03d.bin' % entry
+            open(os.path.join(out, iname), 'wb').write(data)
+            words.append('picture=' + iname)
         if value in GIFTS and value not in gifts_given:
             credits, part = GIFTS[value]
             gifts_given.add(value)
