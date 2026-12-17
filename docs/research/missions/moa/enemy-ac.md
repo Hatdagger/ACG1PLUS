@@ -285,7 +285,8 @@ instruction shape (addresses masked), then the differences were read where marke
 | Boss routine | Library twin (offset) | Instructions | Result |
 |---|---|---|---|
 | **hit `0x800A599C`** | +0x3CC0 | 208 / 208 | **the same routine** (two address words differ: they name library movers). So the boss is hit, pushed, knocked into the air and **starts dying at AP 0 (`0x8007B024`) like every enemy AC**: it is not kept alive. The hook then counts 72 passes to the win |
-| waypoint pick `0x800A2034`, gun `0x800A2FA8`, `0x800A1D60`, `0x800A1E6C`, `0x800A3470`, `0x800A3A8C`, `0x800A3FF8` | +0x1920, +0x2FC8, +0x164C, +0x1758, +0x380C, +0x41D4, +0x0000 | equal | the same |
+| waypoint pick `0x800A2034`, gun `0x800A2FA8`, `0x800A1D60`, `0x800A1E6C`, `0x800A3A8C`, `0x800A3FF8` | +0x1920, +0x2FC8, +0x164C, +0x1758, +0x41D4, +0x0000 | equal | the same |
+| death routine `0x800A3470` with its own sequence `0x800A334C` | +0x380C (which calls the engine's `0x8007B0D8`) | 22 / 22; 73 own | read, below (per tick) |
 | command issuer `0x800A2440`, walk mover `0x800A394C` | +0x1DCC, +0x409C | 145 / 143, 80 / 78 | read: where the library tests for the take-off animation 0x16, these also accept the boss's 0x2D (`0x800A2538`, `0x800A3998`). Nothing else |
 | **per tick `0x800A34C8`** | +0x3864 | 281 / 279 | read, below: the end of its death, and two more flames |
 | weapon aim `0x800A2D50` | +0x2564 | 150 / 162 | read: the library writes the aim angles (object +0x7E … +0x82) one of two ways by the weapon entry's first word (`0x800A9698`); the boss always writes them the first way (+0x7E, +0x80 = 0, +0x82 = −angle, `0x800A2F48`). What the two ways mean was not followed |
@@ -359,7 +360,15 @@ object +0x138) is skipped for the boss (`0x800A2B0C`); how its move set changes 
   mover of its own (none matched the library's +0x1198), so no wave was found for the air swing.
 
 **Per tick** (`0x800A34C8`):
-- *The end of its death.* Dying (+0x49 ≠ 255), the library runs the death sequence and then **removes the
+- *Its death is its own.* Dying (+0x49 ≠ 255), the library's death routine (+0x380C) makes dust at the feet and
+  then runs the engine's death sequence (`0x8007B0D8`). The boss's copy (`0x800A3470`) makes the same dust and
+  then runs **a routine of its own, `0x800A334C`**: while +0x49 counts down by one a pass, every second pass an
+  explosion at a random spot on the body (x and z within ± its +0x72, up to its +0x74 high; `0x8008CA14` and
+  `0x8008D56C` with the numbers of the death table row), and every fourth pass a sound (table row +0x1A, heard
+  from 16,000 / 18,000). No final blast: when +0x49 reaches 0 it is over. The hit routine hands the start of dying 60 for this
+  record (its +0x4B is 0: the first of the two values); if that is the count (`guess`), the explosions last 60
+  passes and the hook's win comes 12 passes after them.
+- *The end of its death.* When the sequence is over the library **removes the
   object** (`0x8007EE04`, library `0x800AA840`). The boss's copy instead gives it command 0 (stand) through its
   issuer and clears its think routine (+0x5C = 0) (`0x800A356C`-`0x800A357C`): **the dead boss stays on the map,
   standing**, while the hook counts its 72 passes to the win.
@@ -369,7 +378,8 @@ object +0x138) is skipped for the boss (`0x800A2B0C`); how its move set changes 
 **For an engine (Armored-CoreR):** play the final boss with the ordinary enemy-AC player and its record; that
 is right for the hit, the gun, the waypoints and everything on the ground as far as read. Add: one flying
 animation set (0x2D / 0x2F / 0x2E), the air-move chain above while airborne, a MOONLIGHT wave on each ground
-swing, the body left standing at the end, and the all-19 movement numbers. It also reacts to every shot fired at it
+swing, its own death (small explosions all over it, no final blast, the body left standing), and the all-19
+movement numbers. It also reacts to every shot fired at it
 (the library: 30 %). Every difference between the two copies is now accounted for except the meaning of
 the aim's two ways and of command 0x61; none of it was watched in play.
 
