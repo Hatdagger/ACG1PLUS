@@ -47,6 +47,8 @@
 #define RA_COMMON       0x8004DB88u   /* loader(2, 200, buffer) */
 #define RA_CODE         0x8004DD28u   /* loader(2, 5 * M+0, 0x80097A38) */
 #define RA_MAP          0x8004DD48u   /* loader(2, 5 * M+0 + 4, buffer) */
+#define RA_LOADING_PIC  0x80012B58u   /* exe 0x80012B04(n): loader(1, n, buffer), the loading picture */
+#define RTIM_COUNT      63u           /* pictures in Phantasma's RTIM */
 
 #define MODULE_BASE     0x800490D0u   /* engines and the menu load here */
 #define RA_LOAD_PICTURE 0x80012B50u   /* boot loop: loading picture 0x80012B04, before the menu or an engine */
@@ -132,7 +134,7 @@ const char* acg_content_dir(void)
     return s_content;
 }
 
-#define MAX_PACK_FILES 512
+#define MAX_PACK_FILES 1024   /* missions, maps, pictures, 480 briefing pages */
 static struct { char name[24]; uint32_t size; } s_pack[MAX_PACK_FILES];
 static int s_pack_count = -1;
 static int s_test_slot = -1;
@@ -196,6 +198,11 @@ static int pack_has(const char* name, uint32_t* size)
     return 0;
 }
 
+int acg_ac1_pack_file(const char* name, uint32_t* size)
+{
+    return acg_ac1_pack_ready() && pack_has(name, size);
+}
+
 /* ---- 1. file loads ---------------------------------------------------------------------------------------- */
 
 static int loader(struct CPUState* cpu)
@@ -206,6 +213,15 @@ static int loader(struct CPUState* cpu)
      * code and the map come after it, so they must leave the window open). */
     acg_ac1_window_sync(ra == RA_LOAD_PICTURE || cpu->gpr[6] == MODULE_BASE || ra == RA_RTIM);
     if (acg_stage_files_load(cpu)) return 1;     /* extra fight stages (acg_stage_files.c), same loader */
+    /* The boot program's loading picture before a missions start is RTIM (next number + 40); Phantasma's RTIM has
+     * 63 pictures, so missions from other games (AC1 50+) asked for one past the end and the load never finished.
+     * Those get Phantasma's plain loading picture (RTIM 61) instead. */
+    if (ra == RA_LOADING_PIC && (cpu->gpr[4] & 0xFFFFu) == 1u && (cpu->gpr[5] & 0xFFFFu) >= RTIM_COUNT
+        && psx_mod_read_word(RA_LOADING_PIC - 8u) == JAL(G_LOADER)) {
+        fprintf(stderr, "[acg missions] loading picture %u is past Phantasma's RTIM: using 61\n", cpu->gpr[5] & 0xFFFFu);
+        cpu->gpr[5] = 61u;
+        return 0;
+    }
     if (ra != RA_RTIM && ra != RA_COMMON && ra != RA_CODE && ra != RA_MAP) return 0;
     if (psx_mod_netplay_is_active() || !acg_missions_engine_resident()) return 0;
     const uint32_t n = mission_number();

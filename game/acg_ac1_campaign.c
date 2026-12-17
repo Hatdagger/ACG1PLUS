@@ -8,7 +8,7 @@
  *   - list builder 0x80085C54: the first time, Phantasma's T header and table copy (T+0xC4) are kept aside and
  *     AC1's are put in (AC1's MIS.T 0 from the pack, engine numbers + 50); then AC1's list is built. Phantasma's
  *     own accept / launch code runs unchanged on that: AC1's names, advance pay, reward, music and engine number.
- *   - T -> saved copy 0x800856FC: while AC1's list is in, T goes to AC1's progress (acg_ac1_save.h) and the
+ *   - T -> saved copy 0x800856FC (and its twin 0x800857A4, the one the launch calls): while AC1's list is in, T goes to AC1's progress (acg_ac1_save.h) and the
  *     saved copy keeps Phantasma's header, with only the slot byte showing that a mission is out. So a save made
  *     now still holds Phantasma's own progress.
  *   - saved copy -> T 0x80085750: AC1's list goes out again (T to AC1's progress first, Phantasma's table back).
@@ -45,8 +45,11 @@
 
 #define G_LIST      0x80085C54u
 #define G_STORE     0x800856FCu
+#define G_STORE2    0x800857A4u      /* a twin of the copy, called by the launch (0x80089298) and the hub */
 #define G_RESTORE   0x80085750u
 #define G_RETURN    0x80085854u
+#define G_ALLOC     0x8004F0C4u      /* menu heap allocation (bytes) -> buffer */
+#define MIST_ARCHIVE 0x13u
 
 static void note(const char* s) { fprintf(stderr, "[acg ac1 story] %s\n", s); }
 
@@ -264,6 +267,42 @@ static int mission_return(struct CPUState* cpu)
     return 1;
 }
 
+/* Briefing pages: while AC1's list is in, MIS.T entries 1-816 (16 per slot) are AC1's, from the pack. Phantasma's
+ * menu asks for them with its async load; Phantasma's own MIS.T has nothing at most AC1 slots' entries, and an
+ * empty entry never finishes loading (the list froze). The callers set their "loading" flag before the call, so
+ * doing the load at once and calling the callback straight away is safe. Called from the mail's hook on the same
+ * loader (acg_mail.c), since one address takes one hook. */
+int acg_ac1_campaign_page_load(struct CPUState* cpu)
+{
+    const uint32_t arc = cpu->gpr[4] & 0xFFFFu, entry = cpu->gpr[5] & 0xFFFFu, cb = cpu->gpr[6];
+    if (!s_in || arc != MIST_ARCHIVE || entry < 1u || entry > 816u) return 0;
+    char name[24];
+    uint32_t size = 0;
+    snprintf(name, sizeof name, "a19-e%03u.bin", entry);
+    if (!acg_ac1_pack_file(name, &size) || size == 0) {
+        fprintf(stderr, "[acg ac1 story] briefing page %u is not in the pack: shown empty\n", entry);
+        return 0;
+    }
+    FILE* f = open_pack(name, "rb");
+    if (!f) return 0;
+    const uint32_t ra = cpu->gpr[31];
+    cpu->gpr[4] = size;
+    func_override_guest_call(cpu, G_ALLOC, ra);
+    const uint32_t buf = cpu->gpr[2];
+    uint8_t b[2048];
+    uint32_t at = buf, left = size;
+    while (left) {
+        size_t k = fread(b, 1, left < sizeof b ? left : sizeof b, f);
+        if (!k) break;
+        put_bytes(at, b, (uint32_t)k);
+        at += (uint32_t)k; left -= (uint32_t)k;
+    }
+    fclose(f);
+    cpu->gpr[4] = buf;
+    func_override_guest_call(cpu, cb, ra);
+    return 1;
+}
+
 int acg_ac1_campaign_active(void) { return s_in; }
 
 PSX_MOD_CONSTRUCTOR(acg_ac1_campaign_register)
@@ -276,8 +315,9 @@ PSX_MOD_CONSTRUCTOR(acg_ac1_campaign_register)
      * routine ~200. The restore hook only declines. */
     if (func_override_add_guarded("acg:ac1story:list", G_LIST, list_builder, g_list, 2, 1000) != FO_OK)
         note("could not register the mission list hook");
-    if (func_override_add_guarded("acg:ac1story:store", G_STORE, store, g_store, 2, 60) != FO_OK)
-        note("could not register the store hook");
+    if (func_override_add_guarded("acg:ac1story:store", G_STORE, store, g_store, 2, 60) != FO_OK
+        || func_override_add_guarded("acg:ac1story:store2", G_STORE2, store, g_store, 2, 60) != FO_OK)
+        note("could not register the store hooks");
     if (func_override_add_guarded("acg:ac1story:restore", G_RESTORE, restore, g_restore, 2, 0) != FO_OK)
         note("could not register the restore hook");
     if (func_override_add_guarded("acg:ac1story:return", G_RETURN, mission_return, g_return, 2, 200) != FO_OK)

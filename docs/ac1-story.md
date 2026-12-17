@@ -33,7 +33,7 @@ Off in netplay and in free play (missions started from the launcher's mission se
 |---|---|
 | mission list `0x80085C54` | first time: Phantasma's mission-table header and table copy are kept aside, AC1's go in (engine numbers + 50); AC1's list is built (`acg_ac1_build_list`) |
 | accept / launch (unchanged) | Phantasma's code runs on AC1's table: AC1's advance pay, reward, music and engine number |
-| T → saved copy `0x800856FC` | T goes to AC1's progress; the saved copy keeps Phantasma's header, only the "mission out" byte is AC1's slot. A save made now still holds Phantasma's own story |
+| T → saved copy `0x800856FC`, twin `0x800857A4` (the launch's) | T goes to AC1's progress; the saved copy keeps Phantasma's header, only the "mission out" byte is AC1's slot. A save made now still holds Phantasma's own story |
 | saved copy → T `0x80085750` | AC1's list goes out again (T to AC1's progress first, Phantasma's table back) |
 | missions start-up `0x8004DAD4` | AC1's launch extras: chapter step, score step, rival growth (`acg_ac1_campaign_startup`) |
 | back from the fight `0x80085854` | AC1's return rules on AC1's progress (`acg_ac1_return`), then Phantasma's header back |

@@ -41,6 +41,9 @@ const char* acg_content_dir(void);
 /* AC1 pack ready (pack.txt read, files there). */
 int acg_ac1_pack_ready(void);
 
+/* A file of the AC1 pack by name (checked against pack.txt); its size in *size. */
+int acg_ac1_pack_file(const char* name, uint32_t* size);
+
 /* AC1 test switch: the AC1 slot to run in place of any Phantasma mission (content/ac1/test-slot.txt),
  * or -1. Test builds only; goes away when AC1 gets its own mission list. */
 int acg_ac1_test_slot(void);
@@ -48,6 +51,11 @@ int acg_ac1_test_slot(void);
 /* AC1 story in the hub (acg_ac1_campaign.c): called by the missions start-up hook with the number about to run, so
  * a mission started from AC1's list gets AC1's own launch bookkeeping. */
 void acg_ac1_campaign_startup(uint32_t next);
+
+/* AC1 story: serve an AC1 briefing page on the menu's async loader 0x8004F478 (called from acg_mail.c's hook on
+ * that loader). Returns 1 if it did the load (callback already called). */
+struct CPUState;
+int acg_ac1_campaign_page_load(struct CPUState* cpu);
 
 #ifdef __cplusplus
 }

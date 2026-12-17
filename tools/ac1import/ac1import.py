@@ -20,6 +20,7 @@ The pack is game data made from the player's discs: it stays on their PC and nev
     values.bin            AC1's per-mission u16 table (100 entries, AC1 numbering)
     missions.bin          AC1's mission table (MIS.T entry 0, 8,192 bytes) for the AC1 story in the hub
     ravens.bin            AC1's 15 starting rival Raven points (FDAT 201, 60 bytes), the story's new game
+    a19-e<n>.bin          AC1's briefing pages (MIS.T entries 1-816 that hold data), shown by the AC1 story list
     campaign.txt          only with --campaign 1: the hub's MISSION list is AC1's story (game/acg_ac1_campaign.c)
     test-slot.txt         only with --test-slot N: every Phantasma mission runs AC1 slot N (testing)
 """
@@ -87,6 +88,12 @@ def main():
     if len(mt) < 0x2000:
         sys.exit('--ac1: MIS.T entry 0 is %d bytes, expected 8192' % len(mt))
     files['missions.bin'] = mt[:0x2000]
+    pages = 0
+    for e in range(1, 817):
+        b = ac1.entry(MIST, e)
+        if b:
+            files['a19-e%03d.bin' % e] = b; pages += 1
+    print('briefing pages: %d MIS.T entries' % pages)
     menu = ac1.entry(FDAT, 201)
     files['ravens.bin'] = menu[RAVEN_START - AC1_MENU_BASE:RAVEN_START - AC1_MENU_BASE + 60]
     print('common file: %d bytes (AC1 lines at their own numbers, AC1 sound ids 56-255)' % len(files['a2-e200.bin']))
