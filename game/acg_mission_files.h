@@ -45,6 +45,10 @@ int acg_ac1_pack_ready(void);
  * or -1. Test builds only; goes away when AC1 gets its own mission list. */
 int acg_ac1_test_slot(void);
 
+/* AC1 story in the hub (acg_ac1_campaign.c): called by the missions start-up hook with the number about to run, so
+ * a mission started from AC1's list gets AC1's own launch bookkeeping. */
+void acg_ac1_campaign_startup(uint32_t next);
+
 #ifdef __cplusplus
 }
 #endif

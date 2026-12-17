@@ -76,6 +76,7 @@ static int startup(struct CPUState* cpu)
         psx_mod_write_byte(ACG_PP_NEXT_MISSION, (uint8_t)to);
         return 0;
     }
+    acg_ac1_campaign_startup(next);   /* AC1 story: AC1's launch rules (no-op unless started from AC1's list) */
     const int slot = acg_ac1_test_slot();
     if (slot >= 0 && acg_mission_source(next) == ACG_SRC_PHANTASMA && next != 19) {   /* 19 = garage test */
         fprintf(stderr, "[acg missions] test switch: Phantasma mission %u -> AC1 slot %d\n", next, slot);
