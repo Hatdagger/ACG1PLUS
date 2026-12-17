@@ -374,7 +374,7 @@
    "takes": [
     5
    ],
-   "note": "plain call (code 0, no hook). Takes placement 5 (Stalker) at tick 1. At tick 30 it opens doors 182 and 183 (command 1) and starts lift 181 (command 0, as m1's lift 58): Stalker comes up on the lift. Line 99 at tick 60. Two camera shots (points 12 and 11, 100 ticks each). An engine that skips it must make Stalker, send the three section commands and show line 99. read from the map file's cutscene block (FDAT 29, block 4), 2026-12-17",
+   "note": "plain call (code 0, no hook). Takes placement 5 (Stalker) at tick 1. At tick 30 it opens doors 182 and 183 (command 1) and starts lift 181 (command 0, as m1's lift 58): Stalker comes up on the lift. Line 99 at tick 60. Two camera shots (points 12 and 11, 100 ticks each). An engine that skips it must make Stalker, send the three section commands and show line 99. Stalker's placement (0, -2272, 8950) is on lift 181 (top at y -2272; params: speed 40, ends -2660 and -2256, the same layout as m1's lift 58), under the two hatch halves 182 / 183 (y -2672..-2640): the lift takes him up 404 through the open hatch, to y about -2676. An engine whose lifts do not carry units should put him there. read from the map file's cutscene block (FDAT 29, block 4), 2026-12-17",
    "tracks": "camera, 5 general",
    "radio": [
     {
@@ -397,6 +397,18 @@
      "tick": 30,
      "section": 181,
      "cmd": 0
+    }
+   ],
+   "moves": [
+    {
+     "tick": 30,
+     "placement": 5,
+     "put_at": [
+      0,
+      -2676,
+      8950
+     ],
+     "note": "not a film command: where lift 181 leaves him (worked out from the lift's numbers, see note)"
     }
    ]
   }
