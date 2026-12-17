@@ -227,7 +227,9 @@ this sequence (m15).
 ### 3.2 Player start `guess`
 Placement **0** (type 0, with a facing) is the player's drop: ACR found it sits on the floor facing along the
 map on 15 of 20 maps, and every cutscene that films the player "takes" placement 0. The engine line that reads
-it was not found. A start may also name **`"rides_lift": s`** (m1): placement 0 stands on lift section s, which a
+it was not found. **Checked on all 20 maps (2026-12-17):** placement 0 stands inside a section that has a handler on
+only three: m1 (lift 58), m6 (the transport, section 151, `"rides_section"`) and m19 (lift 221); on the other 17
+the start is plain floor. A start may also name **`"rides_lift": s`** (m1): placement 0 stands on lift section s, which a
 cutscene raises before the fight (§3.8); an engine that skips the cutscene must carry the player up with it.
 Placements 1–3 (type 0) are camera / cutscene positions (cutscene command `0x8001 n` reads a
 placement's position) `code`. The engine never spawns placements 0–3 (`0x8007ECEC` refuses records below 4) `code`.

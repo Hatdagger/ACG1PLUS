@@ -422,7 +422,7 @@
   "The other intruders are optional in the code though the briefing says to destroy all; nothing tests them.",
   "Placements 9-11 and 16 are made by nothing in the module, and cutscene 0 (read 2026-12-17) takes only the player: they are never made.",
   "Init's screen rectangle record not followed. The plain switch routine 0x800A3818 (read 2026-12-17) works on the section it is handed (the lift or door the switch is linked to): while that section rests (controller +0x12 = 0) it flips the section's state byte (controller +0x10: 0 <-> 1), clears +0x1A and plays a sound (0x80052F78, volume 0x78) when asked; while it is moving it flips the state only if controller word +0x18 is less than half the distance left to the end it is heading for (params +2 / +4 against section +0x12), otherwise the press is ignored. What +0x18 counts was not read.",
-  "Cutscene 0 read 2026-12-17 (see cutscenes). The map is tall: placement 0 is at y +10,000 (the bottom; y grows downward), enemies at +4,375 and -1,875, Nine-Ball's room at -3,750 (the top)."
+  "Cutscene 0 read 2026-12-17 (see cutscenes). The map is tall (its sections span y -10,000 to +10,563; y grows downward): placement 0 stands on the floor of section 0 at y +10,000, near the bottom, with placements at +4,375, -1,875, -3,750 (Nine-Ball's room) and higher still (-8,125, -12,416)."
  ],
  "src": {
   "objectives": "code",
