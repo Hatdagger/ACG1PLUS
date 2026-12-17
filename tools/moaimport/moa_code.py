@@ -39,7 +39,90 @@ CHECKED_LOW = {
     0x8009105C: (0x80088760, 'start sequence ("combat system engaged"): same code with addresses moved; MoA adds '
                              'one branch that shows line 152 instead of 151 when the mission number is 40 (MoA\'s '
                              'arena test), never true for engine numbers 20-39'),
+    0x80053320: (0x8004B80C, 'play a sound effect (a0 sound id, a1 position or 0, a2 / a3 volumes, 5th word added to '
+                 "the table's priority). Read side by side 2026-12-17: the arguments mean the same on both engines and "
+                 'reach the same three engine calls in the same order; the twin only keeps them in other saved '
+                 'registers (id s3 / fp, a2 s7 / s6, a3 fp / s7), which is what made it look reordered. MoA adds a '
+                 'once-per-tick bit set (the same sound id is not started twice in one tick); Phantasma starts it '
+                 "again. Sound ids are MoA's, carried by the common file"),
 }
+
+# Engine routines only MoA has. Each call goes to a small routine of our own appended to the converted file
+# (MOA_ONLY_CODE below builds them; written fresh from what the MoA routine does, not copied).
+MOA_ONLY = {
+    0x8007B354: 'AP level 0..5 of an object: (a1 * 256) / object max AP (u16 at MoA object +0x16C, set from the '
+                'placement record at spawn; Phantasma keeps it at +0x164), below 0 -> 0, above 5 -> 5',
+    0x8005CCF0: "start a VRAM texture scroll (a0 x, a1 y, a2 w, a3 h, then speed, a byte, kind): Phantasma has the same "
+                "8-slot scroll table and per-tick runner (MoA 0x8005CCB8 / PP 0x8005506C same; runners MoA 0x8005CDAC / "
+                "PP 0x8005521C read the slot the same way for kind 1) but its own starter PP 0x800550A4 takes "
+                "(x, y, speed, byte, kind, width, height) and sizes the width per kind (kind 1 / 4, kind 3 / 2, kind 2 "
+                "as is). Our routine passes the width scaled back so the slot ends up as MoA's. MoA's starter also "
+                "copies the strip next to itself in VRAM, Phantasma's reads it into a buffer once instead",
+}
+PP_SCROLL_START = 0x800550A4
+
+# tiny MIPS encoder for our own routines
+_R = {r: i for i, r in enumerate('zero at v0 v1 a0 a1 a2 a3 t0 t1 t2 t3 t4 t5 t6 t7 s0 s1 s2 s3 s4 s5 s6 s7 t8 t9 '
+                                 'k0 k1 gp sp fp ra'.split())}
+
+
+def _i(op, rs, rt, imm):
+    return (op << 26) | (_R[rs] << 21) | (_R[rt] << 16) | (imm & 0xFFFF)
+
+
+def _r(fn, rs='zero', rt='zero', rd='zero', sa=0):
+    return (_R[rs] << 21) | (_R[rt] << 16) | (_R[rd] << 11) | (sa << 6) | fn
+
+
+def moa_only_code(at, which, obj_field):
+    """our routine standing in for MoA-only engine routine `which`, placed at PP address `at` (list of words)"""
+    NOP = 0
+    if which == 0x8007B354:
+        maxap = obj_field(0x16C)
+        return [
+            _i(0x25, 'a0', 'v0', maxap),            # lhu  v0, max AP(a0)
+            _r(0x00, rt='a1', rd='a1', sa=8),       # sll  a1, a1, 8
+            _r(0x1A, 'a1', 'v0'),                   # div  a1, v0
+            _r(0x12, rd='a1'),                      # mflo a1
+            NOP,
+            _i(0x01, 'a1', 'at', 3),               # bgez a1, +3 (REGIMM, rt 1 = bgez)
+            _i(0x0A, 'a1', 'v0', 6),                # slti v0, a1, 6   (delay)
+            _i(0x04, 'zero', 'zero', 4),            # b    out
+            _r(0x21, 'zero', 'zero', 'a1'),         # move a1, zero    (delay)
+            _i(0x05, 'v0', 'zero', 2),              # bnez v0, out
+            NOP,
+            _i(0x09, 'zero', 'a1', 5),              # li   a1, 5
+            _r(0x08, 'ra'),                         # out: jr ra
+            _r(0x21, 'a1', 'zero', 'v0'),           # move v0, a1      (delay)
+        ]
+    if which == 0x8005CCF0:
+        return [
+            _i(0x09, 'sp', 'sp', -0x28),            # addiu sp, sp, -0x28
+            _i(0x2B, 'sp', 'ra', 0x24),             # sw   ra, 0x24(sp)
+            _i(0x23, 'sp', 't0', 0x38),             # lw   t0, speed
+            _i(0x23, 'sp', 't1', 0x3C),             # lw   t1, byte 3
+            _i(0x23, 'sp', 't2', 0x40),             # lw   t2, kind
+            _i(0x2B, 'sp', 'a3', 0x18),             # sw   a3, 0x18(sp)  height
+            _i(0x2B, 'sp', 't2', 0x10),             # sw   t2, 0x10(sp)  kind
+            _i(0x09, 'zero', 't3', 1),              # li   t3, 1
+            _i(0x05, 't2', 't3', 3),                # bne  t2, t3, not1
+            _r(0x21, 'a2', 'zero', 't4'),           # move t4, a2        (delay) kind 2: width as is
+            _i(0x04, 'zero', 'zero', 5),            # b    put
+            _r(0x00, rt='a2', rd='t4', sa=2),       # sll  t4, a2, 2     (delay) kind 1: width * 4
+            _i(0x09, 'zero', 't3', 3),              # not1: li t3, 3
+            _i(0x05, 't2', 't3', 2),                # bne  t2, t3, put
+            NOP,
+            _r(0x00, rt='a2', rd='t4', sa=1),       # sll  t4, a2, 1     kind 3: width * 2
+            _i(0x2B, 'sp', 't4', 0x14),             # put: sw t4, 0x14(sp) width
+            _r(0x21, 't0', 'zero', 'a2'),           # move a2, t0        speed
+            (3 << 26) | ((PP_SCROLL_START >> 2) & 0x3FFFFFF),   # jal  PP starter
+            _r(0x21, 't1', 'zero', 'a3'),           # move a3, t1        (delay) byte 3
+            _i(0x23, 'sp', 'ra', 0x24),             # lw   ra, 0x24(sp)
+            NOP,
+            _r(0x08, 'ra'),                         # jr   ra
+            _i(0x09, 'sp', 'sp', 0x28),             # addiu sp, sp, 0x28 (delay)
+        ]
+    raise KeyError(which)
 
 # Engine data tables the code takes the address of (MoA -> PP), read by hand.
 DATA_FIX = {0x80096740: 0x8008D42C}            # 28-byte effect records, same bytes (import plan §7b)
@@ -337,10 +420,14 @@ def convert(data, mission, pp_exe, pp_eng):
 
     if gp:
         problems.append('gp-relative accesses at %s' % ', '.join('%08X' % a for a in gp[:8]))
+    only_calls = collections.defaultdict(list)
     for a, op, t in jumps:
         if op == 3 and t in SKIP_CALLS:
             put(a, 0)
             rep['calls skipped (stand-in)'] += 1
+            continue
+        if op == 3 and t in MOA_ONLY:
+            only_calls[t].append(a)             # pointed at our own routine once it is placed (end of file)
             continue
         try:
             nt, why = M.map(t, call=True)
@@ -461,6 +548,16 @@ def convert(data, mission, pp_exe, pp_eng):
             rep['field sites in unreached code, left'] += 1
             continue
         t = TY.HAND.get((mission, a), (None,))[0] or bases.get(a)
+        if t == 'TYPEPLC':
+            # base register = object-type records (MoA 0x801E65E8 = PP 0x801DFC60), plus a computed index; the
+            # placement records follow them at +0x160 on MoA and +0x580 on PP (MoA has 8 type records of 44 bytes,
+            # PP 32): same layout after that. MoA 0x80079774 = PP 0x80071918 clears them (44-byte stride both)
+            if im < 0x160:
+                problems.append('field at %08X: +0x%X through the type block is a type record, not settled' % (a, im))
+                continue
+            put(a, (out[(a - MOA_BASE) // 4] & 0xFFFF0000) | (im + 0x420))
+            rep['placement fields via the type block (+0x420)'] += 1
+            continue
         if t == 'FX':
             pf, how = fx_field(im)
             if pf is None:
@@ -496,10 +593,32 @@ def convert(data, mission, pp_exe, pp_eng):
             rep['object strides 376 -> 368'] += 1
         else:
             problems.append('addiu at %08X: %d (a MoA object size?) not next to a pool address' % (a, im))
-    for a in sorted(live):                       # other uses of the size: multiplications, shifts
+    # index * 376 written with shifts: sll d,v,1; addu d,d,v; sll d,d,4; subu d,d,v; sll d,d,3 (= 47 * 8).
+    # Phantasma's 368 is 23 * 16: the same five words with the shift amounts 4 / 3 swapped. Only next to the
+    # object pool (a pool address, or the type block + 0xC60 that points at it)
+    pool_adds = sorted(a for a in live if src.word(a) >> 26 == 9 and src.word(a) & 0xFFFF == 0xC60)
+    for a in sorted(live):
+        if not all((a + 4 * k) in live for k in range(5)):
+            continue
+        ws = [src.word(a + 4 * k) for k in range(5)]
+        if any(x >> 26 for x in ws):
+            continue
+        f = [(x & 63, (x >> 21) & 31, (x >> 16) & 31, (x >> 11) & 31, (x >> 6) & 31) for x in ws]
+        d, v = f[0][3], f[0][2]
+        if not (f[0][0] == 0 and f[0][4] == 1 and f[1][:4] == (0x21, d, v, d) and f[2] == (0, 0, d, d, 4)
+                and f[3][:4] == (0x23, d, v, d) and f[4] == (0, 0, d, d, 3)):
+            continue
+        if not any(abs(u - a) < 0x200 for u in pool_refs + pool_adds):
+            problems.append('%08X: index * 376 not next to the object pool' % a); continue
+        put(a + 8, (ws[2] & ~(31 << 6)) | (3 << 6))
+        put(a + 16, (ws[4] & ~(31 << 6)) | (4 << 6))
+        rep['object index * 376 -> * 368'] += 1
+    for a in sorted(live):                       # other uses of the size: multiplications, divisions
         w = src.word(a)
         if w >> 26 in (9, 13) and (w >> 21) & 31 == 0 and (w & 0xFFFF) == 376:
             problems.append('constant 376 loaded at %08X: an object index times the MoA size?' % a)
+        if w >> 26 == 15 and w & 0xFFFF == 0x677D:
+            problems.append('lui 0x677D at %08X: divide by 376 (pointer -> object index)?' % a)
     # pointer words in data
     for i, v in enumerate(src.w):
         a = MOA_BASE + 4 * i
@@ -517,5 +636,19 @@ def convert(data, mission, pp_exe, pp_eng):
         and 0x80011000 <= (((w & 0x3FFFFFF) << 2) | 0x80000000) < 0x80200000)
     if problems:
         raise Undecided('\n'.join(problems))
+    # our routines for MoA-only engine calls, after the file
+    if only_calls:
+        out += [0] * (-len(out) % 4)
+        for t in sorted(only_calls):
+            at = PP_BASE + 4 * len(out)
+            body = moa_only_code(at, t, lambda im: object_field(im, fields)[0])
+            out += body + [0] * (-len(body) % 4)
+            for a in only_calls[t]:
+                put(a, (src.word(a) & 0xFC000000) | ((at >> 2) & 0x3FFFFFF))
+            rep['calls to our MoA-only stand-ins'] += len(only_calls[t])
+        if 4 * len(out) > PP_ROOM:
+            raise Undecided('file with stand-ins uses %d bytes, PP room is %d' % (4 * len(out), PP_ROOM))
+        b = struct.pack('<%dI' % len(out), *out)
+        return b + b'\0' * (-len(b) % 2048), dict(rep)     # whole sectors, like the AC1 files with helpers
     res = C.Image(struct.pack('<%dI' % len(out), *out)[:src.size], PP_BASE)
     return res.bytes(), dict(rep)

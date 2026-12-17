@@ -4,7 +4,7 @@ Master of Arena (MoA) missions running on Phantasma's missions engine, the same 
 (`ac1-import.md`). Research behind it: `research/missions/moa/` (`last-seven-needs.md`, `pilot-unsorted-spots.md`,
 `drop-ship.md`) and the cross-disc tables in `research/xdisc/`.
 
-**Status (2026-12-10):** missions 15 and 0 convert with nothing undecided. Mission 13 has 6 open spots (below).
+**Status (2026-12-17):** missions 15, 0 and 13 convert with nothing undecided.
 The game side loads a MoA pack beside the AC1 one. **Both play in the sandbox** (below).
 
 ## Sandbox run (2026-12-10)
@@ -86,23 +86,57 @@ The game looks in `RecompData/content/moa/` (or `$ACG1PLUS_CONTENT_DIR/moa/`). L
 - **m0's effect spawner** (0x8008D914): same as Phantasma's for effect kinds 0-18. MoA adds kind 19. m0 passes a
   byte from its event records; that it never passes 19 is not checked yet.
 
-## Mission 13: what's left (6 spots)
+## Mission 13 (2026-12-17): converts
 
-- 3 calls to engine routines only MoA has: 0x8007B354 (AP damage level) twice, 0x8005CCF0 (screen rectangle) once.
-  These need small replacements on the game side.
-- 2 calls to 0x80053320, whose Phantasma twin 0x8004B80C takes its arguments in a different order.
-- 1 spot (0x800A4214) reads placement records through MoA's global block 0x801E65E8 at +0x160. Phantasma's
-  placement records sit at a different distance from that block (likely +0x580: 0x801DFC60 → 0x801E01E0, medium
-  confidence). Needs a check before it's turned into a rule.
+All six open spots settled; m13 converts with nothing undecided.
 
-(The 23 field spots in 0x800A1CD8 and 0x800A2D14 are settled: both routines get the object in a0, by reading
-how they are handed over; `ROOTS` in `moa_mission_types.py`.)
+- **AP level 0..5 (MoA 0x8007B354, twice) and texture scroll start (MoA 0x8005CCF0, once)** exist only in MoA's
+  engine. Each call now goes to a small routine of our own that the converter puts after the end of the mission
+  file (`MOA_ONLY` in `moa_code.py`; written fresh, not copied). The AP one reads the object's max AP, which sits
+  at +0x16C on MoA and +0x164 on Phantasma (checked: Phantasma's spawn 0x80076880 copies placement +0x1A there).
+  The scroll one hands the call to Phantasma's own starter 0x800550A4, which takes its arguments in another order
+  and divides the width per kind, so ours passes the width multiplied back (kind 1: x4). m13 uses kind 1 only.
+- **0x80053320 (play a sound effect)** was listed as "arguments in another order". Read side by side, they're
+  not: the twin 0x8004B80C keeps them in other saved registers, but uses each one the same way. Only difference:
+  MoA won't start the same sound twice in one tick. Accepted (`CHECKED_LOW`).
+- **Placement read at 0x800A4214** goes through the object-type block (MoA 0x801E65E8 = PP 0x801DFC60). The
+  placement records follow it at +0x160 on MoA and +0x580 on Phantasma (MoA has 8 type records, Phantasma 32;
+  both 44 bytes). New hand type `TYPEPLC`: such reads get +0x420.
+- **New fix for every mission: object index x 376.** MoA code turns an object number into an address with five
+  shift/add instructions that make x376 (MoA's object size). The converter only knew `addiu 376` steps, so these
+  stayed x376 on Phantasma (368): any object but the first would be read at the wrong place. Now rewritten to
+  x368 when the object pool is nearby (same five instructions, two shift amounts swapped). **This also changed 3
+  spots in m0**, which already "played" because its scene starts with object 0.
+
+**Sandbox run (2026-12-17)**, same recipe as above, pack `--missions 15,0,13 --test-mission 13`:
+- m13 loads from the pack, the drop-ship intro plays, then the night map with HUD; the AC moves, boosts, fires;
+- the three trucks drive their route (the slot table shows our scroll routine filled slot 0 the MoA way, and its
+  offset counts up each tick);
+- trucks take damage, shoot back, and are destroyed (two killed; AP set low by hand to speed the test up, and the
+  AC moved next to them by hand). Trucks that reach the end of the route end the mission with no reward, which is
+  MoA's "a truck reached the tunnel";
+- m0 after the x368 change: tunnel, radio line, the four enemies appear and lock on; no crash. m15's file is
+  byte-identical to before; m0's differs only in the 6 shift words.
+
+**Converter fix found by the m12 / m2 work (2026-12-17):** routines reached only through a switch table were
+treated as never run and left unconverted. Now the live-code walk follows switch tables (also tables found late,
+and case labels that open with a load), and the type pass carries the registers into each case. m13 has no
+unconverted field spots left (was 54); m0 / m15 still convert.
+
+**Open (m13):** the four MTs the drop ships carry are let go near z -15,500 to -17,500, fall, and are removed the
+moment they touch the ground (object slot cleared about a second after release). Seen the same before the
+switch-table fix, so it is not from it. Next to read: what removes them on landing (the MT state routine
+0x800A35A8 reads the on-ground flag +0x36 bit 0x10, then switches on state +0x45 = PP +0x3C), and the drop
+ship's let-go keys (`research/missions/moa/drop-ship.md`).
+
+**Not checked:** killing all trucks (the win path) and the gunship; that the AP-level routine's result shows on
+screen (it feeds an object field the mission reads later); speed with the background compiler.
 
 ## All 20 missions today (open spots per mission)
 
-| Converts | 0, 15 |
+| Converts | 0, 13, 15 |
 |---|---|
-| Few spots | 12 (6), 13 (6), 2 (11), 1 (28) |
+| Few spots | 12 (6), 2 (11), 1 (28) |
 | 100+ spots | 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 16, 17, 18, 19 |
 
 Most of the large counts are object fields in routines the type pass can't place yet, as in m13 before `ROOTS`.
