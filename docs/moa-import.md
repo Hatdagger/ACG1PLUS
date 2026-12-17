@@ -4,11 +4,11 @@ Master of Arena (MoA) missions running on Phantasma's missions engine, the same 
 (`ac1-import.md`). Research behind it: `research/missions/moa/` (`last-seven-needs.md`, `pilot-unsorted-spots.md`,
 `drop-ship.md`) and the cross-disc tables in `research/xdisc/`.
 
-**Status (2026-12-17):** missions 0, 1, 13 and 15 convert with nothing undecided. The type pass now places almost
+**Status (2026-12-17):** missions 0, 1, 2, 12, 13 and 15 convert with nothing undecided. The type pass now places almost
 every object field by itself (2,201 undecided spots across the 20 missions → 117; 256 once the switch-table walk
 found much more live code), so most missions are down to a handful of shared engine questions (table below).
 The game side loads a MoA pack beside the AC1 one. **m1 plays in the sandbox** (below).
-m15, m0 and m13 play in the sandbox (runs below).
+m15, m0, m13, m12 and m2 play in the sandbox too (runs below).
 
 ## Sandbox run (2026-12-10)
 
@@ -121,6 +121,17 @@ All six open spots settled; m13 converts with nothing undecided.
 - m0 after the x368 change: tunnel, radio line, the four enemies appear and lock on; no crash. m15's file is
   byte-identical to before; m0's differs only in the 6 shift words.
 
+**Converter fix found by the m12 / m2 work (2026-12-17):** routines reached only through a switch table were
+treated as never run and left unconverted. Now the live-code walk follows switch tables (also tables found late,
+and case labels that open with a load), and the type pass carries the registers into each case. m13 has no
+unconverted field spots left (was 54); m0 / m15 still convert.
+
+**Open (m13):** the four MTs the drop ships carry are let go near z -15,500 to -17,500, fall, and are removed the
+moment they touch the ground (object slot cleared about a second after release). Seen the same before the
+switch-table fix, so it is not from it. Next to read: what removes them on landing (the MT state routine
+0x800A35A8 reads the on-ground flag +0x36 bit 0x10, then switches on state +0x45 = PP +0x3C), and the drop
+ship's let-go keys (`research/missions/moa/drop-ship.md`).
+
 **Not checked:** killing all trucks (the win path) and the gunship; that the AP-level routine's result shows on
 screen (it feeds an object field the mission reads later); speed with the background compiler.
 
@@ -182,13 +193,44 @@ none contradicts a `HAND` row. Missions 0, 13 and 15 come out byte for byte the 
 - **Dropped stores** (`DROP_STORES`): m1 sets the player object's MoA-only +0x42 to 0x10 under water and 0 above;
   Phantasma has no such field and nothing reads it, so the two stores become nops.
 
+## Missions 12 and 2 (2026-12-17): convert
+
+**Mission 12** ("Assist MTs") and **mission 2** ("Destroy Berserk MTs") convert with nothing undecided.
+What each open spot was (reasons are beside each row in `moa_mission_types.py` and `moa_code.py`):
+
+- **Shot hit test** (both): MoA 0x800730A4 = Phantasma 0x8006B334, read side by side. The first two checks are
+  the same; MoA adds a third one (shots can also hit some flagged effect records, MoA-only 0x8008E3C0). The mission
+  code only asks "hit or not", so the stand-in is: those effect records can't be shot (`CHECKED_LOW`).
+- **AP level and screen scroll calls** (m12 twice, m2 once): the MoA-only stand-ins from mission 13.
+- **Fields** (m12 3, m2 9): a target slot and MT fields through a known object; reads through the event-point
+  table and a boot-program byte table whose gaps are the same on both games (left as they are); two m2 placement
+  flags through the object-type block (`TYPEPLC`); two message-ring reads (`MSG`).
+
+**Bug found in the sandbox and fixed (all missions):** the converter decides which code can run by following
+calls and pointers. It never followed *switch tables* (a list of jump targets the code picks from), so routines
+handed out only from inside a switch counted as "never runs" and were left unconverted. The engine does run them:
+in m12 the MTs' step routines read MoA field positions on Phantasma objects, and every MT slid along and sank
+through the floor. Now switch tables are followed (`descend` in `moa_mission_refs.py`). m0, m2 and m15 still
+convert unchanged; m12 and m13 needed their MT routines typed (`ROOTS`). The type pass now carries what it
+knows into switch cases, so spots inside them need no hand rows.
+
+**Sandbox run** (headless, test disc, test switch, as above):
+- m12: city map at night, HUD up, the AC moves and fires. All 9 MTs load (6 enemy, 3 allied). After the fix the
+  MTs run their own code: each picks a target (enemies go for the allies or the player, allies for enemies), no
+  sliding or sinking. No crash over several minutes.
+- m2: indoor factory map, HUD, the AC moves and fires; MTs appear at the production-line spots over time; the
+  routines with the hand-settled spots (MT step, placement flag loop, screen-scroll call) run every tick. No crash
+  over several minutes.
+
+**Not checked:** a fight to the end in either mission (driving the AC through the maps blind is slow, and the
+MTs did not come into range in these runs, so no hits, AP-level calls or the shot hit test were seen working);
+the production-line stop and gates in m2; results and money; music and voices (the test disc has none).
+
 ## All 20 missions today (open spots per mission)
 
 | Mission | 2026-12-10 | now | of which object fields |
 |---|---|---|---|
-| 0, 1, 13, 15 | 0 / 28 / 6 / 0 | **converts** (counts below are from before the switch-table walk) | |
-| 12 | 6 | 1 | 0 |
-| 2 | 11 | 8 | 5 |
+| 0, 1, 2, 12, 13, 15 | 0 / 28 / 11 / 6 / 6 / 0 | **converts** (counts below are from before the switch-table walk) | |
 | 5, 8, 10 | 116 / 112 / 132 | 19 each | 2 |
 | 14, 16, 18 | 123 / 227 / 227 | 20-21 | 2 |
 | 9, 11 | 155 / 138 | 22 | 5 / 2 |
