@@ -230,6 +230,8 @@ static int serve_stage(struct CPUState* cpu, const struct engine* e, uint32_t ra
     return serve(cpu, 2u, 5u * stage + 4u, DATA_LIMIT, stage, e->what);
 }
 
+static int arena_pick(void);
+
 static const struct engine* const k_engines[] = { &k_vs, &k_rp, &k_arena, &k_link };
 
 /* Link play is two players by nature, so it is served during netplay too (both sides need the same pack); the
@@ -247,7 +249,8 @@ int acg_stage_files_load(struct CPUState* cpu)
         if (ra != e->rtim_jal + 8u && ra != e->code_jal + 8u && ra != e->data_jal + 8u) continue;
         if (!engine_on(e)) continue;
         if (ra == e->rtim_jal + 8u) {             /* first load of the stage: a test switch picks it */
-            const int t = test_stage(e);
+            int t = e == &k_arena ? arena_pick() : -1;   /* the arena window's pick first */
+            if (t < 0) t = test_stage(e);
             if (t >= 0 && (cpu->gpr[4] & 0xFFFFu) == 1u) {
                 psx_mod_write_byte(e->stage_byte, (uint8_t)t);
                 /* the engines copy the stage from player block +0x25D; the versus replay reads it there again,
@@ -452,6 +455,99 @@ static int preview(struct CPUState* cpu)
     return 0;                                     /* the game's routine loads the picture for the byte */
 }
 
+/* ---- the arena's stage picker: the MoA stages after Phantasma's 13 ----------------------------------------- */
+
+/* Before an arena fight the menu asks to confirm with the stage's picture (FDAT 201 0x800B064C opens it,
+ * 0x800B08E0 runs it each frame). Left / Right there already pick the stage: they step 0x8003BCD4, an index into the
+ * 13-entry table 0x800BD6D4 (stage, picture) and wrap 12 <-> 0, then call 0x800B0CC4 to load that picture; the
+ * launch (0x800B147C) writes table[index] into both player blocks +0x25D. ○ cancels and puts the index back.
+ * Here the list goes on past entry 12 into each MoA stage in the pack (stages-picked.md §8c): while one is picked the
+ * game's index stays parked where it was, the pack's picture is shown, and the arena's first stage load uses it. */
+#define ARENA_INDEX     0x8003BCD4u
+#define ARENA_TABLE     0x800BD6D4u
+#define ARENA_ENTRIES   13
+#define ARENA_OPEN      0x800B064Cu   /* (task): first call opens the window and queues the picture */
+#define ARENA_FRAME     0x800B08E0u   /* (task): per frame: arrows, × confirm, ○ cancel */
+#define ARENA_PICTURE   0x800B0CC4u   /* (): waits for the picture queue, queues MENU_TIM table[index].1 + 0x34 */
+#define RA_ARENA_ARROWS 0x800B09E8u   /* its call after an arrow (0x800B09E0) */
+
+static int s_arena_before = -1;      /* the index as the frame routine started */
+static int s_arena_moa = 0;          /* MoA stage picked (40-52), 0 = the game's own list */
+static double s_arena_ms = 0;        /* when the pick last changed */
+
+static int arena_menu_ok(void)
+{
+    return !psx_mod_netplay_is_active() && psx_mod_read_word(0x800B0D00u) == 0x9042BCD4u
+        && psx_mod_read_word(0x800B147Cu) == 0x9042BCD4u && psx_mod_read_byte(ARENA_TABLE) == 20u;
+}
+
+static int arena_open(struct CPUState* cpu)
+{
+    /* first call of the window (task +0x7C +0x45 == 0): a new pick starts from the game's own entry */
+    const uint32_t task = cpu->gpr[4];
+    if (task >= 0x80000000u && task < 0x80200000u && psx_mod_read_byte(task + 0x7Cu + 0x45u) == 0) s_arena_moa = 0;
+    return 0;
+}
+
+static int arena_frame(struct CPUState* cpu)
+{
+    (void)cpu;
+    if (arena_menu_ok()) s_arena_before = psx_mod_read_byte(ARENA_INDEX);
+    return 0;
+}
+
+static int moa_next(int from, int dir)   /* next MoA stage in the pack after `from` (0 = from the edge), 0 = none */
+{
+    for (int s = from ? from + dir : (dir > 0 ? FIRST_MOA : LAST_STAGE); s >= FIRST_MOA && s <= LAST_STAGE; s += dir)
+        if (moa_stage((uint32_t)s)) return s;
+    return 0;
+}
+
+static int arena_picture(struct CPUState* cpu)
+{
+    if (!arena_menu_ok() || cpu->gpr[31] != RA_ARENA_ARROWS) return 0;
+    const int before = s_arena_before, cur = psx_mod_read_byte(ARENA_INDEX);
+    if (before < 0 || before >= ARENA_ENTRIES || cur >= ARENA_ENTRIES) return 0;
+    const int dir = cur == (before + 1) % ARENA_ENTRIES ? +1 : -1;
+    /* A held arrow repeats every few frames; with no disc picture load in between it would fly through the MoA
+     * stages (seen in the sandbox: one press went 52 -> 40), so as in SELECT MAP a step from a MoA stage sooner
+     * than MOA_STEP_MS after the last change is undone. */
+    const double t = now_ms();
+    if (s_arena_moa && t - s_arena_ms < MOA_STEP_MS) {
+        psx_mod_write_byte(ARENA_INDEX, (uint8_t)before);
+        return 1;                                 /* the picture is already up */
+    }
+    s_arena_ms = t;
+    if (s_arena_moa) {                            /* stepping among the MoA stages; the index stays parked */
+        const int next = moa_next(s_arena_moa, dir);
+        if (next) {
+            s_arena_moa = next;
+            psx_mod_write_byte(ARENA_INDEX, (uint8_t)before);
+        } else {                                  /* off either end: back into the game's list */
+            s_arena_moa = 0;
+            psx_mod_write_byte(ARENA_INDEX, (uint8_t)(dir > 0 ? 0 : ARENA_ENTRIES - 1));
+        }
+    } else if ((dir > 0 && before == ARENA_ENTRIES - 1) || (dir < 0 && before == 0)) {   /* the game wrapped */
+        const int next = moa_next(0, dir);
+        if (next) {
+            s_arena_moa = next;
+            psx_mod_write_byte(ARENA_INDEX, (uint8_t)before);
+        }
+    }
+    s_arena_before = psx_mod_read_byte(ARENA_INDEX);
+    if (!s_arena_moa) return 0;                   /* the game loads the picture for its entry */
+    (void)show_moa_preview(cpu, s_arena_moa);     /* no preview file: the last picture stays */
+    return 1;
+}
+
+/* The arena engine's first stage load: the MoA stage picked in the window, once. */
+static int arena_pick(void)
+{
+    const int s = s_arena_moa;
+    s_arena_moa = 0;
+    return s && moa_stage((uint32_t)s) ? s : -1;
+}
+
 PSX_MOD_CONSTRUCTOR(acg_stage_files_register)
 {
     static const uint32_t menu[2] = { 0x27BDFFE8u, 0xAFBF0010u };
@@ -462,6 +558,12 @@ PSX_MOD_CONSTRUCTOR(acg_stage_files_register)
     static char names[8][40];
     if (func_override_add_guarded("acg:stages:select-map", MENU_PREVIEW, preview, menu, 2, 0) != FO_OK)
         note("could not register the SELECT MAP hook");
+    static const uint32_t a_open[2] = { 0x27BDFFD0u, 0xAFB00020u };
+    static const uint32_t a_frame[2] = { 0x27BDFFC8u, 0xAFB40030u };
+    if (func_override_add_guarded("acg:stages:arena-open", ARENA_OPEN, arena_open, a_open, 2, 0) != FO_OK
+        || func_override_add_guarded("acg:stages:arena-frame", ARENA_FRAME, arena_frame, a_frame, 2, 0) != FO_OK
+        || func_override_add_guarded("acg:stages:arena-picture", ARENA_PICTURE, arena_picture, menu, 2, 0) != FO_OK)
+        note("could not register the arena stage picker hooks");
     for (int i = 0; i < 4; i++) {
         const struct tables* t = &k_tables[i];
         spr_words[i][0] = t->sprite_w0;

@@ -392,6 +392,29 @@ the arena's own replay reloads Seabed. Versus on Snow Bunkers (52): loads, sprit
 link play (Link Versus is ladder 0.5, not built yet); the replay's view change (○ changed nothing on PP's own
 stage 20 either, so the sandbox's pad input doesn't reach it; can't tell the camera hook works from here).
 
+## 8c. Picking the arena stage, MoA stages included (code; 2026-12-17)
+
+**In plain words:** Phantasma already lets you pick the arena stage: in the window with the stage picture just
+before an arena fight, Left / Right step through 13 stages. The owner wants the MoA stages there too, for any
+arena fight (either ladder). Now the list goes on past those 13 into each MoA stage in the pack, with MoA's own
+picture, and the fight loads the one picked.
+
+- Window (FDAT 201): opened by `0x800B064C`, run each frame by `0x800B08E0`. Right (pad bit `0x2000`) adds 1 to the
+  index **`0x8003BCD4`** and wraps 13 → 0; Left (`0x8000`) takes 1 and wraps −1 → 12; then `0x800B0CC4` queues the
+  picture MENU_TIM table[index].1 + 0x34. ○ (`0x20`) puts back the index kept at window task +0x7C +0x48; ×
+  (`0x40`) goes on. The launch (`0x800B147C`) writes table[index].0 to both player blocks +0x25D.
+- Table **`0x800BD6D4`** has **13** pairs, not 12: 20, 23, 24, 25, 28, 29, 30, 32, 33, 34, 35, 36, **39**. (data)
+- Recomp (`acg_stage_files.c`): a frame hook notes the index; the picture hook (only for the arrow call, `ra
+  0x800B09E8`) sees where the game stepped. Wrapping off either end steps into the MoA stages (Left from the first
+  entry → the last MoA stage; Right from the last → the first); while a MoA stage is picked the game's index stays
+  parked, the pack's picture (`preview-<n>.tim`, PR #99) is shown, and stepping off the MoA end goes back into the
+  game's list. The arena's first stage load then uses the pick (stage byte and both +0x25D, as the test switch),
+  once. Opening the window starts again from the game's own entry. A held arrow gets the same 180 ms brake as
+  SELECT MAP (first sandbox run: one press went 52 → 40).
+- No compatibility fallback was needed: every MoA stage loads in the arena engine from the pack (§8b).
+- Sandbox (2026-12-17): rank 49 fight; Left from stage 20 → Snow Bunkers (52) → Seabed (49) →
+  Red Dusk Town (48), pictures right; Right ×3 back to 20; Left ×2 to Seabed, × → the fight runs on Seabed.
+
 ## Tests (added to `ROUND1.md`)
 
 - **#360** (needs the owner's PC): after the PP-stage step, versus on Snow Town (PP 35): both ACs start at the
