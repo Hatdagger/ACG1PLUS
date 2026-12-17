@@ -8,7 +8,12 @@ Launcher, **SETTINGS > DISPLAY**:
 |---|---|---|---|
 | DRAW DISTANCE | ORIGINAL, FAR | ORIGINAL | FAR draws far parts of a stage and its objects from further away instead of letting them pop in as you get close, in fights and missions. Online versus is always ORIGINAL. |
 
-At ORIGINAL nothing new runs: no instruction is changed and no hook is registered.
+| MODEL DETAIL | ORIGINAL, FAR, VERY FAR | ORIGINAL | How close you must be before a part of a stage switches from its simple model to its detailed, lit one. FAR / VERY FAR keep the detailed one two / four times as far out (2,600 / 5,200 instead of 1,300). |
+| FOG DISTANCE | ORIGINAL, FAR, VERY FAR | ORIGINAL | Where the stage starts and finishes fading into its fog colour: two / four times further back. |
+
+At ORIGINAL nothing new runs: no instruction is changed, and the hooks that are always listed
+(`game.toml`) return at once. The three rows are independent. Online versus is always ORIGINAL for
+all three (netplay clears every mod).
 
 ## What the game leaves out, and what FAR changes
 
@@ -36,6 +41,41 @@ Left alone on purpose:
   **fog** (far scenery fades to the stage's fog colour). Both are a look, not missing scenery, and
   the detailed models cost far more drawing memory. Possible later steps.
 - The corner test that drops an area more than 16,384 behind the camera.
+
+## MODEL DETAIL and FOG DISTANCE (added 2026-12-17)
+
+Both are in `game/acg_draw_distance.c`, set by `ACG1PLUS_MODEL_DETAIL` / `ACG1PLUS_FOG_DISTANCE`
+(`far` or `very_far`).
+
+**Model detail.** Each engine's "draw one area" routine picks the detailed model only while the eye
+is inside the area's box grown by 1,300: three `addiu v0, v0, -1300` (`0x2442FAEC`) and three
+`addiu v0, v0, 1300` (`0x24420514`), alternating, 0x18 apart, starting at
+
+| 202 missions | 203 | 204 VS | 205 arena | 206 VS replay |
+|---|---|---|---|---|
+| `0x8005ADD0` | `0x8005AA90` | `0x80059DF0` | `0x8005BE44` | `0x8005A228` |
+
+(code, FDAT entry of that number, read from the disc 2026-12-17; these are the only instructions
+with those two words in each engine). The plugin adds 1,300 or 3,900 to `v0` just before each of
+them runs (`[recompiler] mod_instruction_sites`), so RAM is never changed. They are instruction
+hooks and not `[mod_immediate]` sites because an immediate choice is fixed for the whole session,
+and this one has to be taken back area by area (next paragraph).
+
+*Guard.* The detailed model has many more polygons and the stage draw does not check the drawing
+buffer. The plugin already sits at the entry of the area routine: there it reads how full this
+frame's buffer is and gives the area the larger distance only while **48 KB** is still free (**64 KB** in versus, where
+the second view's whole stage is still to come while the first view is drawn; so in a busy versus
+frame the first view may get more detail than the second).
+Otherwise that area gets the original 1,300, i.e. exactly what the PlayStation drew. The ordering
+table needs nothing: the detailed level files a polygon at about depth / 32 + 120 ("Sorting" in
+`renderer.md`), far inside the 8,192 slots at any distance.
+
+**Fog.** The engines set the fade with the main program's `SetFogNearFar(near, far, screen
+distance)` at `0x800295C0` (SLUS_006.70 offset 0x18DC0; nine calls per engine). The plugin
+multiplies near and far by 2 or 4 at its entry, only while a fight engine is loaded. It changes two
+numbers given to the PlayStation's maths chip (the fade's slope and offset) and nothing else:
+nothing more is drawn, so no buffer can fill. `far` is kept at or below 30,000 so the routine's own
+near x far multiplication stays inside 32 bits (a call that is already above that is left alone).
 
 ## Why it can't glitch the PlayStation side
 
@@ -73,6 +113,30 @@ The peak is the game's own high-water mark (the value behind its "PRIM OVER" war
 `0x800888BC`, 202 `0x8008D410`). Not seen on screen yet: arena (205), engine 203, VS replay (206),
 later missions, and FAR together with 16:9. Same routines at other addresses, found by the same
 word patterns.
+
+### MODEL DETAIL / FOG DISTANCE runs (2026-12-17, under Xvfb, test disc image, 16:9)
+
+All with ASPECT 16:9, DRAW DISTANCE FAR, MODEL DETAIL VERY FAR and FOG DISTANCE VERY FAR together
+(the first time FAR and 16:9 ran together).
+
+| Where | Buffer peak | Notes |
+|---|---|---|
+| VS, default map (forest), start + 5 s walk | 89,216 of 135,168 (options off, same start: 91,240) | picture at the start looks the same as with the options off: on this map everything near the start is already inside 1,300 |
+| VS, two other maps (a hill map, a station map) | 100,272 and 55,328 | runs, picture fine. No like-for-like "off" run on these two |
+| Garage A.C. TEST (engine 202) | not read | runs at 16:9, picture fine |
+
+The game printed `model detail: larger distance in use` in every run, and never `original distance
+for now`: the guard did not have to act. **Not done:** forcing the guard
+(`ACG1PLUS_MODEL_DETAIL_RESERVE=0x20000` is there for it), a side-by-side picture where the detailed
+model visibly reaches further, a real mission, arena (205), 203, VS replay (206).
+
+**FOG DISTANCE has not been seen acting yet.** `ACG1PLUS_FOG_TRACE=1` prints the routine's calls: in
+the VS forest map and in A.C. TEST every call was (near 0, far 0), which the routine ignores: those
+stages set no fog. Read from the code (202 `0x8005AF30`-`0x8005AF54`, `0x8005B6FC`-`0x8005B720`,
+`0x80061AEC`-`0x80061B00`): the engines take a 16-bit value from the area's light set (+0x66) and
+call with near = value / 16, far = value / 4; the first two sites skip the call when it is 0. A
+stage with a non-zero value there is needed to see the option work (the game then prints
+`fog distance: near N far M -> ...`).
 
 ### Testing
 

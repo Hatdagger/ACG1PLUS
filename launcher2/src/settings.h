@@ -40,6 +40,12 @@ std::string aspect_ratio();
  * game gets it in ACG1PLUS_DRAW_DISTANCE (play.cpp; game/acg_draw_distance.c). */
 std::string draw_distance();
 
+/* The MODEL DETAIL and FOG DISTANCE rows ([acg1plus] model_detail /
+ * fog_distance): "original", "far" or "very_far". The game gets them in
+ * ACG1PLUS_MODEL_DETAIL / ACG1PLUS_FOG_DISTANCE (game/acg_draw_distance.c). */
+std::string model_detail();
+std::string fog_distance();
+
 /* Open the SETTINGS pages; active() until the player backs out. */
 void open();
 bool active();

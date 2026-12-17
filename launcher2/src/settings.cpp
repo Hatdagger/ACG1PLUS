@@ -118,6 +118,17 @@ const Row kRows[] = {
       "Online versus is always ORIGINAL.",
       "acg1plus", "draw_distance", K_CHOICE, "original,far", "ORIGINAL,FAR", true, "original",
       nullptr, true },
+    { TAB_DISPLAY, "MODEL DETAIL", "How close you must be before a part of a stage switches to its "
+      "detailed model. ORIGINAL is the PlayStation's. FAR and VERY FAR keep the detailed models two "
+      "and four times as far out, as long as the game's drawing memory has room. "
+      "Online versus is always ORIGINAL.",
+      "acg1plus", "model_detail", K_CHOICE, "original,far,very_far", "ORIGINAL,FAR,VERY FAR", true,
+      "original", nullptr, true },
+    { TAB_DISPLAY, "FOG DISTANCE", "How far away the stage starts to fade into its fog colour. "
+      "ORIGINAL is the PlayStation's. FAR and VERY FAR push the fog two and four times further back. "
+      "Online versus is always ORIGINAL.",
+      "acg1plus", "fog_distance", K_CHOICE, "original,far,very_far", "ORIGINAL,FAR,VERY FAR", true,
+      "original", nullptr, true },
     { TAB_DISPLAY, "FULLSCREEN", "A window, borderless full screen (quick to switch away from) or "
       "exclusive full screen.",
       "video", "fullscreen", K_CHOICE, "0,1,2", "WINDOW,BORDERLESS,EXCLUSIVE", false, "0", nullptr, true },
@@ -743,6 +754,14 @@ std::string draw_distance() {
     const std::string v = effective("acg1plus", "draw_distance", "original");
     return v == "far" ? v : std::string("original");
 }
+
+static std::string step_choice(const char* key) {
+    reload();
+    const std::string v = effective("acg1plus", key, "original");
+    return (v == "far" || v == "very_far") ? v : std::string("original");
+}
+std::string model_detail() { return step_choice("model_detail"); }
+std::string fog_distance() { return step_choice("fog_distance"); }
 
 void draw(const Gfx& g, const Input& in) {
     if (S.controls) draw_controls(g, in);
