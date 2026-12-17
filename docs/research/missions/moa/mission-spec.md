@@ -618,7 +618,7 @@ equal to that routine of mission 12 for 701 instructions from its start):
 |---|---|---|
 | `mt-7000` | m6 type 2, m13 type 3, m16 type 2 | all four are m12's MT: `0x800A1C24` / 701, `0x800A2290` / 290, `0x800A20A8` / 412, `0x800A24B4` / 153. Nothing new |
 | `big-mt` | m6 type 1 | m12's MT for three of four (`0x800A1C24` / 47 then its own, `0x800A2290` / 253, `0x800A24B4` / 116); the per-step routine `0x800A2784` is its own (as `enemy-units.md` §8c says) |
-| enemy ACs | m3 type 4, m5 type 5, m7 type 5, m16 types 1 and 3 | the enemy-AC library of the played missions (runs of 1,938 to 2,906 equal instructions); m7 type 4 shares m17's `0x800A1898` / 105 |
+| enemy ACs | m3 type 4, m5 type 5, m7 type 5, m16 types 1 and 3 | the enemy-AC library of the played missions (long equal runs, up to 2,906 instructions); m7 type 4 shares m17's `0x800A1898` / 105 |
 | final boss | m19 type 1 | hit routine `0x800A599C` = m0's library hit `0x800A6D44` / 211; state and think equal the library's only for their first 17 / 25 instructions (the changed copy, `enemy-ac.md` §9a); `0x800A392C` its own |
 | `flyer-gun-missile` | m3 type 3, m13 type 1 | two of four are m1's (`0x800A20E0` / 33, `0x800A2BEC` / 58); the other two (m3 `0x800A34EC`, `0x800A30BC`; m13 `0x800A28A4`, `0x800A2474`) have no twin |
 | `drone-missile` | m5 type 3 | `0x800A262C` = m2's `0x800A1B7C` / 155; `0x800A22F8` and `0x800A23F0` have no twin |
