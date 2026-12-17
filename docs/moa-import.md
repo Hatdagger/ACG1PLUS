@@ -108,6 +108,19 @@ All six open spots settled; m13 converts with nothing undecided.
   x368 when the object pool is nearby (same five instructions, two shift amounts swapped). **This also changed 3
   spots in m0**, which already "played" because its scene starts with object 0.
 
+**Sandbox run (2026-12-17)**, same recipe as above, pack `--missions 15,0,13 --test-mission 13`:
+- m13 loads from the pack, the drop-ship intro plays, then the night map with HUD; the AC moves, boosts, fires;
+- the three trucks drive their route (the slot table shows our scroll routine filled slot 0 the MoA way, and its
+  offset counts up each tick);
+- trucks take damage, shoot back, and are destroyed (two killed; AP set low by hand to speed the test up, and the
+  AC moved next to them by hand). Trucks that reach the end of the route end the mission with no reward, which is
+  MoA's "a truck reached the tunnel";
+- m0 after the x368 change: tunnel, radio line, the four enemies appear and lock on; no crash. m15's file is
+  byte-identical to before; m0's differs only in the 6 shift words.
+
+**Not checked:** killing all trucks (the win path) and the gunship; that the AP-level routine's result shows on
+screen (it feeds an object field the mission reads later); speed with the background compiler.
+
 ## All 20 missions today (open spots per mission)
 
 | Converts | 0, 13, 15 |
