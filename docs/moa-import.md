@@ -259,10 +259,10 @@ the sandbox yet**: this is the converter side only.
   check against flagged effect records (`CHECKED_LOW`).
 - **0x800907D0 (MoA-only):** sets one bit in a MoA save-data byte (a0 = 0x10). Phantasma's save has no such byte, so
   the call is dropped (`SKIP_CALLS`). **Stand-in:** whatever MoA's menu does with that bit doesn't happen.
-- **Engine tables 0x800968B8, 0x80097DCC, 0x80096858:** compared byte for byte with their low-confidence pairs
-  (`DATA_SAME`): the first two are the same over the length compared; the third is the same for rows 0-10, and MoA
-  has a row 11 Phantasma lacks. **Not checked:** that no enemy record in these missions picks row 11 or above
-  (the index is the low 4 bits of a word in the unit's record).
+- **Engine tables 0x800968B8 (cannons), 0x80097DCC (energy streaks), 0x80096858 (launchers):** compared byte for
+  byte with their low-confidence pairs (`DATA_SAME`). Cannon rows 0-9 and launcher rows 0-10 are the same; MoA has
+  two more streak rows (5, 6) than Phantasma's 0-4. The enemy AC records in the three files pick only shared rows
+  (m5: model shot + launcher row 0; m8: bullets 0 / 2, launcher 9, cannon 4; m10: streak row 1).
 - **Pool end bound:** the hit-test callers keep a result only if it lies inside the object pool, compared against
   pool + 15 x 376. Now rewritten to 15 x 368 when it follows the pool address.
 - **Fields:** the hit object's +0x74 (`OBJ`), two reads through the unit's mission-file record (`MREC`), and in

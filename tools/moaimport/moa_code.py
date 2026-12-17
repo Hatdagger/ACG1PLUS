@@ -228,11 +228,14 @@ def standin_code(at, which):
 DATA_FIX = {0x80096740: 0x8008D42C}            # 28-byte effect records, same bytes (import plan §7b)
 # engine tables paired at low confidence, compared byte for byte 2026-12-17 (length compared, bytes the same):
 DATA_SAME = {
-    0x800968B8: (0x8008D580, 0x80),     # 6-byte rows, u16 first (enemy AC weapon rows)
-    0x80097DCC: (0x8008EA90, 0x40),     # 12-byte rows
-    0x80096858: (0x8008D528, 0x58),     # 8-byte rows 0-10 the same; MoA has a row 11 Phantasma lacks (index is a
-                                        # record's low 4 bits: a mission using row 11+ would read the next table)
+    0x800968B8: (0x8008D580, 0x80),     # cannon table, 6-byte rows 0-9: the same
+    0x80097DCC: (0x8008EA90, 0x40),     # energy streak table, 24-byte rows: 0-4 the same, MoA adds rows 5 and 6
+    0x80096858: (0x8008D528, 0x58),     # launcher table, 8-byte rows 0-10 the same (the code only indexes it for
+                                        # shot codes below 11, enemy-ac.md)
 }
+# Rows the enemy AC records of m5 / m8 / m10 pick (weapon shot codes read from the three files 2026-12-17):
+# m5 0x4070 + launcher row 0; m8 bullets 0 / 2, launcher row 9, cannon 4; m10 0x6100 = streak row 1. All inside
+# the rows that are the same. A mission whose record picks streak row 5 / 6 would read zeros on Phantasma.
 DATA_FIX.update({k: v[0] for k, v in DATA_SAME.items()})
 BIOS = {0x8002C0F4: 0x8002CC30, 0x8002C0E4: 0x8002CC20}   # A0:2F rand, A0:2B (import plan §7b)
 PLAYER_BLOCK = (0x80045198, 0x800424E8)
