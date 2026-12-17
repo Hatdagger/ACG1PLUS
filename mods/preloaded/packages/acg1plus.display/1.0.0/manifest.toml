@@ -1,0 +1,26 @@
+format_version = 5
+id = "acg1plus.display"
+version = "1.0.0"
+name = "ACG1PLUS Display"
+author = "ACG1PLUS"
+description = "The launcher's ASPECT choice (SETTINGS > DISPLAY). Does nothing at 4:3, the original picture."
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "SLUS-00670"
+
+# On for everyone, hidden: the player picks the shape in the launcher's
+# SETTINGS > DISPLAY > ASPECT, not here. At 4:3 (the default) the plugin
+# changes nothing (game/acg_widescreen.c).
+[[feature]]
+id = "aspect"
+name = "Aspect"
+description = "Selects the launcher's ASPECT choice (4:3, 16:10 or 16:9) when the game starts."
+group = "Display"
+default_enabled = true
+hidden = true
+
+[[plugin]]
+feature = "aspect"
+id = "acg1plus.display"

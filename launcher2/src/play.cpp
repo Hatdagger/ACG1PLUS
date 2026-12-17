@@ -101,6 +101,8 @@ bool start(const fs::path& disc_cue, const How& how, std::string* error) {
         { "ACG1PLUS_START_FULL_BOOT", fb ? "1" : "0" },
         { "ACG1PLUS_START_CARD", how.kind == How::LoadGame ? plat::u8str(how.card) : std::string() },
         { "ACG1PLUS_START_SAVE", how.kind == How::LoadGame ? how.save : std::string() },
+        /* SETTINGS > DISPLAY > ASPECT (game/acg_widescreen.c). */
+        { "ACG1PLUS_ASPECT", settings::aspect_ratio() },
     };
 #if !defined(_WIN32)
     /* The launcher points Mesa's shader cache into its own folder (main.cpp);

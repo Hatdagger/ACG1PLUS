@@ -15,10 +15,14 @@
  *     framework's default (written in the row).
  *   - Dropped: SKIP BIOS INTRO (START GAME's FULL BOOT does that now), SKIP
  *     THIS MENU (the game's own menu is skipped always), STOCK SETTINGS PAGE
- *     (no in-game menu to open), ASPECT choices (Phantasma has no widescreen
- *     support yet: shown, fixed at 4:3), MSAA ANTIALIASING (the PlayStation
+ *     (no in-game menu to open), MSAA ANTIALIASING (the PlayStation
  *     build never offered it) and MENU SOUNDS (they need the disc's sound
  *     files read: a later step).
+ *   - ASPECT is ACG1PLUS's own line ([acg1plus] aspect_ratio), not the
+ *     framework's [video] aspect_ratio: on the PlayStation build the framework
+ *     leaves widescreen to the game's own mods and ignores that key. The
+ *     launcher hands the choice to the game (play.cpp, ACG1PLUS_ASPECT) and
+ *     game/acg_widescreen.c applies it.
  *   - BUTTON LAYOUT is one page for player 1: the controller button and the
  *     keyboard key of each PlayStation button side by side. */
 #include "settings.h"
@@ -103,9 +107,11 @@ struct Row {
 
 const Row kRows[] = {
     /* DISPLAY */
-    { TAB_DISPLAY, "ASPECT", "The shape of the picture. Project Phantasma is shown in its original "
-      "4:3 shape; wider shapes need the game's widescreen support, which comes later.",
-      "video", "aspect_ratio", K_FIXED, nullptr, nullptr, true, "4:3", nullptr, true },
+    { TAB_DISPLAY, "ASPECT", "The shape of the picture. 4:3 is the original. 16:10 and 16:9 draw "
+      "more of the stage at the sides in fights and missions; menus and movies stay 4:3. "
+      "Online versus is always 4:3.",
+      "acg1plus", "aspect_ratio", K_CHOICE, "4:3,16:10,16:9", "4:3 ORIGINAL,16:10,16:9", true, "4:3",
+      nullptr, true },
     { TAB_DISPLAY, "FULLSCREEN", "A window, borderless full screen (quick to switch away from) or "
       "exclusive full screen.",
       "video", "fullscreen", K_CHOICE, "0,1,2", "WINDOW,BORDERLESS,EXCLUSIVE", false, "0", nullptr, true },
@@ -719,6 +725,12 @@ void open() {
 }
 
 bool active() { return S.open; }
+
+std::string aspect_ratio() {
+    reload();
+    const std::string v = effective("acg1plus", "aspect_ratio", "4:3");
+    return (v == "16:9" || v == "16:10") ? v : std::string("4:3");
+}
 
 void draw(const Gfx& g, const Input& in) {
     if (S.controls) draw_controls(g, in);
