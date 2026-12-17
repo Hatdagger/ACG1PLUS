@@ -209,6 +209,13 @@ ROOTS = {
     (13, 0x800A1CD8): ('OBJ', 'stored by the m13 helper 0x800A1714 (a0 = object) through engine 0x8007C104, which '
                               'calls it with the object; callers 0x800A21C0 / 0x800A2BCC pass it as the 6th argument'),
     (13, 0x800A2D14): ('OBJ', 'handed to the engine mover 0x8007CEBC with the object (as m0 0x800A16E4)'),
+    (13, 0x800A35A8): ('OBJ', 'MT per-tick routine: stored in object +0x58 at 0x800A3FE0 (s0 = the object being set up)'),
+    (13, 0x800A3C14): ('OBJ', 'MT routine stored in object +0x5C at 0x800A3FEC (same object); its first call is the '
+                              'target picker 0x8007931C with a0 untouched'),
+    (13, 0x800A31A4): ('OBJ', 'MT step: its address is handed out at 0x800A34CC inside 0x800A35A8\'s switch, as m0 '
+                              '0x800A16E4 / m12; opens with engine 0x8007BBAC(a0) and reads +0x6C / +0x8 of a0'),
+    (13, 0x800A330C): ('OBJ', 'called from 0x800A35A8\'s switch (0x800A3554 ..) with a0 = s0 = the object'),
+    (13, 0x800A3424): ('OBJ', 'called from 0x800A35A8\'s switch (0x800A3618 ..) with a0 = s0 = the object'),
 }
 
 # Sites the dataflow pass can't decide, settled by reading the code by hand (mission, address): (type, why).
@@ -234,6 +241,12 @@ HAND = {
     (15, 0x800A24B8): ('FX', 'the record 0x8008CA14 (spawn smoke puff) returns, not a mission object'),
     (13, 0x800A4214): ('TYPEPLC', 't5 = object-type block 0x801E65E8 (set at 0x800A40B8), plus point byte * 44: '
                                   '+0x161 = placement record +1 (its object slot); the pool t6 = t5 + 0xC60 follows'),
+    (13, 0x800A3370): ('OBJ', 'switch case of 0x800A330C (table at 0x80090F38): s0 = a0 = the object, set at entry'),
+    (13, 0x800A3400): ('OBJ', 'same switch as 0x800A3370'),
+    (13, 0x800A3404): ('OBJ', 'same switch as 0x800A3370'),
+    (13, 0x800A340C): ('OBJ', 'same switch as 0x800A3370'),
+    (13, 0x800A372C): ('OBJ', 'switch case of 0x800A35A8: s0 = a0 = the object, set at entry'),
+    (13, 0x800A3CFC): ('OBJ', 'switch case of 0x800A3C14: s0 = a0 = the object, set at 0x800A3C28'),
 }
 
 def main():
