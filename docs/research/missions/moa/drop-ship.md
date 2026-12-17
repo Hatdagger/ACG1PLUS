@@ -58,7 +58,8 @@ Speeds in the table are the key's end values; with blending, key 4 for example g
 100 / 0 on keys 4-9, then 127 / 254, 253, 252, 251.
 
 **Mission 13 differs in two keys, not one:** key 1 lasts **140** passes and key 2 **20** (m3 / m5: 20 and 40).
-So line 92 (m13's first line) starts about 141 passes in and line 151 about 261. The spec `moa-m13.json` says only
+So line 92 (m13's first line) starts about 141 passes in, line 151 (key 6) about 321 and the let-go (key 8)
+about 381 (keys 1-7 add up to 380; an earlier "261" here was a slip, corrected 2026-12-17). The spec `moa-m13.json` says only
 key 1 changes; this corrects it (all other bytes of the 14 keys compared equal). Its line table is 92, 151.
 
 ## The actions

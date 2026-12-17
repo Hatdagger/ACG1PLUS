@@ -270,6 +270,11 @@
      "note": "M+0x12 = 0, byte 0x801BA72C = 1, M+0x0C bits 0x2400 cleared: the fight starts"
     },
     {
+     "unfreeze": [
+      4
+     ]
+    },
+    {
      "note": "placement 4: type handler run again (it fights)"
     },
     {

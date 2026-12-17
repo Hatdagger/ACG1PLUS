@@ -264,6 +264,11 @@
      "code": "0x1200"
     },
     {
+     "unfreeze": [
+      30
+     ]
+    },
+    {
      "note": "placement 30: type handler run again (it fights)"
     },
     {
