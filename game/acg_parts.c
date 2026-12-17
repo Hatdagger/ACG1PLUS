@@ -224,6 +224,7 @@ static int register_archive(struct CPUState* cpu)
     s[n] = 0;
     const char* pa = strstr(s, "PA");
     s_pa_set = (pa && pa[2] >= '0' && pa[2] <= '9' && pa[3] >= '0' && pa[3] <= '9') ? (pa[2] - '0') * 10 + (pa[3] - '0') : -1;
+    if (getenv("ACG1PLUS_PARTS_LOG")) fprintf(stderr, "[acg parts] body set %d (%s)\n", s_pa_set, s);
     return 0;
 }
 
@@ -279,6 +280,7 @@ static int checksum(struct CPUState* cpu)
         const File* e = s_pending[i].f;
         s_pending[i].f = NULL;
         if (!copy_in(e, buf)) { fprintf(stderr, "[acg parts] %s: short read\n", e->name); return 0; }
+        if (getenv("ACG1PLUS_PARTS_LOG")) fprintf(stderr, "[acg parts] served %s (queued)\n", e->name);
         cpu->gpr[2] = 0;                /* good */
         return 1;
     }
@@ -402,6 +404,7 @@ int acg_parts_load(struct CPUState* cpu)
     const File* e = find_file(arc, entry);
     if (!e) return 0;
     if (!copy_in(e, dest)) return 0;
+    if (getenv("ACG1PLUS_PARTS_LOG")) fprintf(stderr, "[acg parts] served %s\n", e->name);
     cpu->gpr[2] = 0;                  /* the loader returns 0 once the read is good */
     return 1;
 }
