@@ -45,6 +45,13 @@ CHECKED_LOW = {
                  'registers (id s3 / fp, a2 s7 / s6, a3 fp / s7), which is what made it look reordered. MoA adds a '
                  'once-per-tick bit set (the same sound id is not started twice in one tick); Phantasma starts it '
                  "again. Sound ids are MoA's, carried by the common file"),
+    0x800730A4: (0x8006B334, 'mission shot hit test (m2 0x800A2B64, m12 0x800A3D58: a0 = a1 = the shot object, '
+                             'a2 = its move, a3 = hit record). The first two checks are the same on both engines '
+                             '(MoA 0x800791A8 = PP 0x80071348 same, 0x8007A310 = 0x800724B4 values) and store '
+                             'hit record +6 = 1 the same way. MoA adds a third check, MoA-only 0x8008E3C0: the shot '
+                             'can also hit flagged effect records (256 x 228 bytes at 0x801EAA64, flag +0x11 bit 0). '
+                             'Callers only test the result for zero, so the stand-in is: shots don\'t hit those '
+                             'effect records'),
 }
 
 # Engine routines only MoA has. Each call goes to a small routine of our own appended to the converted file
