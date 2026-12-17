@@ -38,6 +38,28 @@ def is_delay(w):
     op = w >> 26; fn = w & 63; rt = (w >> 16) & 31
     return op in (2, 3, 4, 5, 6, 7, 20, 21, 22, 23) or (op == 0 and fn in (8, 9)) or (op == 1 and rt in (0, 1, 16, 17))
 
+def switch_cases(m, a, w, code):
+    """jr through a jump table (lui/addiu base, sll, addu, lw, jr r): the case labels, which go on with the
+    registers as they are at the jr. Found by the base pair in the 10 words before the jr; entries are taken
+    while they land on walked code. jr ra and anything else gives no successors."""
+    if (w >> 21) & 31 == 31:
+        return []
+    hi = {}
+    for b in range(a - 40, a, 4):
+        if not m.inside(b):
+            continue
+        x = m.word(b)
+        if x >> 26 == 15:
+            hi[(x >> 16) & 31] = (x & 0xFFFF) << 16
+        elif x >> 26 == 9 and (x >> 21) & 31 in hi:
+            t = (hi[(x >> 21) & 31] + s16(x & 0xFFFF)) & 0xFFFFFFFF
+            if m.inside(t) and t not in code:
+                out = []
+                while m.inside(t) and t not in code and m.word(t) in code:
+                    out.append(m.word(t)); t += 4
+                return out
+    return []
+
 def run_func(m, entry, argt, code):
     """dataflow over one routine. argt = dict reg->type at entry. Returns base type per memory op,
     argument types passed to internal callees, and callbacks stored into records."""
@@ -62,7 +84,7 @@ def run_func(m, entry, argt, code):
             elif op == 0 and fn == 9:
                 for r in CALLER_SAVED: st.pop(r, None); st.pop(('hi', r), None); st.pop(('fn', r), None); st.pop(('k', r), None)
                 nxt = [a + 8]
-            elif op == 0 and fn == 8: nxt = []
+            elif op == 0 and fn == 8: nxt = switch_cases(m, a, w, code)
             elif op == 2: nxt = [((w & 0x3FFFFFF) << 2) | (a & 0xF0000000)]
             else:
                 t = a + 4 + 4 * s16(w & 0xFFFF)
@@ -241,7 +263,7 @@ HAND = {
     (15, 0x800A24B8): ('FX', 'the record 0x8008CA14 (spawn smoke puff) returns, not a mission object'),
     (13, 0x800A4214): ('TYPEPLC', 't5 = object-type block 0x801E65E8 (set at 0x800A40B8), plus point byte * 44: '
                                   '+0x161 = placement record +1 (its object slot); the pool t6 = t5 + 0xC60 follows'),
-    (13, 0x800A3370): ('OBJ', 'switch case of 0x800A330C (table at 0x80090F38): s0 = a0 = the object, set at entry'),
+    (13, 0x800A3370): ('OBJ', 'switch case of 0x800A330C (table at 0x800A0F38): s0 = a0 = the object, set at entry'),
     (13, 0x800A3400): ('OBJ', 'same switch as 0x800A3370'),
     (13, 0x800A3404): ('OBJ', 'same switch as 0x800A3370'),
     (13, 0x800A340C): ('OBJ', 'same switch as 0x800A3370'),

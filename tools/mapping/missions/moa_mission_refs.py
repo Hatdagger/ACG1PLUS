@@ -118,25 +118,35 @@ def descend(m, dead=None):
     # switch jump tables (lui/addiu table base, sll, addu, lw, jr): the case labels don't open with
     # addiu sp, so the data pass below misses them, and with them every routine they hand out as a callback
     # (m12 0x800A1B50 stores the MT step routine 0x800A1820). Walk each table while its words land on code.
+    # Tables and data pointers feed each other (a routine found through a data pointer can own a switch
+    # table that hands out more routines, m13 0x800A35A8): repeat both passes until nothing new turns up.
     done_tables = set()
     while True:
-        new = []
-        for t in sorted(tables - done_tables):
-            done_tables.add(t)
-            a = t
-            while m.inside(a) and a not in code:
-                v = m.w[(a - MOA_BASE) // 4]
-                if not (m.inside(v) and v % 4 == 0 and v not in tables and looks_code(m, v)):
-                    break
-                new.append(v); a += 4
-        if not new: break
-        todo.extend(new); drain()
-    # pointers kept in data (callback tables, jump tables) that land on code
-    while True:
-        new = [v for i, v in enumerate(m.w) if MOA_BASE + 4 * i not in code and m.inside(v) and v % 4 == 0
-               and v not in seen_root and (m.word(v) >> 16) == 0x27BD]
-        if not new: break
-        todo.extend(new); drain()
+        grew = False
+        while True:
+            new = []
+            for t in sorted(tables - done_tables):
+                done_tables.add(t)
+                a = t
+                while m.inside(a) and a not in code and (a == t or a not in tables):
+                    v = m.w[(a - MOA_BASE) // 4]
+                    # a case label can open with any instruction: a load / store too (m13 0x800A3730: lbu)
+                    if not (m.inside(v) and v % 4 == 0 and v not in tables
+                            and (looks_code(m, v) or (m.word(v) >> 26) in LOADSTORE)):
+                        break
+                    new.append(v); a += 4
+            if not new: break
+            grew = True
+            todo.extend(new); drain()
+        # pointers kept in data (callback tables, jump tables) that land on code
+        while True:
+            new = [v for i, v in enumerate(m.w) if MOA_BASE + 4 * i not in code and m.inside(v) and v % 4 == 0
+                   and v not in seen_root and (m.word(v) >> 16) == 0x27BD]
+            if not new: break
+            grew = True
+            todo.extend(new); drain()
+        if not grew or not (tables - done_tables):
+            break
     if dead is not None:
         # routines nothing points at (library code linked in but unused): walk them too, count apart
         before = set(code)
