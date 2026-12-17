@@ -139,8 +139,8 @@ calls and pointers. It never followed *switch tables* (a list of jump targets th
 handed out only from inside a switch counted as "never runs" and were left unconverted. The engine does run them:
 in m12 the MTs' step routines read MoA field positions on Phantasma objects, and every MT slid along and sank
 through the floor. Now switch tables are followed (`descend` in `moa_mission_refs.py`). m0, m2 and m15 still
-convert unchanged; m12 and m13 needed their MT routines typed (`ROOTS`, and `HAND` rows for spots inside
-switch cases, where the type pass doesn't yet carry what it knew).
+convert unchanged; m12 and m13 needed their MT routines typed (`ROOTS`). The type pass now carries what it
+knows into switch cases, so spots inside them need no hand rows.
 
 **Sandbox run** (headless, test disc, test switch, as above):
 - m12: city map at night, HUD up, the AC moves and fires. All 9 MTs load (6 enemy, 3 allied). After the fix the

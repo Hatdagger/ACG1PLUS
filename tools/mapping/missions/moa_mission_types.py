@@ -301,20 +301,6 @@ HAND = {
                               '+8/+0xC position is read; the nearest object is stored at +0x50 (target slot)'),
     (12, 0x800A417C): ('ABS', 'same point-class base + index x 52 + 0x306 read as m2 0x800A2F88'),
     (12, 0x800A4440): ('ABS', 'same boot-program byte table 0x80036FEC +0x100 as m2 0x800A324C'),
-    # m12 MT state routines: sites in switch cases (jump table), where the type pass starts with nothing known.
-    # s0 = a0 = the object from the routine's entry (ROOTS), callee-saved, not written before the site.
-    (12, 0x800A19EC): ('OBJ', 'switch case in 0x800A1988: s0 = the object'),
-    (12, 0x800A1A7C): ('OBJ', 'switch case in 0x800A1988: s0 = the object'),
-    (12, 0x800A1A80): ('OBJ', 'switch case in 0x800A1988: s0 = the object'),
-    (12, 0x800A1A88): ('OBJ', 'switch case in 0x800A1988: s0 = the object'),
-    (12, 0x800A1DA8): ('OBJ', 'switch case in 0x800A1C24: s0 = the object'),
-    (12, 0x800A2378): ('OBJ', 'switch case in 0x800A229C: s0 = the object'),
-    (12, 0x800A2AD4): ('OBJ', 'switch case in 0x800A2A70: s0 = the object'),
-    (12, 0x800A2B64): ('OBJ', 'switch case in 0x800A2A70: s0 = the object'),
-    (12, 0x800A2B68): ('OBJ', 'switch case in 0x800A2A70: s0 = the object'),
-    (12, 0x800A2B70): ('OBJ', 'switch case in 0x800A2A70: s0 = the object'),
-    (12, 0x800A2E90): ('OBJ', 'switch case in 0x800A2D0C: s0 = the object'),
-    (12, 0x800A3460): ('OBJ', 'switch case in 0x800A3384: s0 = the object'),
 }
 
 def main():
