@@ -342,10 +342,20 @@ A `ship` gimmick may carry `"steer"` (m1: the hook steers the cruiser alongside 
 
 **Command table (interpreter `0x80091D88`, MoA FDAT 207 + 0x40FB0, read 2026-12-17; counts are the u16 words
 that follow the command word).** Any command word below 0x20 also sets that bit in the cutscene's flag word, so the
-bare words 0x10 to 0x17 seen in tracks are flags (bits 16 to 23) with no arguments; who reads them was not followed.
+bare words 0x10 to 0x17 seen in tracks are flags (bits 16 to 23) with no arguments. The flag word is the track's own
+(track record +0x14) and is cleared before each batch of commands, so a flag acts on the tick it is written; the
+player acts on them after the batch (`0x80093224`-`0x800934B4`, FDAT 207 + 0x4244C):
 
 | Word | Args | Does |
 |---|---|---|
+| `10` | 0 | calls `0x8008DACC` (not read) |
+| `11` | 0 | calls `0x800792B8` (not read) |
+| `12` | 0 | calls `0x80078D04` (not read) |
+| `13` | 0 | M+0x0C gets bit 0x400, then `0x8007F6A4`: the fight-held bit the start sequence also sets (§3.1) |
+| `14` | 0 | the track's subject is put on the floor under it (floor query `0x800779B8` in a box 50 each side, from 200 above to 4,096 below; its y becomes the floor's) |
+| `15` | 0 | fade out: the screen fade bytes (`0x801BA7C0`…, mode byte 2) rise 8 a tick to 255 and the sound level (`0x80044203`) falls 4 a tick, while the track's wait has fewer than 34 ticks left |
+| `16` | 0 | fade in: full (255, mode 2, sound 0) on the track's first tick, then down 8 a tick and the sound up 4 a tick; clear at tick 33 |
+| `17` | 0 | M+0x0C gets bit 0x8000, then `0x8007F6A4` |
 | `0` / `2` | 3 | position / rotation key (`8000 n 0` = toward map point n; `8001 n 0` = placement n's spot; plain x y z otherwise) |
 | `8` / `9` | 3 | set the taken object's animation (`0x80054AC8`) |
 | `A` | 6 by the code | a second animation form: one word whose place in the track is kept, a byte to object +0x6D, words to +0x84, +0x7E, +0x80, +0x82. **Quirk:** the two films that use it (m14, m17) write only `A n FF FFFF` as the last thing in the track, with no end word after it, so by the code the reader takes the next track's first words as the remaining arguments. A decoder should stop a track at `A n FF FFFF` |
