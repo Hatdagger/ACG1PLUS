@@ -5,6 +5,8 @@ For each picked MoA stage s it writes, under the recomp's stage number n = 40 + 
   a2-e<5n+4>.bin   the stage data (MoA FDAT 5s + 4 without MoA's extra first chunk, stages.md §5b (a))
   a1-e<n>.bin      the stage pictures (MoA RTIM s)
   a2-e<5n+k>.bin   the stage code for k = 0 link, 1 versus, 2 arena, 3 versus replay
+  preview-<n>.tim  the SELECT MAP picture (MoA MENU_TIM 10 + (s - 20)), cut to Phantasma's preview size: MoA's are
+                   104 x 100, Phantasma's 100 x 100 at the same VRAM spot, so 2 columns go from each side
   moa-stages.txt   one line per stage: n, MoA's sprite-pool value and replay-camera value for it (two small per-stage
                    numbers from MoA's versus / replay engines; PP's tables stop at stage 39, stages-picked.md §8)
 The code is NOT MoA's (MoA's calls MoA's engine and reads MoA's player-block layout). It is PP's own stage code from
@@ -49,6 +51,44 @@ def moa_table(work, t, s):
 def entry(work, disc, arc, e):
     p = os.path.join(work, disc, "unpacked", "GG", *arc.split("/"), "%03d.bin" % e)
     return open(p, "rb").read() if os.path.exists(p) else b""
+
+
+PREVIEW_CLUT = (0, 506, 256, 1)                       # both discs' SELECT MAP pictures: 8-bit, colours at (0, 506)
+PREVIEW_IMG = (896, 0, 50, 100)                       # PP's picture spot (x, y, width in halfwords, height)
+
+
+def tim_rects(d):
+    """(clut rect, clut words, image rect, image bytes) of an 8-bit TIM with colours, or None."""
+    if len(d) < 20 or u32(d, 0) != 0x10 or u32(d, 4) != 9:
+        return None
+    n = u32(d, 8)
+    clut = struct.unpack_from("<4H", d, 12)
+    o = 8 + n
+    if o + 12 > len(d):
+        return None
+    m = u32(d, o)
+    img = struct.unpack_from("<4H", d, o + 4)
+    if o + m > len(d) or m != 12 + img[2] * img[3] * 2 or n != 12 + clut[2] * clut[3] * 2:
+        return None
+    return clut, d[20:8 + n], img, d[o + 12:o + m]
+
+
+def build_preview(work, s):
+    """MoA stage s's SELECT MAP picture as a TIM for PP's spot, or (None, why)."""
+    d = entry(work, "ma-disc", "MS/MENU_TIM", 10 + s - 20)
+    r = tim_rects(d) if d else None
+    if r is None:
+        return None, "MoA SELECT MAP picture missing or not an 8-bit picture"
+    clut, colours, img, pix = r
+    if clut != PREVIEW_CLUT or img[:2] != PREVIEW_IMG[:2] or img[3] != PREVIEW_IMG[3] or img[2] < PREVIEW_IMG[2]:
+        return None, "MoA SELECT MAP picture not where it was mapped (%r, %r)" % (clut, img)
+    w, h = PREVIEW_IMG[2], PREVIEW_IMG[3]
+    cut = (img[2] - w) // 2                           # halfwords off the left; the rest off the right
+    rows = b"".join(pix[(y * img[2] + cut) * 2:(y * img[2] + cut + w) * 2] for y in range(h))
+    out = struct.pack("<II", 0x10, 9)
+    out += struct.pack("<I4H", 12 + len(colours), *clut) + colours
+    out += struct.pack("<I4H", 12 + len(rows), *PREVIEW_IMG) + rows
+    return out, None
 
 
 def chunks(d, n):
@@ -172,6 +212,16 @@ def check(work):
             s, classes, sorted({c for uses in got.values() for _, c, _ in uses}),
             "; NOT COVERED: %s" % missing if missing else ""))
         ok &= not missing and len(classes) <= TABLE_ROOM and max(used | {0}) < len(classes)
+        pic, why = build_preview(work, s)
+        if why:
+            print("MoA %d: preview: %s" % (s, why))
+            ok = False
+    # 3) PP's own SELECT MAP pictures (MENU_TIM 52-71, stages 20-39) sit exactly where the cut MoA ones go.
+    for st in range(20, 40):
+        r = tim_rects(entry(work, "pp-disc", "MS/MENU_TIM", 52 + st - 20))
+        if r is None or r[0] != PREVIEW_CLUT or r[2] != PREVIEW_IMG:
+            print("PP %d: SELECT MAP picture not at the mapped spot (%r)" % (st, r and (r[0], r[2])))
+            ok = False
     return ok
 
 
@@ -212,6 +262,11 @@ def main():
                 break
             files["a2-e%03d.bin" % (5 * n + k)] = code
         else:
+            pic, why = build_preview(a.work, s)
+            if pic:
+                files["preview-%d.tim" % n] = pic
+            else:
+                print("MoA stage %d: %s; SELECT MAP keeps the last picture" % (s, why))
             for name, b in files.items():
                 with open(os.path.join(a.out, name), "wb") as f:
                     f.write(b)

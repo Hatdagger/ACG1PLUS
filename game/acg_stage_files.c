@@ -18,7 +18,9 @@
  * SELECT MAP (menu, FDAT 201): the map byte 0x8003BCDC is the stage; the arrows step it by one and wrap 29 -> 20 /
  * 20 -> 29, then call 0x800A777C, which loads MENU_TIM stage + 32 as the preview. A pre-hook there moves the byte on to
  * the next stage that can be played: 20-29, then each 30-39 whose versus file is built, then each MoA stage 40-52
- * in the pack (stages-picked.md §7, §8). MoA stages have no preview picture yet: the last one stays on screen.
+ * in the pack (stages-picked.md §7, §8). For a MoA stage the disc's preview entry would be a paint colour set, so the
+ * hook skips the game's load and puts the pack's preview-<n>.tim (MoA's own SELECT MAP picture, cut to Phantasma's
+ * size by the pack maker) into VRAM with the game's own TIM upload; without that file the last picture stays.
  *
  * Test switch (kept for now, overrides the picker): content/pp-stages/vs-test-stage.txt with a stage number
  * (20-52) makes every versus match load that stage (the byte is set at the first stage load, the RTIM one).
@@ -280,6 +282,14 @@ static int rp_camera(struct CPUState* cpu)
 
 #define MENU_MAP_BYTE   0x8003BCDCu
 #define MENU_PREVIEW    0x800A777Cu   /* preview reload; reads the map byte at 0x800A77B4 */
+#define MENU_FROM_ARROW 0x800A75E0u   /* return address of the call after Left / Right (0x800A75D8) */
+#define MENU_KEEP_LBU   0x800A7718u   /* ○ path: lbu v1, 0x82(s1), the stage kept from opening SELECT MAP */
+#define MENU_DISC_BUSY  0x8004F860u   /* low 16 bits non-zero = picture / disc queue busy */
+#define MENU_DISC_KICK  0x8004F690u   /* called once by the preview routine when the queue is busy, before it waits */
+#define MENU_ALLOC      0x8004F0C4u   /* (bytes) -> buffer in main RAM */
+#define MENU_FREE       0x8004F114u   /* (buffer) */
+#define MENU_TIM_UPLOAD 0x8004EA78u   /* (TIM in RAM): colours + picture to VRAM (what PICTURE and the queue use) */
+#define GPU_DRAW_SYNC   0x8002D27Cu   /* exe: DrawSync(0) */
 
 static int built(int stage)
 {
@@ -305,8 +315,60 @@ static int step(int from, int dir)   /* next playable stage from `from` in direc
     return from;
 }
 
+/* MoA stage n's SELECT MAP picture from the pack: the same steps as the game's PICTURE (0x8004EA2C) after its disc
+ * read: TIM in a menu buffer, upload, DrawSync, free. First waits out the picture queue the way the preview routine
+ * does, so a picture still on its way for the stage before can't land on top. 1 = shown. */
+#define PREVIEW_MAX 0x3000
+
+static int show_moa_preview(struct CPUState* cpu, int stage)
+{
+    char name[24];
+    snprintf(name, sizeof name, "preview-%d.tim", stage);
+    FILE* f = open_stage_file(name, "rb");
+    if (!f) return 0;
+    uint8_t tim[PREVIEW_MAX];
+    const size_t n = fread(tim, 1, sizeof tim, f);
+    const int more = fgetc(f) != EOF;
+    fclose(f);
+    /* 8-bit TIM with colours at (0, 506) and the picture at Phantasma's preview spot (896, 0), 50 x 100 halfwords */
+    static const uint8_t head[8] = { 0x10, 0, 0, 0, 9, 0, 0, 0 };
+    if (more || n < 20 || memcmp(tim, head, 8) != 0) { note("preview file is not as the pack maker writes it"); return 0; }
+    const uint32_t clut_len = (uint32_t)tim[8] | (uint32_t)tim[9] << 8 | (uint32_t)tim[10] << 16;
+    const uint32_t img_at = 8u + clut_len;
+    if (img_at + 12u > n) { note("preview file is not as the pack maker writes it"); return 0; }
+    const uint8_t* r = tim + img_at + 4;
+    if ((r[0] | r[1] << 8) != 896 || (r[2] | r[3] << 8) != 0 || (r[4] | r[5] << 8) != 50 || (r[6] | r[7] << 8) != 100) {
+        note("preview file is not at Phantasma's preview spot, left out");
+        return 0;
+    }
+    const uint32_t ra = cpu->gpr[31];
+    if (psx_mod_call_guest(cpu, MENU_DISC_BUSY, ra, 0, 0, 0, 0) & 0xFFFFu) {
+        (void)psx_mod_call_guest(cpu, MENU_DISC_KICK, ra, 0, 0, 0, 0);
+        int spins = 0;
+        while (psx_mod_call_guest(cpu, MENU_DISC_BUSY, ra, 0, 0, 0, 0) & 0xFFFFu)
+            if (++spins > 1000000) { note("picture queue never emptied: preview left out"); return 0; }
+    }
+    const uint32_t buf = psx_mod_call_guest(cpu, MENU_ALLOC, ra, (uint32_t)n, 0, 0, 0);
+    if (buf < 0x80000000u || buf >= 0x80200000u) { note("no menu buffer for the preview"); return 0; }
+    for (size_t i = 0; i + 4 <= n; i += 4)
+        psx_mod_write_word(buf + (uint32_t)i, (uint32_t)tim[i] | (uint32_t)tim[i + 1] << 8
+                           | (uint32_t)tim[i + 2] << 16 | (uint32_t)tim[i + 3] << 24);
+    for (size_t i = n & ~(size_t)3; i < n; i++) psx_mod_write_byte(buf + (uint32_t)i, tim[i]);
+    (void)psx_mod_call_guest(cpu, MENU_TIM_UPLOAD, ra, buf, 0, 0, 0);
+    (void)psx_mod_call_guest(cpu, GPU_DRAW_SYNC, ra, 0, 0, 0, 0);
+    (void)psx_mod_call_guest(cpu, MENU_FREE, ra, buf, 0, 0, 0);
+    return 1;
+}
+
 static int s_last = -1;
 static double s_last_ms = 0;
+
+/* 1 if the game's arrow step (by one, 29 <-> 20 wrap) turns `prev` into `cur` */
+static int stepped_from(int prev, int cur)
+{
+    if (prev < 20 || prev > LAST_STAGE) return 0;
+    return cur == prev + 1 || cur == prev - 1 || (prev == 29 && cur == 20) || (prev == 20 && cur == 29);
+}
 
 static double now_ms(void)
 {
@@ -322,24 +384,38 @@ static double now_ms(void)
 
 static int preview(struct CPUState* cpu)
 {
-    (void)cpu;
     if (psx_mod_netplay_is_active()) return 0;
     if (psx_mod_read_word(0x800A77B4u) != 0x9045BCDCu || psx_mod_read_word(0x800A77C0u) != 0x24A50020u) return 0;
     const int cur = psx_mod_read_byte(MENU_MAP_BYTE);
     int want = cur;
-    if (s_last >= 20 && s_last <= LAST_STAGE) {
-        /* the game stepped s_last by one and wrapped 29 <-> 20; from 30 and up it didn't wrap */
-        if (cur == s_last + 1 || (s_last == 29 && cur == 20)) want = step(s_last, +1);       /* Right */
-        else if (cur == s_last - 1 || (s_last == 20 && cur == 29)) want = step(s_last, -1);  /* Left */
+    if (cpu->gpr[31] == MENU_FROM_ARROW) {
+        /* The game stepped the stage before by one and wrapped 29 <-> 20; from 30 and up it didn't wrap. The stage
+         * before is the one this hook last saw; on the first arrow after opening SELECT MAP (nothing seen yet, or
+         * a stage from an earlier visit) it is the one the menu kept for ○ at task +0x82 (task in s1). */
+        int prev = s_last;
+        if (!stepped_from(prev, cur) && psx_mod_read_word(MENU_KEEP_LBU) == 0x92230082u) {
+            const uint32_t task = cpu->gpr[17];
+            if (task >= 0x80000000u && task < 0x80200000u) prev = psx_mod_read_byte(task + 0x82u);
+        }
+        if (stepped_from(prev, cur)) {
+            const int dir = (cur == prev + 1 || (prev == 29 && cur == 20)) ? +1 : -1;
+            want = step(prev, dir);
+            if (s_last != prev) { s_last = prev; s_last_ms = 0; }   /* no gate on the first step */
+        }
     }
     const double t = now_ms();
-    if (want != s_last && s_last >= FIRST_MOA && t - s_last_ms < MOA_STEP_MS) want = s_last;   /* too soon */
+    int held_back = 0;
+    if (want != s_last && s_last >= FIRST_MOA && t - s_last_ms < MOA_STEP_MS) { want = s_last; held_back = 1; }
     if (want != cur) psx_mod_write_byte(MENU_MAP_BYTE, (uint8_t)want);
     if (want != s_last) s_last_ms = t;
     s_last = want;
-    /* MENU_TIM want + 32 is no stage preview for 40 and up (72-84 are paint colour sets): skip the picture load,
-     * so the last preview stays. The routine has nothing else to do: it waits for the picture queue, then queues. */
-    if (want >= FIRST_MOA) return 1;
+    /* MENU_TIM want + 32 is no stage preview for 40 and up (72-84 are paint colour sets): skip the picture load and
+     * show the pack's picture instead (not when the gate above turned a held arrow back: the picture is already up).
+     * The routine has nothing else to do: it waits for the picture queue, then queues. */
+    if (want >= FIRST_MOA) {
+        if (!held_back) (void)show_moa_preview(cpu, want);
+        return 1;
+    }
     return 0;                                     /* the game's routine loads the picture for the byte */
 }
 

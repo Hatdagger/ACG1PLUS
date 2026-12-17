@@ -318,8 +318,20 @@ MoA's own value for the stage (read from MoA's engines by the pack maker):
 508 KB; the MoA picks are at most 212 KB and 244 KB).
 
 **SELECT MAP:** the arrows now run 20–29, the built 30–39, then the MoA stages in the pack (40–52), and wrap. The
-preview for 40+ would be MENU_TIM n + 32 (72–84 are paint colour sets, not stage pictures), so the preview load
-is skipped and the last picture stays. MoA stage pictures are a later step.
+preview for 40+ would be MENU_TIM n + 32 (72–84 are paint colour sets, not stage pictures), so the game's load is
+skipped and the hook shows the pack's `preview-<n>.tim` instead (2026-12-17):
+- **Data.** MoA's own SELECT MAP picture for stage s is MoA MENU_TIM 10 + (s − 20) (`menus-screens.md`, MoA VS
+  menu). Both discs' pictures are 8-bit TIMs with 256 colours at VRAM (0, 506) and the picture at (896, 0), 100
+  rows; PP's are 50 halfwords wide (100 pixels, all 20 of PP's stages 20–39, `--check`), MoA's 52 (104 pixels). The
+  pack maker cuts one halfword (2 pixels) off each side so the MoA picture fills exactly PP's spot and nothing
+  next to it in VRAM is touched. Written on the player's PC like every other pack file.
+- **Code.** The preview routine `0x800A777C` waits for the picture queue (`0x8004F860` busy, `0x8004F690` once),
+  then queues MENU_TIM byte + 32 (`0x8004F4D4`, archive 4). The queue's finish callback `0x8004F900` and PICTURE
+  `0x8004EA2C` both upload with **`0x8004EA78` (TIM in RAM → VRAM)**, then DrawSync `0x8002D27C`. For 40+ the
+  hook does the same wait, puts the file in a menu buffer (`0x8004F0C4` / free `0x8004F114`), calls `0x8004EA78`
+  and DrawSync. Without the file (older pack) the last picture stays, as before.
+- **Names:** PP's SELECT MAP shows no stage names (picture only, which is what the owner asked for), so none
+  were added for 40+.
 The menu takes a held arrow as a new press every few frames, and on the disc's stages the picture load in between
 slows that down; with no load a held arrow flew past the MoA stages (seen in the sandbox), so a change away from a
 MoA stage sooner than 180 ms after the last one is ignored.
@@ -329,8 +341,7 @@ MoA stage sooner than 180 ms after the last one is ignored.
 sky / floor of each stage as on MoA). SELECT MAP steps 20–29, 31–36, then 40, 41, 42, 44, 46, 48, 49, 52. Not run
 yet: the replay of a MoA stage, area / sound boxes, Seabed's scenery (test 369).
 
-**Not done yet:** arena and link play for 40+ (they read their own stage bytes, §5 step 2); MoA stage names and
-previews in SELECT MAP; MoA's light sets (§4, only the fog value of set 1 differs).
+**Not done yet:** arena and link play for 40+ (they read their own stage bytes, §5 step 2); MoA's light sets (§4, only the fog value of set 1 differs).
 
 ## Tests (added to `ROUND1.md`)
 
