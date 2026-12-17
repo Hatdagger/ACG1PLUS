@@ -341,7 +341,79 @@ MoA stage sooner than 180 ms after the last one is ignored.
 sky / floor of each stage as on MoA). SELECT MAP steps 20–29, 31–36, then 40, 41, 42, 44, 46, 48, 49, 52. Not run
 yet: the replay of a MoA stage, area / sound boxes, Seabed's scenery (test 369).
 
-**Not done yet:** arena and link play for 40+ (they read their own stage bytes, §5 step 2); MoA's light sets (§4, only the fog value of set 1 differs).
+**Not done yet:** MoA's light sets (§4, only the fog value of set 1 differs). Arena and link: §8b.
+
+## 8b. MoA stages in the arena and in link play; replay; Seabed (code; 2026-12-17)
+
+**In plain words:** the arena and link-play engines load a stage exactly like versus, so the same pack files serve
+them (the pack already had the arena and link code files, k 2 and k 0). They also have their own copies of the two
+small per-stage lists that stop at 39, and the recomp now answers those for 40–52 too. All four engines load at
+the same place (FDAT file offset + `0x800490D0`).
+
+| Engine | Stage byte | Picture / code / data load (`jal` loader) | Code to | Sprite pool routine → out, slots | Camera routine, counter |
+|---|---|---|---|---|---|
+| 204 versus | `0x8008F5B0` | `0x8004DFB4` / `0x8004E0B4` / `0x8004E0D4` | `0x8008F5D0` | `0x8007FCF8` → `0x800893EA`, `0x801DA47C` | none |
+| 206 replay | `0x8008F808` | `0x8004DEDC` / `0x8004DFDC` / `0x8004DFFC` | `0x8008F828` | `0x8007FF78` → `0x8008963E`, `0x801CA514` | `0x800751E4`, `0x801CA4C4` |
+| 205 arena | `0x800956D0` | `0x8004E7B0` / `0x8004E8B0` / `0x8004E8D0` | `0x800956F0` | `0x80085068` → `0x8008F506`, `0x801DBAF4` | `0x800771C8`, `0x801DB830` |
+| 203 link | `0x80090490` | `0x8004E55C` / `0x8004E658` / `0x8004E678` | `0x800904B0` | `0x80080FD8` → `0x8008A676`, `0x801CB19C` | `0x80075FE0`, `0x801CB14C` |
+
+Tables (u16 sprite pool / u8 camera kind, indexed by stage): arena `0x80090F04` / `0x8008DCE8`, link `0x8008C074` /
+`0x80089C04`. For 20–39 every engine's tables hold the **same values** (checked 2026-12-17), so the pack's one value
+per stage (read from MoA's versus / replay engines) serves all four. Past 39 they read unrelated bytes (e.g. 209
+as a camera kind), which is why the hooks are needed. Each engine copies its stage byte from player block +0x25D
+(`0x80042745` P1 / `0x80042AED` P2 by a flag) as it starts; the arena's other stage read (`0x800822C8`) only tests
+for stage 28. Every other read of the four stage bytes is one of the loads above.
+
+**Recomp** (`game/acg_stage_files.c`): one table of the four engines; arena and link serve only 40–52 (their 30–39
+files are the disc's). Link play is served during netplay too (it is two machines by nature: both need the same
+pack); versus, replay and arena stand aside during netplay as before.
+
+**Picking a MoA stage in the arena:** not designed yet (owner's call: which rank fights where). For now a test
+switch like versus: `content/pp-stages/arena-test-stage.txt` with a stage number makes every arena fight use it.
+Both test switches now also write player block +0x25D, because the replay engine reads the stage from there:
+before this, a versus test-switch match replayed on the menu's stage (seen in the sandbox).
+
+**Seabed (MoA 29) class 56 compared with PP 20 class 40** (MoA arena file FDAT 147 `0x8009F798`, PP FDAT 102
+`0x80095E2C`): the set-up routine is the same instruction for instruction (MoA's unmatched exe call `0x8002C0F4`
+is PP's `0x8002CC30`, a random number: `& 0x1F`). Three of the four handlers it installs are the same length and
+shape. The fourth (MoA `0x8009F234`, 167 instructions; PP `0x8009593C`, 138) differs in two ways:
+- **Turn:** MoA turns the model by **+0x400** (a quarter turn) where PP turns it by **−0x400**. The pack maker now
+  writes +0x400 in the donor's copy for a stage whose swaying scenery is class 56 only (one word, found once per
+  file: `addiu a1, a1, -0x400` → `+0x400`, all four k). `guess` that this makes the sway match MoA; test 371.
+- **Touch test:** MoA's handler also calls arena `0x80073B64` (a collision test; PP's nearest is `0x8006BE84`, which
+  lacks MoA's third test `0x80093EF0`) and, when something touches it, calls the object's own handler at record
+  +4 with the halfword at file `0x8009F8AE`. PP's class 40 has none of this, so on our build touching Seabed's
+  scenery does nothing. Not built: it would mean writing new code into the donor file; left for after test 371.
+
+**Sandbox run (2026-12-17, test image, headless):** Seabed (49) picked in SELECT MAP (Left from 20 → 52 → 49; before the preview change of the stacked PR #99, whose own first-Left fix replaces the one tried here),
+versus fight runs; its replay (START on CONTINUE?) loads picture, replay code (k 3) and data from the pack and
+plays on Seabed. Arena with the test switch on 49: fight against rank 49 runs on Seabed (AI attacks, AP drops), and
+the arena's own replay reloads Seabed. Versus on Snow Bunkers (52): loads, sprite pool 24 written. **Not run:**
+link play (Link Versus is ladder 0.5, not built yet); the replay's view change (○ changed nothing on PP's own
+stage 20 either, so the sandbox's pad input doesn't reach it; can't tell the camera hook works from here).
+
+## 8c. Picking the arena stage, MoA stages included (code; 2026-12-17)
+
+**In plain words:** Phantasma already lets you pick the arena stage: in the window with the stage picture just
+before an arena fight, Left / Right step through 13 stages. The owner wants the MoA stages there too, for any
+arena fight (either ladder). Now the list goes on past those 13 into each MoA stage in the pack, with MoA's own
+picture, and the fight loads the one picked.
+
+- Window (FDAT 201): opened by `0x800B064C`, run each frame by `0x800B08E0`. Right (pad bit `0x2000`) adds 1 to the
+  index **`0x8003BCD4`** and wraps 13 → 0; Left (`0x8000`) takes 1 and wraps −1 → 12; then `0x800B0CC4` queues the
+  picture MENU_TIM table[index].1 + 0x34. ○ (`0x20`) puts back the index kept at window task +0x7C +0x48; ×
+  (`0x40`) goes on. The launch (`0x800B147C`) writes table[index].0 to both player blocks +0x25D.
+- Table **`0x800BD6D4`** has **13** pairs, not 12: 20, 23, 24, 25, 28, 29, 30, 32, 33, 34, 35, 36, **39**. (data)
+- Recomp (`acg_stage_files.c`): a frame hook notes the index; the picture hook (only for the arrow call, `ra
+  0x800B09E8`) sees where the game stepped. Wrapping off either end steps into the MoA stages (Left from the first
+  entry → the last MoA stage; Right from the last → the first); while a MoA stage is picked the game's index stays
+  parked, the pack's picture (`preview-<n>.tim`, PR #99) is shown, and stepping off the MoA end goes back into the
+  game's list. The arena's first stage load then uses the pick (stage byte and both +0x25D, as the test switch),
+  once. Opening the window starts again from the game's own entry. A held arrow gets the same 180 ms brake as
+  SELECT MAP (first sandbox run: one press went 52 → 40).
+- No compatibility fallback was needed: every MoA stage loads in the arena engine from the pack (§8b).
+- Sandbox (2026-12-17): rank 49 fight; Left from stage 20 → Snow Bunkers (52) → Seabed (49) →
+  Red Dusk Town (48), pictures right; Right ×3 back to 20; Left ×2 to Seabed, × → the fight runs on Seabed.
 
 ## Tests (added to `ROUND1.md`)
 
