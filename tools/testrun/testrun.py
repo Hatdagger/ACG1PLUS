@@ -235,12 +235,18 @@ def cmd_sandbox(a):
     md5 = md5.hexdigest()
     say('== test image md5', md5, '-> the copy\'s game.toml and aot/overlays.json (never commit these copies)')
     t = os.path.join(src, 'game.toml')
-    s = open(t).read().replace(REAL_MD5, md5)
+    s = open(t).read()
+    if md5 not in s and REAL_MD5 not in s:
+        sys.exit('game.toml has no known_md5 to swap (layout changed?)')
+    s = s.replace(REAL_MD5, md5)
     s = re.sub(r'known_sha1 = \[[^\]]*\]\n', '', s)
     s = re.sub(r'known_crc32 = \[[^\]]*\]\n', '', s)
     open(t, 'w').write(s)
     o = os.path.join(src, 'aot', 'overlays.json')
-    open(o, 'w').write(open(o).read().replace(REAL_MD5, md5))
+    text = open(o).read()           # read first: opening for writing empties the file
+    if md5 not in text and REAL_MD5 not in text:
+        sys.exit('aot/overlays.json has no disc md5 to swap (layout changed?)')
+    open(o, 'w').write(text.replace(REAL_MD5, md5))
     env = dict(os.environ)
     webp = a.libwebp or os.environ.get('PSX_LIBWEBP_SOURCE_DIR')
     if not webp:
