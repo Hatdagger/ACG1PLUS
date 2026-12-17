@@ -103,6 +103,8 @@
 enum { LADDER_PP = 0, LADDER_MOA = 1, LADDERS = 10 };
 #define T_CURSOR        0xC2u         /* task +0x7C +0x46: cursor line inside the 6-line window */
 #define T_TOP           0xC3u         /* task +0x7C +0x47: first line of the window */
+#define G_LIST_DRAW     0x800AEBCCu   /* (task): the 6 visible rows */
+#define ROW_OBJECTS     0x801E5278u   /* per row: +0 name text, +0x18 number, +0x30 mark text (6 words each) */
 
 static void note(const char* what) { fprintf(stderr, "[acg moa arena] %s\n", what); }
 
@@ -246,7 +248,7 @@ static void load_ladder(int ladder)
         unsigned rank;
         char flags[LINES + 8];
         if (sscanf(line, "rank %u", &rank) == 1 && rank >= 1 && rank <= (unsigned)r->ravens + 1u) r->lad.rank = rank;
-        else if (sscanf(line, "beaten %58s", flags) == 1)
+        else if (sscanf(line, "beaten %57s", flags) == 1)
             for (int i = 0; i < LINES && flags[i]; i++) r->lad.beaten[i] = flags[i] == '1';
     }
     fclose(f);
@@ -421,6 +423,23 @@ static int list_input(struct CPUState* cpu)
     return 1;                                              /* this frame's input is used up */
 }
 
+/* The list's draw routine marks the lines right above and right under the player "CLG" (can be challenged)
+ * unless that opponent is beaten. Under the player at the bottom of an Ex Arena is a blank line: take its mark
+ * away (the routine's own way to drop a row's text: byte +1 of the text object, as it does itself for last
+ * frame's rows). */
+static int list_draw(struct CPUState* cpu)
+{
+    const Roster* r = active() ? chosen() : NULL;
+    if (!r || r->ravens >= OPPONENTS || s_in_ram != s_mode) return 0;
+    const uint32_t task = cpu->gpr[4];
+    func_override_call_original(cpu);
+    const uint32_t rank = psx_mod_read_word(RANK), top = psx_mod_read_byte(task + T_TOP);
+    if (rank != (uint32_t)r->ravens + 1u || rank < top || rank - top >= 6u) return 1;
+    const uint32_t mark = psx_mod_read_word(ROW_OBJECTS + 4u * (rank - top) + 0x30u);
+    if (guest_ptr(mark)) psx_mod_write_byte(mark + 1u, 1);
+    return 1;
+}
+
 static int exit_screen(struct CPUState* cpu)
 {
     (void)cpu;
@@ -532,6 +551,7 @@ PSX_MOD_CONSTRUCTOR(acg_moa_arena_register)
     static const uint32_t g_builder[2] = { 0x27BDFFE0u, 0xAFB10014u };
     static const uint32_t g_payout[2] = { 0x27BDFFD0u, 0xAFB10024u };
     static const uint32_t g_input[2] = { 0x27BDFFC0u, 0xAFB30034u };
+    static const uint32_t g_draw[2] = { 0x27BDFFC0u, 0xAFB70034u };
     static const uint32_t g_exit[2] = { 0x27BDFFE8u, 0xAFB00010u };
     static const uint32_t g_launch[2] = { 0x27BDFFE0u, 0xAFB20018u };
     static const uint32_t g_tex[2] = { 0x27BDFFE0u, 0x30A500FFu };
@@ -543,6 +563,7 @@ PSX_MOD_CONSTRUCTOR(acg_moa_arena_register)
         { "acg:moa-arena:builder", G_BUILDER, builder, g_builder, FO_CREDIT_SELF },
         { "acg:moa-arena:payout", G_PAYOUT, payout, g_payout, 0 },
         { "acg:moa-arena:input", G_LIST_INPUT, list_input, g_input, FO_CREDIT_SELF },
+        { "acg:moa-arena:draw", G_LIST_DRAW, list_draw, g_draw, FO_CREDIT_SELF },
         { "acg:moa-arena:exit", G_EXIT, exit_screen, g_exit, 0 },
         { "acg:moa-arena:launch", G_LAUNCH, launch, g_launch, 0 },
         { "acg:moa-arena:textures", G_TEXTURES, textures, g_tex, 0 },
