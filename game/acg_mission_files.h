@@ -52,6 +52,11 @@ int acg_ac1_test_slot(void);
  * a mission started from AC1's list gets AC1's own launch bookkeeping. */
 void acg_ac1_campaign_startup(uint32_t next);
 
+/* AC1 story: the hub is showing again (called from the mail's due check, which the hub runs each time it comes
+ * back from a menu): Phantasma's own mission table header goes back into game memory, so Phantasma's mail and
+ * save see Phantasma's story, never AC1's. */
+void acg_ac1_campaign_leave_menu(void);
+
 /* AC1 story: serve an AC1 briefing page on the menu's async loader 0x8004F478 (called from acg_mail.c's hook on
  * that loader). Returns 1 if it did the load (callback already called). */
 struct CPUState;

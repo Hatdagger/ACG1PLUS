@@ -68,8 +68,9 @@ into PP's (content.md §3 bases and id moves; it gives the same answers as the c
 Won 48 → the engine's chain starts 49 (`game/acg_mission_chain.c`). The ending path (`0x8009BA90` …,
 `0x8004FDF4`) stores 0 into the saved T+4 (`0x8004FE48`): story mode ends and free mode starts, like PP's ending.
 Which result value and missions lead there (`0x8009BB20` tests the result word for 2) is not fully read: the hub
-side switches to free mode after "Destruction of Ravens" is won (`guess`, close enough until the endings are done,
-decision §9.3).
+side switches to free mode when "Destruction of Ravens" (engine 49) is won (`guess`, until the endings are
+done, decision §9.3). AC1 shows no results screen for 48 and 49; PP's engine shows one for each, so the hub side
+gives the chained mission its own reward (0) instead of 48's a second time.
 
 ## 6. What a whole story looks like (host test)
 

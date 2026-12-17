@@ -1,5 +1,7 @@
 # AC1 missions on Phantasma: build side
 
+Winning, losing and the mission chain in the hub (AC1's own story rules): `ac1-story.md`.
+
 Armored Core 1 missions running on Phantasma's missions engine. Plan and research: `research/ac1/import-outlook.md`
 (§8 the pieces, §9 the owner's decisions). This page is what is built, how to use it, and what is left.
 

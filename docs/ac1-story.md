@@ -37,8 +37,9 @@ Off in netplay and in free play (missions started from the launcher's mission se
 | saved copy → T `0x80085750` | AC1's list goes out again (T to AC1's progress first, Phantasma's table back) |
 | missions start-up `0x8004DAD4` | AC1's launch extras: chapter step, score step, rival growth (`acg_ac1_campaign_startup`) |
 | back from the fight `0x80085854` | AC1's return rules on AC1's progress (`acg_ac1_return`), then Phantasma's header back |
+| back in the hub (mail due check `0x80093C04`, run each time the hub comes back from a menu) | AC1's header goes out of game memory; Phantasma's mail and SAVE see Phantasma's story |
 
-Phantasma's mail and its ending check run in the hub after the swap back, so they never see AC1's header.
+Phantasma's ending check reads the saved copy, which is always Phantasma's.
 
 ## Tests
 
@@ -58,3 +59,53 @@ Phantasma's mail and its ending check run in the hub after the swap back, so the
 - AC1's "all missions cleared" byte (`0x80039D22`) is reported in the log only.
 
 ## Sandbox runs
+
+### 2026-12-17 (headless build from the test disc, all 47 AC1 missions in the pack)
+
+Driven by injected pad input; fights ended by doing what the engine's own end call does (end code 0x80 "complete"
+or 0x100 "failed" into M+0xC with its 100-frame countdown), since blind play can't win a mission. The AC1 mission
+code ran in the slow interpreter here (no background compiler in the sandbox).
+
+**Seen working**
+- New game → hub → MISSION: AC1's list at chapter 1 ("Eliminate Squatters" 14,000, "Eliminate Strikers" 13,000),
+  AC1's briefing pages (requester, advance, text, pictures).
+- "Eliminate Squatters" won: results screen pays AC1's 14,000; log: won, Raven points 230; the next list is
+  chapter 2 with three missions. A second mission won: chapter 3, Raven points 430.
+- The same mission lost (AC destroyed, end code 2): counted as a loss, no reward, repair bill, still on the list.
+- Story moved to chapter 36 by hand: the list offers only "Destroy Floating Mines". Won → the chain starts
+  "Destruction of Ravens" with no menu in between → won → back in the hub: chapter 37, story finished, free mode.
+  Credits 100,000 → 150,000 (the 50,000 once).
+- Free mode: 46 missions listed; one launched and failed: counted as a loss.
+- Leaving the mission list for the hub puts Phantasma's own header back (read from game memory each time).
+
+**Faults found and fixed on the way**
+1. Picking a mission froze the list: Phantasma's MIS.T has no briefing pages at AC1's slots and an empty entry
+   never finishes loading. AC1's pages now come from the pack.
+2. The loading picture before the fight hung: RTIM (number + 40) is past Phantasma's 63 pictures for AC1's 50+
+   (the open point in `ac1-import.md`). Now Phantasma's plain picture 61.
+3. The pack list stopped at 512 files; with the pages there are 625.
+4. The launch stores the mission table through a twin routine (`0x800857A4`); only the first was hooked, so the
+   fight started AC1 slot 0's number with the wrong bookkeeping.
+5. Back to the hub and into the list again showed AC1's header over Phantasma's table.
+6. **The 48 → 49 chain never fired** (it was built on 2026-11-26 but could not be run then): the number set when
+   the results screen opens was back at once. Set at the results screen's last call it holds and the game's own
+   check chains. What puts it back was not found.
+7. The chain paid 48's reward twice (Phantasma shows a results screen for both, AC1 for neither).
+8. Winning the chain did not end the story (the chained start was not passed on), and the list then wrapped round
+   to chapter 1.
+9. Phantasma's mail check could have read AC1's chapter while the hub was up after a visit to the list.
+
+**Not checked**
+- The switch off with the final build (Phantasma's own list was checked with an earlier build of this branch).
+- Gift parts and the chapter-11 / 21 shop parts in the garage and shop screens (the log reports them; the part
+  numbers match the converter's hidden-part table, checked in the host test only).
+- Saving and loading in the middle of an AC1 story (the save block has its own tests).
+- Any mission won by actually playing it; AC1's music, voices, endings.
+
+## For a person on a real PC
+
+1. Turn the campaign on, start a new game, open MISSION: AC1's two first missions, with AC1's briefing.
+2. Win one: reward on the results screen, the list moves on.
+3. Lose or abort one: it stays on the list.
+4. Save, quit, load: the AC1 list is where it was. Turn the switch off: Phantasma's own list is untouched.
+5. Late game: "Destroy Floating Mines" leads straight into "Destruction of Ravens".

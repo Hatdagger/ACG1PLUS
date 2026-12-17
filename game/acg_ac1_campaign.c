@@ -15,7 +15,8 @@
  *   - missions start-up (acg_mission_chain.c calls acg_ac1_campaign_startup): AC1's own launch bookkeeping
  *     (chapter, rival growth, score step; Phantasma's launch did the rest).
  *   - back from the fight 0x80085854: AC1's return rules on AC1's progress instead of Phantasma's.
- * Phantasma's mail and ending never see AC1's header: they run outside the mission menu, after the swap back.
+ *   - back in the hub (the mail's due check runs each time the hub comes back from a menu; acg_mail.c calls
+ *     acg_ac1_campaign_leave_menu): AC1's header goes out, so Phantasma's mail and save see Phantasma's story.
  *
  * Stands aside during netplay, in free play (missions started from the launcher) and with the switch off.
  */
@@ -40,6 +41,7 @@
 
 #define PP_OWNED    0x800342F0u
 #define PP_STOCK    0x800343F0u
+#define PP_REWARD   0x8003BF24u      /* reward of the mission that runs */
 #define PP_RESULT   0x8003BF28u      /* end code, 0 = success */
 #define PP_TALLY    0x8003BF2Cu      /* destruction tally; AC1 adds it to the Raven points */
 
@@ -136,6 +138,8 @@ static int guest_rand(void* ctx)
 
 static int s_in;                       /* T holds AC1's header and table */
 static int s_out = -1;                 /* AC1 slot out on a fight started from AC1's list */
+static int s_launching;                /* the menu's launch has stored T with a slot out; the engine starts next */
+static uint32_t s_last_engine;         /* engine number of the last start while that slot is out (the chain's 99) */
 static uint8_t s_pp_hdr[AC1T_SIZE];    /* Phantasma's T header while AC1's is in */
 static uint8_t s_pp_table[T_TABLE_LEN];
 
@@ -150,15 +154,19 @@ static AcgAc1Progress* progress(void)
     return p;
 }
 
-static void swap_in(void)
+static void put_ac1_table(void)
 {
-    get_bytes(T_ADDR, s_pp_hdr, AC1T_SIZE);
-    get_bytes(T_TABLE, s_pp_table, T_TABLE_LEN);
     uint8_t table[T_TABLE_LEN];
     memcpy(table, s_mt, T_TABLE_LEN);
     for (int s = 0; s < AC1_SLOTS; s++)              /* AC1 engine n runs as n + 50 on Phantasma's engine */
         table[AC1MT_ENGINE + s] = (uint8_t)(table[AC1MT_ENGINE + s] + ACG_AC1_FIRST);
     put_bytes(T_TABLE, table, T_TABLE_LEN);
+}
+
+static void swap_in(void)
+{
+    get_bytes(T_ADDR, s_pp_hdr, AC1T_SIZE);
+    get_bytes(T_TABLE, s_pp_table, T_TABLE_LEN);
     put_bytes(T_ADDR, progress()->table, AC1T_SIZE);
     s_in = 1;
 }
@@ -184,6 +192,9 @@ static int list_builder(struct CPUState* cpu)
 {
     if (!campaign_on()) return 0;
     if (!s_in) swap_in();
+    /* Every time: going back to the hub and in again reloads MIS.T 0 (Phantasma's) into T+0xC4 without the
+     * saved copy -> T step, so the header stays AC1's but the table must be put back. */
+    put_ac1_table();
     uint8_t t[AC1T_SIZE];
     int8_t list[AC1_SLOTS];
     get_bytes(T_ADDR, t, AC1T_SIZE);
@@ -203,8 +214,14 @@ static int store(struct CPUState* cpu)
     uint8_t saved[AC1T_SIZE];
     memcpy(saved, s_pp_hdr, AC1T_SIZE);
     saved[AC1T_SLOT] = psx_mod_read_byte(T_ADDR + AC1T_SLOT);  /* the hub's "a mission is out" test reads this */
+    if ((int8_t)saved[AC1T_SLOT] >= 0) s_launching = 1;
     put_bytes(T_SAVED, saved, AC1T_SIZE);
     return 1;
+}
+
+void acg_ac1_campaign_leave_menu(void)
+{
+    if (s_in && s_out < 0 && !s_launching) swap_out();
 }
 
 static int restore(struct CPUState* cpu)
@@ -216,10 +233,26 @@ static int restore(struct CPUState* cpu)
 
 void acg_ac1_campaign_startup(uint32_t next)
 {
+    if (s_in && acg_mission_source(next) != ACG_SRC_AC1)
+        fprintf(stderr, "[acg ac1 story] warning: Phantasma mission %u started while AC1's list was in\n", next);
     if (!s_in || acg_mission_source(next) != ACG_SRC_AC1 || !campaign_on()) return;
     AcgAc1Progress* p = progress();
     const int slot = (int8_t)p->table[AC1T_SLOT];
-    if (slot < 0 || s_out == slot) return;               /* not from the list, or the chain's second start */
+    if (slot >= 0) s_last_engine = next;
+    if (slot >= 0 && s_out == slot) {
+        /* The chain's second start (48 -> 49). Phantasma's engine shows a results screen for both (AC1 shows
+         * none for 48 and 49), and the reward word still holds the first mission's: the second pays its own
+         * (0 for "Destruction of Ravens"), not the first one's again. */
+        for (int s = 0; s < AC1_SLOTS; s++)
+            if (s_mt[AC1MT_ENGINE + s] + ACG_AC1_FIRST == next) {
+                const uint8_t* r = s_mt + AC1MT_REWARD + 4 * s;
+                psx_mod_write_word(PP_REWARD, (uint32_t)r[0] | (uint32_t)r[1] << 8 | (uint32_t)r[2] << 16
+                                   | (uint32_t)r[3] << 24);
+                break;
+            }
+        return;
+    }
+    if (slot < 0) return;                                /* not started from AC1's list */
     /* Phantasma's launch set T+0, the launch count, T+6 / T+8, reward, music and engine number. AC1's own launch
      * also sets the score step, rival growth and the chapter: run it on a copy and keep those. */
     uint8_t t[AC1T_SIZE];
@@ -234,6 +267,7 @@ void acg_ac1_campaign_startup(uint32_t next)
     if (slot == 48 || slot == 49) { p->table[AC1T_FLAGS + 48] |= 1; p->table[AC1T_FLAGS + 49] |= 1; }
     acg_ac1_progress_dirty();
     s_out = slot;
+    s_launching = 0;
     fprintf(stderr, "[acg ac1 story] launch AC1 slot %d (engine %u), chapter now %d\n", slot, next,
             (int8_t)p->table[AC1T_CHAPTER]);
 }
@@ -245,7 +279,8 @@ static int mission_return(struct CPUState* cpu)
     const uint32_t result = psx_mod_read_word(PP_RESULT), tally = psx_mod_read_word(PP_TALLY);
     p->table[AC1T_SLOT] = (uint8_t)s_out;
     AcgAc1Outcome o = acg_ac1_return(p->table, p->raven, s_mt, result, tally, &PARTS);
-    if (o.won && (o.slot == 48 || o.slot == 49) && p->table[AC1T_STORY] == 1) {
+    /* The result is the last fight's: after the 48 -> 49 chain that is "Destruction of Ravens" (engine 99). */
+    if (o.won && s_last_engine == ACG_AC1_FIRST + 49u && p->table[AC1T_STORY] == 1) {
         p->table[AC1T_STORY] = 0;                    /* the story is over: free mode, as AC1's ending does */
         note("\"Destruction of Ravens\" won: AC1 story finished, all AC1 missions open (free mode)");
     }
@@ -263,6 +298,7 @@ static int mission_return(struct CPUState* cpu)
     if (s_in) put_bytes(T_TABLE, s_pp_table, T_TABLE_LEN);
     s_in = 0;
     s_out = -1;
+    s_launching = 0;
     cpu->gpr[2] = 0;
     return 1;
 }
