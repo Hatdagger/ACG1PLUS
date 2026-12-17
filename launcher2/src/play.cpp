@@ -105,6 +105,8 @@ bool start(const fs::path& disc_cue, const How& how, std::string* error) {
         { "ACG1PLUS_START_MISSION", how.kind == How::Mission ? std::to_string(how.mission) : std::string() },
         /* SETTINGS > DISPLAY > ASPECT (game/acg_widescreen.c). */
         { "ACG1PLUS_ASPECT", settings::aspect_ratio() },
+        /* SETTINGS > DISPLAY > DRAW DISTANCE (game/acg_draw_distance.c). */
+        { "ACG1PLUS_DRAW_DISTANCE", settings::draw_distance() },
     };
 #if !defined(_WIN32)
     /* The launcher points Mesa's shader cache into its own folder (main.cpp);
