@@ -379,6 +379,16 @@
      "code": "0x202"
     },
     {
+     "lock": {
+      "sections": [
+       132,
+       133
+      ],
+      "message": 161
+     },
+     "note": "on the disc this is inside film 2 (1008 1 132 161 and 1008 1 133 161 at its tick 40, after deck door 132 gets command 2)"
+    },
+    {
      "spawn": [
       6
      ]
@@ -627,7 +637,7 @@
      "anim": 0
     }
    ],
-   "note": "Barrel (placement 4) walks toward point 6 from tick 5 (animation 2) and stands from tick 45 (animation 0). The track also holds `1009 1 5B 1` at tick 0 (command 1 to section 91): section 91 has no handler on this map, and the interpreter skips a section without one, so it does nothing. Deck door 132 gets command 2 at tick 40 and sections 132 / 133 are set to frame 161 (1008). Line 35 at tick 60. read from the map file's cutscene block (FDAT 34, block 4), 2026-12-17"
+   "note": "Barrel (placement 4) walks toward point 6 from tick 5 (animation 2) and stands from tick 45 (animation 0). The track also holds `1009 1 5B 1` at tick 0 (command 1 to section 91): section 91 has no handler on this map, and the interpreter skips a section without one, so it does nothing. Deck door 132 gets command 2 at tick 40 and deck doors 132 / 133 are locked with COM line 161 (1008: their params byte +6). Line 35 at tick 60. read from the map file's cutscene block (FDAT 34, block 4), 2026-12-17"
   },
   {
    "n": 3,

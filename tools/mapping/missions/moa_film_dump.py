@@ -21,12 +21,12 @@ import moa_mission_data as M
 CMDS = {0x0: ('key_pos', 3), 0x2: ('key_rot', 3), 0x8: ('anim', 3), 0x9: ('anim', 3), 0xB: ('B', 0),
         0xC: ('key_C', 3), 0xD: ('key_D', 3), 0xE: ('sound', 7), 0x18: ('18', 1),
         0x1000: ('subject', 1), 0x1001: ('put', 3), 0x1002: ('rot', 3), 0x1003: ('take', 1), 0x1004: ('radio', 1),
-        0x1005: ('mark_all', 0), 0x1006: ('shots_away', 0), 0x1007: ('music', 1), 0x1008: ('section_frame', 3),
+        0x1005: ('mark_all', 0), 0x1006: ('shots_away', 0), 0x1007: ('music', 1), 0x1008: ('door_lock_line', 3),
         0x1009: ('section_cmd', 3), 0x100A: ('end', 1), 0x100B: ('point_word', 2), 0x100C: ('remove', 1),
         0x100D: ('follow', 5), 0x100E: ('game_camera', 1)}
 FLAGS = {0x10: 'effects_run', 0x11: 'points_run', 0x12: 'sections_run', 0x13: 'hold_fight', 0x14: 'on_floor',
          0x15: 'fade_out', 0x16: 'fade_in', 0x17: 'flag_17'}
-BRIEF = {'take', 'radio', 'music', 'section_frame', 'section_cmd', 'end', 'remove', 'put', 'key_pos', 'rot', 'key_rot'}
+BRIEF = {'take', 'radio', 'music', 'door_lock_line', 'section_cmd', 'end', 'remove', 'put', 'key_pos', 'rot', 'key_rot'}
 KINDS = {0: 'general', 1: 'camera', 2: 'objects'}
 
 def s16(x): return x - 65536 if x > 32767 else x
@@ -61,7 +61,7 @@ def track(d, p):
 
 def show(name, a):
     if name in ('put', 'key_pos', 'rot', 'key_rot'): return '%s %s' % (name, operand(a))
-    if name in ('section_cmd', 'section_frame'):
+    if name in ('section_cmd', 'door_lock_line'):
         return '%s sections %d..%d value %d' % (name, a[1], a[1] + a[0] - 1, a[2])
     if name == 'follow': return 'follow %s %d offset (%d, %d, %d)' % (('placement', 'point')[a[0] & 1], a[1], s16(a[2]), s16(a[3]), s16(a[4]))
     return ('%s %s' % (name, ' '.join(str(x) for x in a))).strip()

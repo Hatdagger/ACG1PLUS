@@ -161,6 +161,7 @@ them (m1: the fall, then the hull, then the win; `0x800A6764`–`0x800A6824`).
 | `{"sound": id}` | play a sound effect | `0x80053320` |
 | `{"unlock": {"sections": [s…], "message": m}}` | clear the doors' locked message, show m | event kind 1 |
 | `{"section_command": {"sections": [s…], "cmd": k}}` | send command 0x8200 + k (doors: 0 open, 1 open + unlock, 2 close) | event kind 10 |
+| `{"lock": {"sections": [s…], "message": m}}` | the doors' locked line = m: from now on using them shows COM line m and they stay shut (the reverse of `unlock`). A word Armored-CoreR's runner already has; here it stands for a film's `1008` command, written after the `cutscene` action so that an engine that skips the film still locks the doors (m16, m6, m18) | film command `1008` (§3.8): params byte +6 |
 | `{"respawn_off": [n…]}` | clear placement flag 0x10 (stop respawning) | m2 |
 | `{"remove_point": p}` | remove event point p | |
 | `{"give_part": i}` | add one of inventory part i | `0x8009090C` |
@@ -375,7 +376,7 @@ the wait that follows it; the player acts on the flags every tick (`0x80093224`-
 | `1005` | 0 | sets bit 15 of +0x32 on every live object of the 16 slots (the cutscene mark §3.8 speaks of; taken as "everything not taken stays out of the film") |
 | `1006` | 0 | puts away all 256 effect records (shots in flight) for the film: their kind word is saved in the track and set to -2, and given back at the track's end |
 | `1007 n` | 1 | music track n (`0x80053CA0`) |
-| `1008 c s f` | 3 | for c sections from s: animation frame = f (controller byte +6) |
+| `1008 c s v` | 3 | for c sections from s: params byte +6 = v. On a door that byte is its **locked COM line** (§5 `door`: 0 = unlocked), so `1008 1 24 159` **locks door 24 with line 159**; 159 and 161 are the two values the films write. (Read as "animation frame" before 2026-12-17, in ACR's map 6 notes and in spec m18: it is the lock) |
 | `1009 c s k` | 3 | for c sections from s: command 0x8200 + k to the section's handler; **a section with no handler ignores it** (m6's `1009 1 5B 1`) |
 | `100A n` | 1 | ask for the mission end with code n & 0x7FFF (`0x80052490`); bit 15 also sets M+0x10 = 1 |
 | `100B n v` | 2 | map point n's word +0x1C = v, then `0x80078D70` |
