@@ -232,6 +232,8 @@ HAND = {
     (15, 0x800A1858): ('ABS', 'base is 0x801CFAB0 + 0x10000: the engine global 0x801DFAC0, not a field (globals.tsv: PP 0x801D4338, low)'),
     (15, 0x800A2058): ('ABS', 'same global as 0x800A1858'),
     (15, 0x800A24B8): ('FX', 'the record 0x8008CA14 (spawn smoke puff) returns, not a mission object'),
+    (13, 0x800A4214): ('TYPEPLC', 't5 = object-type block 0x801E65E8 (set at 0x800A40B8), plus point byte * 44: '
+                                  '+0x161 = placement record +1 (its object slot); the pool t6 = t5 + 0xC60 follows'),
 }
 
 def main():
