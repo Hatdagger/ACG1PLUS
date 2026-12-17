@@ -91,11 +91,41 @@ key 1 changes; this corrects it (all other bytes of the 14 keys compared equal).
   one way or back) and step it (`0x80054DD4`). On two of them, once the animation has ended (`0x80054D24`), sound
   182 is played. Which value is which door / hatch move was not matched to the model.
 
+## Mission 13's camera script during the drop (read from the disc 2026-12-17)
+
+Mission 13's ship routine also calls `0x800A409C` on every pass from load until the let-go (while word
+`0x800AABB4` is set). It **is** a camera move, now decoded: a small player with **two tracks** of up to 8 steps,
+16 bytes a step (track 0 at `0x800AA9C4`, track 1 at `0x800AAA44`; FDAT 65 +0x9BF4 / +0x9C74), each writing one
+x / y / z triple in the mission camera block: track 0 → `0x801EAA44`, track 1 → `0x801EAA4C`. Track 1's spots sit
+exactly on things and track 0's sit off to the side, so track 0 is taken to be **where the camera is** and track
+1 **what it looks at** (`guess` from that shape; the routine that reads the two triples was not followed).
+
+| Byte | Meaning |
+|---|---|
+| +0 | 0 = leave the triple alone; 1 = set it; 2 = move it toward the spot by (difference >> shift) a pass |
+| +1, +2 | the spot: 1 = map point n; 2 = the object of placement n (where it is this pass) |
+| +4 u16 | the shift for mode 2 |
+| +6 s16 | length in passes (−1 ends the track) |
+| +8 … +0xC | x, y, z added to the spot |
+
+| Track | Step | Passes | Does |
+|---|---|---|---|
+| 0 (camera) | 0 | 200 | set: the drop ship (placement 15) + (−750, −300, 0) |
+| | 1 | 100 | ease (shift 5): the drop ship + (2,000, −1,500, −1,500) |
+| | 2 | 999 | hold |
+| 1 (looks at) | 0 | 100 | set: the middle truck (placement 5) |
+| | 1 | 120 | ease (shift 5): map point 26 (by the tunnel end of the trucks' route) |
+| | 2 | 150 | ease (shift 5): the drop ship (placement 15) |
+| | 3 | 999 | hold |
+
+So for the 381 passes of mission 13's drop the camera rides beside the ship, watches the trucks, swings to the
+tunnel they are heading for, then back to the ship, and pulls out wide from pass 200. Missions 3 and 5 have no
+such script (their routine has no such call). Clocks at `0x800AAAC4`, step numbers at `0x800AAACC`, two words each.
+
 ## Not read
 
 - The branch taken when the ship's +0x49 is not 255: it climbs 50 a pass until its +0x2C height and is removed
   when out of the area table at `0x800AB0D0`. Likely the ship's own "destroyed" or start-up state; not followed.
-- m13's extra sequence player `0x800A409C` during the drop (still taken to be a camera move).
 - Toll-Keeper's ship (m3 type 2, 18-byte keys at `0x800AB0F8`): the same player; not tabled here.
 
 ## For an engine
