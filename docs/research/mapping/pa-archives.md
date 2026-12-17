@@ -350,9 +350,12 @@ One rifle hit took 252 off AC +0x160, 63 on the HUD: the HUD shows +0x160 ÷ 4. 
 big-hit reaction (state 0x81, 41 / 43 / 44) with 1,680 AP lost on the HUD while P2 fired nothing. It repeats: boosting
 straight forward from P1's start spot on the default stage, the loss comes at x 0, z ≈ 1,174 (about 1,030 from the
 start) in every match tried, and at that moment the object pool fills with explosion pieces (`0x80081B24`,
-`0x80081DF0`) and one explosion model with splash (`0x80081E60`, `weapon-effects.md`). So something on the stage
-blows up there (a trap, or a stage object that explodes when run into); which one is open (test 380). Far outside
-(x 9,586, z 8,770) nothing happened, so it is not the area edge.
+`0x80081DF0`) and one explosion model with splash (`0x80081E60`, `weapon-effects.md`). It is a **one-shot
+trap at a fixed spot**: in a fresh match P2 walked (no boost) the whole way over and was hit at z 1,050 on the same
+line, losing 1,684 and thrown aside with 44 (hit from its right); P1, standing still 1,150 away at its start spot,
+lost 1,316 to the same blast (splash); P1 then walked through the spot and nothing happened. Walking P2 past its own
+mirror spot (z −1,174) and going far outside (x 9,586, z 8,770) gave nothing, so it is neither the area edge nor one
+trap per side. Which stage record places it is open (test 380).
 
 **For Kaze "Both sides" and ACR:** the walk / boost / air / hit groups are the same for every two-legged and
 reverse-joint body, so swapping animation sets is safe as long as both sets have all 57 slots (unused ones included).
