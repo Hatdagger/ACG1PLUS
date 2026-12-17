@@ -8,7 +8,13 @@ CONTENT = the game's content folder (game/acg_mission_files.h says where the gam
 overrides). Everything lands in CONTENT/moa-arena/ and is game data: it stays on the player's PC and never goes
 in the repo. game/acg_moa_arena.c reads it.
 
-What it writes (one roster: MoA's main arena, 49 Ravens, the same count as Phantasma's ladder):
+It writes MoA's main arena (49 Ravens, the same count as Phantasma's ladder) into CONTENT/moa-arena/ and each of
+MoA's eight Ex Arenas (Humanoid, Four Legs, Reverse, Caterpillar, Champion, Guest, FromSoft, Master: 9 to 30
+Ravens) into CONTENT/moa-arena/ex1 .. ex8/, the same files in each (--main-only leaves the Ex Arenas out). An
+arena's last slot on the disc is the player's own, so an arena of N slots has N - 1 Ravens; arena.txt says so in
+a "ravens" line and gives the header word in a "label" line. Lines past the last Raven are empty.
+
+What it writes per arena:
   arena.txt    "acg1plus-moa-arena 1", then the file list and one "prize <opponent> <owned index>" line per
                part prize. Comments say what was changed and why.
   names.bin    4,096 bytes: 50 name pairs of 24 bytes (pilot, AC), '>'-ended as Phantasma's MENU_TIM 482 is.
@@ -68,6 +74,8 @@ MOA_OWNED = [('head', 0), ('core', 18), ('arms', 29), ('legs', 53), ('gen', 93),
 BUILD_SLOTS = [(0, 'core'), (1, 'head'), (2, 'arms'), (3, 'legs'), (4, 'hand'), (5, 'blade'), (6, 'back'),
                (7, 'back'), (8, 'fcs'), (9, 'gen'), (12, 'booster')]
 OPPONENTS = 49                 # Phantasma's ladder: 49 opponents + the player = 50 lines
+# The arena screen's header word (11 letters at most) per MoA arena: 0 = main, 1-8 = the Ex Arenas
+LABELS = ['MoA ARENA', 'HUMANOID', 'FOUR LEGS', 'REVERSE', 'CATERPILLAR', 'CHAMPION', 'GUEST', 'FROMSOFT', 'MASTER']
 
 
 class Parts:
@@ -247,6 +255,7 @@ def main():
     ap.add_argument('--out', required=True, help='content folder; the pack goes into OUT/moa-arena')
     ap.add_argument('--keep-moa-only', action='store_true',
                     help="keep MoA's numbers for parts Phantasma lacks (only once MoA's parts are in the game)")
+    ap.add_argument('--main-only', action='store_true', help="only MoA's main arena, no Ex Arenas")
     a = ap.parse_args()
 
     moa_menu = read(os.path.join(a.moa, 'FDAT-206-menu.bin'), 'MoA menu module')
@@ -258,7 +267,18 @@ def main():
 
     counts = moa_menu[MOA_COUNTS - MOA_MENU_BASE:MOA_COUNTS - MOA_MENU_BASE + 9]
     starts = moa_menu[MOA_STARTS - MOA_MENU_BASE:MOA_STARTS - MOA_MENU_BASE + 9]
-    arena = 0                                         # MoA's main arena
+    pp = Parts(pp_menu, PP_MENU_BASE, 'pp')
+    moa = Parts(moa_menu, MOA_MENU_BASE, 'moa')
+    pp_ai = pp_arena[PP_AI_TABLE - PP_MENU_BASE:PP_AI_TABLE - PP_MENU_BASE + 60 * OPPONENTS]
+    prize_table = moa_menu[MOA_PRIZE_INDEX - MOA_MENU_BASE:MOA_PRIZE_INDEX - MOA_MENU_BASE + 23]
+    for arena in range(9):
+        if arena and a.main_only:
+            break
+        pack_arena(a, arena, counts, starts, menu_tim, pp, moa, pp_ai, prize_table)
+
+
+def pack_arena(a, arena, counts, starts, menu_tim, pp, moa, pp_ai, prize_table):
+    """One MoA arena -> OUT/moa-arena (main arena) or OUT/moa-arena/ex<arena> (Ex Arenas 1-8)."""
     count = counts[arena]
     block = 140 + 4 * starts[arena] + 4 * arena       # arena-prizes.md / content-data.md section 4
     tail = block + 4 * count                          # builds, names, rewards, AI records
@@ -267,25 +287,26 @@ def main():
     rewards_raw = read(os.path.join(menu_tim, '%03d.bin' % (tail + 2)), 'MoA rewards')
     ai_raw = read(os.path.join(menu_tim, '%03d.bin' % (tail + 3)), 'MoA AI records')
 
-    # MoA's main arena holds 50 slots; the last name pair is empty, so 49 Ravens: exactly Phantasma's ladder.
-    named = [n for n in range(count) if names_raw[48 * n:48 * n + 24].split(b'\0')[0] not in (b'', b'>')]
-    if named != list(range(len(named))) or len(named) < OPPONENTS:
-        sys.exit('MoA main arena: %d named Ravens, expected %d in a row; not MoA-US disc 1?' % (len(named), OPPONENTS))
+    # Every MoA arena keeps its last slot for the player (empty emblem, the player's portrait, and as text the
+    # top Raven's "beaten" text), so an arena of `count` slots has count - 1 Ravens: 49 in the main arena
+    # (exactly Phantasma's ladder), 9 / 15 / 30 / 19 in the Ex Arenas. Some Ex Arenas name that slot
+    # ("Bipedman 10", "MagMan 31"): a place holder for the player's line, not an opponent.
+    ravens = count - 1
+    named = [n for n in range(ravens) if names_raw[48 * n:48 * n + 24].split(b'\0')[0] not in (b'', b'>')]
+    if not 1 <= ravens <= OPPONENTS or named != list(range(ravens)) or (arena == 0 and ravens != OPPONENTS):
+        sys.exit('MoA arena %d: %d slots, %d named Ravens; not MoA-US disc 1?' % (arena, count, len(named)))
 
-    pp = Parts(pp_menu, PP_MENU_BASE, 'pp')
-    moa = Parts(moa_menu, MOA_MENU_BASE, 'moa')
     conv = Converter(pp, moa, a.keep_moa_only)
 
     builds = bytearray(50 * 64)
-    for n in range(OPPONENTS):
+    for n in range(ravens):
         builds[64 * n:64 * n + 64] = conv.build(builds_raw[64 * n:64 * n + 64])
 
     rewards = bytearray()
     prizes = []
-    prize_table = moa_menu[MOA_PRIZE_INDEX - MOA_MENU_BASE:MOA_PRIZE_INDEX - MOA_MENU_BASE + 23]
     for n in range(50):
         money, prize, _ = struct.unpack_from('<IHH', rewards_raw, 8 * n) if n < count else (0, 0xFFFF, 0)
-        if n >= OPPONENTS:
+        if n >= ravens:
             money, prize = 0, 0xFFFF
         rewards += struct.pack('<IHH', money, 0xFFFF, 0xFFFF)
         if prize != 0xFFFF and prize < len(prize_table):
@@ -295,8 +316,13 @@ def main():
             else:
                 prizes.append((n, idx, label))
 
-    pp_ai = pp_arena[PP_AI_TABLE - PP_MENU_BASE:PP_AI_TABLE - PP_MENU_BASE + 60 * OPPONENTS]
-    ai = b''.join(ai_record(ai_raw[36 * n:36 * n + 36], pp_ai[60 * n:60 * n + 60]) for n in range(OPPONENTS))
+    # Behaviour tuning comes from Phantasma's record of the same strength: the arena's Ravens spread over
+    # Phantasma's 49 (top to top, last to last), so a 9-Raven Ex Arena isn't tuned like Phantasma's top 9 only.
+    def template(n):
+        t = n if ravens == OPPONENTS else round(n * (OPPONENTS - 1) / max(ravens - 1, 1))
+        return pp_ai[60 * t:60 * t + 60]
+    ai = b''.join(ai_record(ai_raw[36 * n:36 * n + 36], template(n)) if n < ravens else pp_ai[60 * n:60 * n + 60]
+                  for n in range(OPPONENTS))
 
     # The opponent panel: descriptions, emblems, portraits (4 groups of `count` entries from the block start).
     def entry(i):
@@ -304,27 +330,36 @@ def main():
         return open(path, 'rb').read() if os.path.isfile(path) else b''
     text, emblems, portraits = bytearray(), bytearray(), bytearray()
     missing = []
-    for group, base in ((0, block), (1, block + 3 * count)):
-        for k in range(50):
-            t = panel_text(entry(base + k)) if k < count else None
-            if t is None:
-                missing.append('text %d' % (50 * group + k))
-            text += t or bytes(TEXT_SLOT)
+    # Phantasma's slot 49 of the descriptions / portraits is the special one (top Raven beaten / the player's
+    # portrait): MoA's is the arena's last slot. Lines past the arena's own stay empty (never shown).
+    def src(k):
+        return k if k < ravens else count - 1 if k == 49 else None
     for k in range(50):
-        e = panel_tim(entry(block + count + k), EMBLEM_BYTES, EMBLEM_HEAD) if k < count else None
-        p = panel_tim(entry(block + 2 * count + k), PORTRAIT_BYTES, PORTRAIT_HEAD) if k < count else None
-        if e is None and k < OPPONENTS:
+        t = panel_text(entry(block + src(k))) if src(k) is not None else None
+        if t is None and src(k) is not None:
+            missing.append('text %d' % k)
+        text += t or bytes(TEXT_SLOT)
+    for k in range(50):
+        t = panel_text(entry(block + 3 * count + k)) if k < count else None
+        if t is None and k < count:
+            missing.append('text %d' % (50 + k))
+        text += t or bytes(TEXT_SLOT)
+    for k in range(50):
+        j = src(k)
+        e = panel_tim(entry(block + count + j), EMBLEM_BYTES, EMBLEM_HEAD) if j is not None else None
+        p = panel_tim(entry(block + 2 * count + j), PORTRAIT_BYTES, PORTRAIT_HEAD) if j is not None else None
+        if e is None and k < ravens:
             missing.append('emblem %d' % k)
-        if p is None:
+        if p is None and j is not None:
             missing.append('portrait %d' % k)
         emblems += e or bytes(EMBLEM_BYTES)
         portraits += p or bytes(PORTRAIT_BYTES)
     if missing:
         conv.notes.append("panel: Phantasma's own is shown for: " + ', '.join(missing))
 
-    out = os.path.join(a.out, 'moa-arena')
+    out = os.path.join(a.out, 'moa-arena', 'ex%d' % arena) if arena else os.path.join(a.out, 'moa-arena')
     os.makedirs(out, exist_ok=True)
-    files = {'names.bin': pp_names(names_raw, OPPONENTS), 'rewards.bin': bytes(rewards),
+    files = {'names.bin': pp_names(names_raw, ravens), 'rewards.bin': bytes(rewards),
              'builds.bin': bytes(builds), 'ai.bin': ai, 'text.bin': bytes(text), 'emblems.bin': bytes(emblems),
              'portraits.bin': bytes(portraits)}
     for name, data in files.items():
@@ -332,11 +367,13 @@ def main():
     lines = ['acg1plus-moa-arena 1',
              "# Master of Arena's main arena for Phantasma's arena screen, made by tools/arenaimport/moa_arena_pack.py",
              '# from your own discs. File lines: file <name> <bytes>. Prize lines: prize <opponent 0-48> <owned index>.']
+    lines += ['ravens %d' % ravens, 'label %s' % LABELS[arena]]
     lines += ['file %s %d' % (name, len(data)) for name, data in files.items()]
     lines += ['prize %d %d  # %s' % (n, idx, label) for n, idx, label in prizes]
     lines += ['# ' + note for note in conv.notes]
     open(os.path.join(out, 'arena.txt'), 'w', newline='\n').write('\n'.join(lines) + '\n')
-    print('MoA main arena: %d Ravens, %d part prizes, %d notes -> %s' % (OPPONENTS, len(prizes), len(conv.notes), out))
+    print('MoA arena %d (%s): %d Ravens, %d part prizes, %d notes -> %s' % (
+        arena, LABELS[arena], ravens, len(prizes), len(conv.notes), out))
     for note in conv.notes:
         print('  ' + note)
 
