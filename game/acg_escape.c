@@ -62,6 +62,18 @@ static void leave(const char* why)
     }
 }
 
+/* MISSION SELECT (game/acg_quick_start.c): the free-play mission is over. Started
+ * by launcher2, the game closes so the launcher's mission list comes back; 1 if
+ * that was asked for. 0 (nothing done) when another launcher started the game,
+ * during netplay, or when no menu provider is attached (headless, Vulkan). */
+int acg_escape_mission_over(void)
+{
+    if (!from_launcher() || !s_host || !s_host->request_exit) return 0;
+    if (s_host->netplay_active && s_host->netplay_active()) return 0;
+    leave("free-play mission over");
+    return s_leaving;
+}
+
 static int esc_attach(void* ctx, void* window, void* gl, const PsxMenuHost* host)
 {
     (void)ctx; (void)window; (void)gl;

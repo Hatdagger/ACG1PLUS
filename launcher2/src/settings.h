@@ -32,6 +32,14 @@ namespace settings {
  * starts and before the settings pages write anything. */
 void ensure_file();
 
+/* The ASPECT row ([acg1plus] aspect_ratio): "4:3", "16:10" or "16:9". The game
+ * gets it in ACG1PLUS_ASPECT (play.cpp; game/acg_widescreen.c applies it). */
+std::string aspect_ratio();
+
+/* The DRAW DISTANCE row ([acg1plus] draw_distance): "original" or "far". The
+ * game gets it in ACG1PLUS_DRAW_DISTANCE (play.cpp; game/acg_draw_distance.c). */
+std::string draw_distance();
+
 /* Open the SETTINGS pages; active() until the player backs out. */
 void open();
 bool active();

@@ -39,6 +39,25 @@ known_crc32 = [
 seeds = "seeds/ghidra_funcs.txt"
 out_dir = "generated"
 strict = true
+# Widescreen hooks (game/acg_widescreen.c; they change nothing at 4:3):
+mod_function_entry_funcs = [
+  "0x8002CE10",                # SetDefDrawEnv (main program)
+  "0x8005C958", "0x8005C794",  # 202 band routines: one colour, gradient
+  "0x8005C448", "0x8005C284",  # 203
+  "0x8005B780", "0x8005B5BC",  # 204 VS
+  "0x8005D7FC", "0x8005D638",  # 205 arena
+  "0x8005BBE0", "0x8005BA1C",  # 206 VS replay
+  # Draw distance FAR (game/acg_draw_distance.c): each engine's "draw one stage
+  # area" routine, so an area the original leaves out by distance is drawn only
+  # while the frame's drawing buffer has room. Unused at ORIGINAL.
+  "0x8005ABAC",                # 202
+  "0x8005A86C",                # 203
+  "0x80059BCC",                # 204 VS
+  "0x8005BC20",                # 205 arena
+  "0x8005A004",                # 206 VS replay
+]
+# The cloud row's start (one per engine, 202-206): starts a tile further left.
+mod_instruction_sites = ["0x8005CE84", "0x8005C974", "0x8005BCAC", "0x8005DD28", "0x8005C10C"]
 
 [runtime]
 window_title = "Armored Core: Project Phantasma"
@@ -59,6 +78,47 @@ vsync = "on"
 # high resolution.
 dithering = "off"
 
+# Widescreen (the launcher's SETTINGS > DISPLAY > ASPECT; docs/widescreen.md).
+# Everything here is an exact no-op at 4:3, the default: the game only draws
+# wider when the plugin game/acg_widescreen.c selects 16:10 or 16:9.
+[widescreen]
+# Only the fight engines are drawn wide; the menu module (hub, garage, shop,
+# VS menu, briefings) and movies keep 4:3 with bars. Which module is loaded
+# at 0x800490D0 is told by its second word: FDAT 202-206 (fight engines)
+# below; the menu module (201) has 0x00C001C0 there. Without this the hub's
+# sliding titles showed in the side strips.
+gte_game_mode = true
+gameplay_state_addr = "0x800490D4"
+gameplay_state_values = ["0x8004A68C", "0x8004A2B8", "0x8004A228", "0x8004A654", "0x8004A280"]
+
+# The fight engines' screen-edge tests (FDAT 202 missions, 203, 204 VS,
+# 205 arena, 206 VS replay; all load at 0x800490D0). Without these, stage
+# areas, stage objects, ACs and shots in the wider strips would vanish at the
+# old 4:3 edge. Left edge = bgez, right edge = slti, the object cone's left
+# edge = slti with a negative limit. Read from the disc 2026-12-17
+# (tools/research/scan_screen_edges.py); each address holds the expected
+# instruction in exactly one engine, and the framework widens a site only
+# where the whole instruction word matches. Per engine, in order: stage-object
+# vertices (2), area box corner (1), stage near-level vertices (4).
+[widescreen.cull]
+bgez_sites = [
+  "0x800587DC", "0x8005889C", "0x8005A9BC", "0x80065D6C", "0x80065E68", "0x80066B70", "0x80066C6C",  # 202
+  "0x8005849C", "0x8005855C", "0x8005A67C", "0x80065508", "0x80065604", "0x8006630C", "0x80066408",  # 203
+  "0x800577FC", "0x800578BC", "0x800599DC", "0x80064CEC", "0x80064DE8", "0x80065AF0", "0x80065BEC",  # 204
+  "0x80059850", "0x80059910", "0x8005BA30", "0x800668BC", "0x800669B8", "0x800676C0", "0x800677BC",  # 205
+  "0x80057C34", "0x80057CF4", "0x80059E14", "0x80064C90", "0x80064D8C", "0x80065A94", "0x80065B90",  # 206
+]
+# The same tests' right edges, plus the object cone's right edge (4th in each row).
+slti_sites = [
+  "0x800587E0", "0x800588A0", "0x8005A9C0", "0x8005FFD0", "0x80065D70", "0x80065E6C", "0x80066B74", "0x80066C70",  # 202
+  "0x800584A0", "0x80058560", "0x8005A680", "0x8005F580", "0x8006550C", "0x80065608", "0x80066310", "0x8006640C",  # 203
+  "0x80057800", "0x800578C0", "0x800599E0", "0x8005E8B8", "0x80064CF0", "0x80064DEC", "0x80065AF4", "0x80065BF0",  # 204
+  "0x80059854", "0x80059914", "0x8005BA34", "0x80060934", "0x800668C0", "0x800669BC", "0x800676C4", "0x800677C0",  # 205
+  "0x80057C38", "0x80057CF8", "0x80059E18", "0x8005ED18", "0x80064C94", "0x80064D90", "0x80065A98", "0x80065B94",  # 206
+]
+# The object cone's left edge (ACs, stage-object models, shots and effects).
+slti_lower_sites = ["0x8005FFC4", "0x8005F574", "0x8005E8AC", "0x80060928", "0x8005ED0C"]
+
 [controller]
 default_mode = "digital"
 
@@ -68,3 +128,26 @@ default_mode = "digital"
 require_cue = true
 required_tracks = 1
 required_disc_fp = "1b8cdff66b85737755b650a44983af575a6768f21c91562389173b80bb11deb8"
+
+# Draw distance (the launcher's SETTINGS > DISPLAY > DRAW DISTANCE;
+# docs/draw-distance.md). Selector 0, the default, is the original code; only
+# the plugin game/acg_draw_distance.c picks 1 (FAR), and netplay never does.
+# Each address holds its word in exactly one of the FDAT entries that load at
+# 0x800490D0 (checked against all 207 on 2026-12-17), and a site is changed
+# only where the whole word matches.
+[mod_immediate]
+sites = [
+  # The area distance cut-off: "andi v0, v0, 1" tests the area's flag bit 12
+  # (drawn only within its own limit). FAR reads it as 0: no cut-off.
+  { address = "0x8005B1E0", expected = "0x30420001", group = 1, values = [0] },       # 202 missions
+  { address = "0x8005AEA0", expected = "0x30420001", group = 1, values = [0] },       # 203
+  { address = "0x8005A200", expected = "0x30420001", group = 1, values = [0] },       # 204 VS
+  { address = "0x8005C254", expected = "0x30420001", group = 1, values = [0] },       # 205 arena
+  { address = "0x8005A638", expected = "0x30420001", group = 1, values = [0] },       # 206 VS replay
+  # VS stage objects: "addiu a0, zero, 4000", the view test's far limit (the
+  # other engines already pass 65,535). FAR: 32,767.
+  { address = "0x8005E4D0", expected = "0x24040FA0", group = 1, values = [0x7FFF] },  # 204 VS
+  # Missions: objects limited to the eye area's own distance when its flag
+  # bit 14 is set ("andi v0, v0, 1"). FAR: no limit (65,535, as elsewhere).
+  { address = "0x8005F2F0", expected = "0x30420001", group = 1, values = [0] },       # 202 missions
+]

@@ -91,7 +91,8 @@ bool start(const fs::path& disc_cue, const How& how, std::string* error) {
 
     /* FULL BOOT only goes with the title: the direct starts skip everything. */
     const bool fb = how.kind == How::Title && full_boot();
-    static const char* const kKinds[] = { "title", "new", "load", "vs" };
+    static const char* const kKinds[] = { "title", "new", "load", "vs", "mission" };
+    const bool with_save = how.kind == How::LoadGame || (how.kind == How::Mission && !how.save.empty());
     std::vector<std::pair<std::string, std::string>> env = {
         { "ACG1PLUS_LAUNCHER", "1" },
         /* PlayStation start-up screen: shown with FULL BOOT, skipped without. */
@@ -99,8 +100,13 @@ bool start(const fs::path& disc_cue, const How& how, std::string* error) {
         /* Where the game starts, and whether its own logos and intro play. */
         { "ACG1PLUS_START", kKinds[how.kind] },
         { "ACG1PLUS_START_FULL_BOOT", fb ? "1" : "0" },
-        { "ACG1PLUS_START_CARD", how.kind == How::LoadGame ? plat::u8str(how.card) : std::string() },
-        { "ACG1PLUS_START_SAVE", how.kind == How::LoadGame ? how.save : std::string() },
+        { "ACG1PLUS_START_CARD", with_save ? plat::u8str(how.card) : std::string() },
+        { "ACG1PLUS_START_SAVE", with_save ? how.save : std::string() },
+        { "ACG1PLUS_START_MISSION", how.kind == How::Mission ? std::to_string(how.mission) : std::string() },
+        /* SETTINGS > DISPLAY > ASPECT (game/acg_widescreen.c). */
+        { "ACG1PLUS_ASPECT", settings::aspect_ratio() },
+        /* SETTINGS > DISPLAY > DRAW DISTANCE (game/acg_draw_distance.c). */
+        { "ACG1PLUS_DRAW_DISTANCE", settings::draw_distance() },
     };
 #if !defined(_WIN32)
     /* The launcher points Mesa's shader cache into its own folder (main.cpp);
@@ -117,9 +123,9 @@ bool start(const fs::path& disc_cue, const How& how, std::string* error) {
         if (g_log) {
             std::fprintf(g_log, "# started by the ACG1PLUS launcher:");
             for (const auto& a : args) std::fprintf(g_log, " \"%s\"", a.c_str());
-            std::fprintf(g_log, "\n# START %s%s%s, FULL BOOT %s\n", kKinds[how.kind],
-                         how.kind == How::LoadGame ? " " : "", how.kind == How::LoadGame ? how.save.c_str() : "",
-                         fb ? "on" : "off");
+            std::fprintf(g_log, "\n# START %s%s%s%s, FULL BOOT %s\n", kKinds[how.kind],
+                         how.kind == How::Mission ? (" " + std::to_string(how.mission)).c_str() : "",
+                         with_save ? " " : "", with_save ? how.save.c_str() : "", fb ? "on" : "off");
             std::fflush(g_log);
         }
     }

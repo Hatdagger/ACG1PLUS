@@ -18,6 +18,8 @@
 #define _DEFAULT_SOURCE   /* readlink */
 #endif
 #include "acg_mission_files.h"
+#include "acg_ac1_save.h"
+#include "acg_parts.h"
 #include "acg_stage_files.h"
 
 #include "cpu_state.h"
@@ -46,6 +48,11 @@
 #define RA_COMMON       0x8004DB88u   /* loader(2, 200, buffer) */
 #define RA_CODE         0x8004DD28u   /* loader(2, 5 * M+0, 0x80097A38) */
 #define RA_MAP          0x8004DD48u   /* loader(2, 5 * M+0 + 4, buffer) */
+#define RA_LOADING_PIC  0x80012B58u   /* exe 0x80012B04(n): loader(1, n, buffer), the loading picture */
+#define RTIM_COUNT      63u           /* pictures in Phantasma's RTIM */
+
+#define MODULE_BASE     0x800490D0u   /* engines and the menu load here */
+#define RA_LOAD_PICTURE 0x80012B50u   /* boot loop: loading picture 0x80012B04, before the menu or an engine */
 
 #define G_SHOW_MESSAGE  0x80050ED0u   /* show message a2 */
 #define G_ASK_MESSAGE   0x80050F0Cu   /* show message a0 and wait for an answer */
@@ -61,7 +68,7 @@ static void note(const char* what) { fprintf(stderr, "[acg missions] %s\n", what
 
 int acg_mission_source(uint32_t n)
 {
-    if (n >= 20u && n < 40u) return ACG_SRC_MOA;
+    if (n >= ACG_MOA_FIRST && n < ACG_MOA_END) return ACG_SRC_MOA;
     if (n >= ACG_AC1_FIRST && n < ACG_AC1_END) return ACG_SRC_AC1;
     return ACG_SRC_PHANTASMA;
 }
@@ -128,10 +135,19 @@ const char* acg_content_dir(void)
     return s_content;
 }
 
-#define MAX_PACK_FILES 512
-static struct { char name[24]; uint32_t size; } s_pack[MAX_PACK_FILES];
-static int s_pack_count = -1;
-static int s_test_slot = -1;
+#define MAX_PACK_FILES 1024   /* missions, maps, pictures, 480 briefing pages */
+/* One pack per game: AC1 (tools/ac1import) and Master of Arena (tools/moaimport). Same folder contract. */
+struct Pack {
+    const char* game;        /* folder under content/ */
+    const char* format;      /* first line of pack.txt */
+    const char* test_file;   /* test switch file */
+    int test_lo, test_hi;    /* accepted numbers in it */
+    int count;               /* -1 = not read yet */
+    int test;
+    struct { char name[24]; uint32_t size; } file[MAX_PACK_FILES];
+};
+static struct Pack s_ac1 = { "ac1", "acg1plus-ac1-pack 1", "test-slot.txt", 1, 69, -1, -1, {{{0}, 0}} };
+static struct Pack s_moa = { "moa", "acg1plus-moa-pack 1", "test-mission.txt", 0, 19, -1, -1, {{{0}, 0}} };
 
 static FILE* open_in(const char* game, const char* name, const char* mode)
 {
@@ -140,69 +156,97 @@ static FILE* open_in(const char* game, const char* name, const char* mode)
     return fopen(p, mode);
 }
 
-static void read_ac1_pack(void)
+static void read_pack(struct Pack* k)
 {
-    if (s_pack_count >= 0) return;
-    s_pack_count = 0;
-    FILE* f = open_in("ac1", "pack.txt", "r");
+    if (k->count >= 0) return;
+    k->count = 0;
+    FILE* f = open_in(k->game, "pack.txt", "r");
     if (!f) return;
     char line[256];
-    if (!fgets(line, sizeof line, f) || strncmp(line, "acg1plus-ac1-pack 1", 19) != 0) {
-        note("ac1 pack: pack.txt is not format 1, AC1 missions are off");
+    const size_t fl = strlen(k->format);
+    if (!fgets(line, sizeof line, f) || strncmp(line, k->format, fl) != 0) {
+        fprintf(stderr, "[acg missions] %s pack: pack.txt is not format 1, these missions are off\n", k->game);
         fclose(f);
         return;
     }
     int ok = 1;
-    while (fgets(line, sizeof line, f) && s_pack_count < MAX_PACK_FILES) {
+    while (fgets(line, sizeof line, f) && k->count < MAX_PACK_FILES) {
         char name[64]; unsigned long size;
-        if (sscanf(line, "%63s %lu", name, &size) != 2 || strlen(name) >= sizeof s_pack[0].name) continue;
-        FILE* g = open_in("ac1", name, "rb");
+        if (sscanf(line, "%63s %lu", name, &size) != 2 || strlen(name) >= sizeof k->file[0].name) continue;
+        FILE* g = open_in(k->game, name, "rb");
         long have = -1;
         if (g) { fseek(g, 0, SEEK_END); have = ftell(g); fclose(g); }
         if (have != (long)size) {
-            fprintf(stderr, "[acg missions] ac1 pack: %s is missing or the wrong size\n", name);
+            fprintf(stderr, "[acg missions] %s pack: %s is missing or the wrong size\n", k->game, name);
             ok = 0;
             continue;
         }
-        strcpy(s_pack[s_pack_count].name, name);
-        s_pack[s_pack_count].size = (uint32_t)size;
-        s_pack_count++;
+        strcpy(k->file[k->count].name, name);
+        k->file[k->count].size = (uint32_t)size;
+        k->count++;
     }
     fclose(f);
-    if (!ok) s_pack_count = 0;
-    fprintf(stderr, "[acg missions] ac1 pack: %d files in %sac1/\n", s_pack_count, acg_content_dir());
+    if (!ok) k->count = 0;
+    fprintf(stderr, "[acg missions] %s pack: %d files in %s%s/\n", k->game, k->count, acg_content_dir(), k->game);
 
-    FILE* t = open_in("ac1", "test-slot.txt", "r");
+    FILE* t = open_in(k->game, k->test_file, "r");
     if (t) {
-        int slot;
-        if (fscanf(t, "%d", &slot) == 1 && slot >= 1 && slot < 70) s_test_slot = slot;
+        int v;
+        if (fscanf(t, "%d", &v) == 1 && v >= k->test_lo && v <= k->test_hi) k->test = v;
         fclose(t);
-        if (s_test_slot >= 0)
-            fprintf(stderr, "[acg missions] AC1 test switch: every Phantasma mission runs AC1 slot %d\n", s_test_slot);
+        if (k->test >= 0)
+            fprintf(stderr, "[acg missions] %s test switch: every Phantasma mission runs %s mission %d\n",
+                    k->game, k->game, k->test);
     }
 }
 
-int acg_ac1_pack_ready(void) { read_ac1_pack(); return s_pack_count > 0; }
-int acg_ac1_test_slot(void) { read_ac1_pack(); return s_pack_count > 0 ? s_test_slot : -1; }
+int acg_ac1_pack_ready(void) { read_pack(&s_ac1); return s_ac1.count > 0; }
+int acg_ac1_test_slot(void) { read_pack(&s_ac1); return s_ac1.count > 0 ? s_ac1.test : -1; }
+int acg_moa_pack_ready(void) { read_pack(&s_moa); return s_moa.count > 0; }
+int acg_moa_test_mission(void) { read_pack(&s_moa); return s_moa.count > 0 ? s_moa.test : -1; }
 
-static int pack_has(const char* name, uint32_t* size)
+static struct Pack* pack_for(int src) { return src == ACG_SRC_AC1 ? &s_ac1 : src == ACG_SRC_MOA ? &s_moa : NULL; }
+
+static int pack_has(struct Pack* k, const char* name, uint32_t* size)
 {
-    for (int i = 0; i < s_pack_count; i++)
-        if (strcmp(s_pack[i].name, name) == 0) { *size = s_pack[i].size; return 1; }
+    for (int i = 0; i < k->count; i++)
+        if (strcmp(k->file[i].name, name) == 0) { *size = k->file[i].size; return 1; }
     return 0;
 }
+
+int acg_ac1_pack_file(const char* name, uint32_t* size)
+{
+    return acg_ac1_pack_ready() && pack_has(&s_ac1, name, size);
+}
+
+static uint32_t first_number(int src) { return src == ACG_SRC_AC1 ? ACG_AC1_FIRST : ACG_MOA_FIRST; }
 
 /* ---- 1. file loads ---------------------------------------------------------------------------------------- */
 
 static int loader(struct CPUState* cpu)
 {
     const uint32_t ra = cpu->gpr[31];
+    /* AC1's Raven record window (acg_ac1_save.h): read it back before any load; a load that starts something
+     * new closes it: the loading picture, a module, or the first load of a mission start-up (pictures; the
+     * code and the map come after it, so they must leave the window open). */
+    acg_ac1_window_sync(ra == RA_LOAD_PICTURE || cpu->gpr[6] == MODULE_BASE || ra == RA_RTIM);
+    if (acg_parts_load(cpu)) return 1;           /* MoA parts and the menu-module patch (acg_parts.c) */
     if (acg_stage_files_load(cpu)) return 1;     /* extra fight stages (acg_stage_files.c), same loader */
+    /* The boot program's loading picture before a missions start is RTIM (next number + 40); Phantasma's RTIM has
+     * 63 pictures, so missions from other games (AC1 50+) asked for one past the end and the load never finished.
+     * Those get Phantasma's plain loading picture (RTIM 61) instead. */
+    if (ra == RA_LOADING_PIC && (cpu->gpr[4] & 0xFFFFu) == 1u && (cpu->gpr[5] & 0xFFFFu) >= RTIM_COUNT
+        && psx_mod_read_word(RA_LOADING_PIC - 8u) == JAL(G_LOADER)) {
+        fprintf(stderr, "[acg missions] loading picture %u is past Phantasma's RTIM: using 61\n", cpu->gpr[5] & 0xFFFFu);
+        cpu->gpr[5] = 61u;
+        return 0;
+    }
     if (ra != RA_RTIM && ra != RA_COMMON && ra != RA_CODE && ra != RA_MAP) return 0;
     if (psx_mod_netplay_is_active() || !acg_missions_engine_resident()) return 0;
     const uint32_t n = mission_number();
     const int src = acg_mission_source(n);
-    if (src != ACG_SRC_AC1) return 0;          /* Phantasma's own; Master of Arena's pack comes later */
+    struct Pack* k = pack_for(src);
+    if (!k) return 0;                          /* Phantasma's own */
     const uint32_t arc = cpu->gpr[4] & 0xFFFFu, entry = cpu->gpr[5] & 0xFFFFu, dest = cpu->gpr[6];
     const uint32_t want = ra == RA_RTIM ? n : ra == RA_COMMON ? 200u : ra == RA_CODE ? 5u * n : 5u * n + 4u;
     if ((ra == RA_RTIM ? 1u : 2u) != arc || entry != want) {
@@ -212,11 +256,12 @@ static int loader(struct CPUState* cpu)
     char name[24];
     uint32_t size = 0;
     snprintf(name, sizeof name, "a%u-e%03u.bin", arc, entry);
-    if (!acg_ac1_pack_ready() || !pack_has(name, &size)) {
-        fprintf(stderr, "[acg missions] AC1 mission %u: %s is not in the pack\n", n - ACG_AC1_FIRST, name);
+    read_pack(k);
+    if (k->count <= 0 || !pack_has(k, name, &size)) {
+        fprintf(stderr, "[acg missions] %s mission %u: %s is not in the pack\n", k->game, n - first_number(src), name);
         return 0;
     }
-    FILE* f = open_in("ac1", name, "rb");
+    FILE* f = open_in(k->game, name, "rb");
     if (!f) return 0;
     /* the disc read fills whole 2048-byte sectors; the pack files are already whole sectors */
     uint8_t buf[2048];
@@ -234,39 +279,48 @@ static int loader(struct CPUState* cpu)
     }
     fclose(f);
     if (left) {
-        fprintf(stderr, "[acg missions] AC1 %s: short read\n", name);
+        fprintf(stderr, "[acg missions] %s %s: short read\n", k->game, name);
         return 0;                                 /* nothing better to do than let the disc try */
     }
-    if (ra == RA_CODE) fprintf(stderr, "[acg missions] AC1 mission %u from the pack\n", n - ACG_AC1_FIRST);
+    if (ra == RA_CODE) {
+        fprintf(stderr, "[acg missions] %s mission %u from the pack\n", k->game, n - first_number(src));
+        if (src == ACG_SRC_AC1) acg_ac1_window_open();   /* AC1's Raven record, where the converter points it */
+    }
     cpu->gpr[2] = 0;                              /* the loader returns 0 once the read is good */
     return 1;
 }
 
 /* ---- 2. messages ------------------------------------------------------------------------------------------ */
 
-/* The engine's own fixed lines: (return address, line asked for). Lines 50 lower on AC1. */
-static const struct { uint32_t ra, jal_at; uint16_t line; } s_fixed_show[] = {
-    { 0x8004A8FCu, 0x8004A8F4u, 155 },   /* out of area */
-    { 0x8004A944u, 0x8004A93Cu, 171 },   /* defenses damaged (AC destroyed) */
-    { 0x800887FCu, 0x800887F4u, 151 },   /* combat system engaged */
+/* The engine's own fixed lines: (return address, line asked for). AC1 has them 50 lower. Master of Arena keeps its
+ * lines at its own numbers too, and its fixed lines are 157 out of area and 155 defenses damaged (151 combat
+ * engaged and 149 abort? are the same on both); missions-import-pp.md §4. */
+static const struct { uint32_t ra, jal_at; uint16_t line, moa; } s_fixed_show[] = {
+    { 0x8004A8FCu, 0x8004A8F4u, 155, 157 },   /* out of area */
+    { 0x8004A944u, 0x8004A93Cu, 171, 155 },   /* defenses damaged (AC destroyed) */
+    { 0x800887FCu, 0x800887F4u, 151, 151 },   /* combat system engaged */
 };
 static const struct { uint32_t ra, jal_at; uint16_t line; } s_fixed_ask[] = {
     { 0x80076618u, 0x80076610u, 149 },
     { 0x800881F0u, 0x800881E8u, 149 },
 };
 
-static int ac1_running(void)
+/* the game whose mission runs now, if it is not Phantasma's own */
+static int other_running(void)
 {
-    return !psx_mod_netplay_is_active() && acg_mission_source(mission_number()) == ACG_SRC_AC1
-        && acg_missions_engine_resident();
+    if (psx_mod_netplay_is_active()) return ACG_SRC_PHANTASMA;
+    const int src = acg_mission_source(mission_number());
+    return src != ACG_SRC_PHANTASMA && acg_missions_engine_resident() ? src : ACG_SRC_PHANTASMA;
 }
 
 static int show_message(struct CPUState* cpu)
 {
     for (size_t i = 0; i < sizeof s_fixed_show / sizeof s_fixed_show[0]; i++)
         if (cpu->gpr[31] == s_fixed_show[i].ra && cpu->gpr[6] == s_fixed_show[i].line
-            && psx_mod_read_word(s_fixed_show[i].jal_at) == JAL(G_SHOW_MESSAGE) && ac1_running()) {
-            cpu->gpr[6] -= 50u;
+            && psx_mod_read_word(s_fixed_show[i].jal_at) == JAL(G_SHOW_MESSAGE)) {
+            const int src = other_running();
+            if (src == ACG_SRC_AC1) cpu->gpr[6] -= 50u;
+            else if (src == ACG_SRC_MOA) cpu->gpr[6] = s_fixed_show[i].moa;
             break;
         }
     return 0;   /* the game's own routine shows it */
@@ -276,8 +330,8 @@ static int ask_message(struct CPUState* cpu)
 {
     for (size_t i = 0; i < sizeof s_fixed_ask / sizeof s_fixed_ask[0]; i++)
         if (cpu->gpr[31] == s_fixed_ask[i].ra && cpu->gpr[4] == s_fixed_ask[i].line
-            && psx_mod_read_word(s_fixed_ask[i].jal_at) == JAL(G_ASK_MESSAGE) && ac1_running()) {
-            cpu->gpr[4] -= 50u;
+            && psx_mod_read_word(s_fixed_ask[i].jal_at) == JAL(G_ASK_MESSAGE) && other_running() == ACG_SRC_AC1) {
+            cpu->gpr[4] -= 50u;            /* Master of Arena asks with 149 too */
             break;
         }
     return 0;
@@ -285,28 +339,33 @@ static int ask_message(struct CPUState* cpu)
 
 /* ---- 3. per-mission value ------------------------------------------------------------------------------- */
 
-static uint16_t s_values[100];
-static int s_values_state;          /* 0 not read, 1 read, -1 missing */
+static uint16_t s_values[2][100];
+static int s_values_state[2];       /* 0 not read, 1 read, -1 missing; [0] AC1, [1] Master of Arena */
 
 static int mission_value(struct CPUState* cpu)
 {
-    if (!ac1_running()) return 0;
-    if (s_values_state == 0) {
-        FILE* f = acg_ac1_pack_ready() ? open_in("ac1", "values.bin", "rb") : NULL;
+    const int src = other_running();
+    struct Pack* k = pack_for(src);
+    if (!k) return 0;
+    const int g = src == ACG_SRC_MOA;
+    const int count = g ? 20 : 100;
+    if (s_values_state[g] == 0) {
+        read_pack(k);
+        FILE* f = k->count > 0 ? open_in(k->game, "values.bin", "rb") : NULL;
         uint8_t b[200];
-        s_values_state = -1;
-        if (f && fread(b, 1, sizeof b, f) == sizeof b) {
-            for (int i = 0; i < 100; i++) s_values[i] = (uint16_t)(b[2 * i] | b[2 * i + 1] << 8);
-            s_values_state = 1;
+        s_values_state[g] = -1;
+        if (f && fread(b, 1, (size_t)(2 * count), f) == (size_t)(2 * count)) {
+            for (int i = 0; i < count; i++) s_values[g][i] = (uint16_t)(b[2 * i] | b[2 * i + 1] << 8);
+            s_values_state[g] = 1;
         }
         if (f) fclose(f);
-        if (s_values_state < 0) note("values.bin missing: AC1 missions use 56");
+        if (s_values_state[g] < 0) fprintf(stderr, "[acg missions] %s values.bin missing: its missions use 56\n", k->game);
     }
-    const uint32_t k = mission_number() - ACG_AC1_FIRST;
-    const uint16_t v = s_values_state > 0 && k < 100u ? s_values[k] : 56u;
-    /* what the routine does, with AC1's value */
+    const uint32_t i = mission_number() - first_number(src);
+    const uint16_t v = s_values_state[g] > 0 && i < (uint32_t)count ? s_values[g][i] : 56u;
+    /* what the routine does, with that game's value */
     psx_mod_write_half(G_VALUE_OUT, v);
-    for (uint32_t i = 0; i < 0x100u; i++) psx_mod_write_half(G_VALUE_RECORDS + 6u + i * 0xE0u, 0xFFFFu);
+    for (uint32_t r = 0; r < 0x100u; r++) psx_mod_write_half(G_VALUE_RECORDS + 6u + r * 0xE0u, 0xFFFFu);
     cpu->gpr[2] = 0x80090000u;
     cpu->gpr[3] = v;
     cpu->gpr[4] = 0;

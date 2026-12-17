@@ -132,12 +132,45 @@ arrival"), delivered by the same hook as MoA's chapter mails (§2b).
     called only from `0x8009EA6C`; the next call is `0x800AE088`, hooked when it returns to `0x8009EA7C`: every
     index in `earned.txt` gets stock 0 (HD-HELM 12, P/CV 118, LS-1000W 241; WX-ED2 has no PP slot yet). Today these
     are DUMMY slots, already stock 0, so this only matters once MoA's parts are imported.
-  - Not done: mail pictures (MoA mails 3 and 9); MoA's extra chapter waits on arena rank; the source picker.
+  - Not done: MoA's extra chapter waits on arena rank; the source picker.
     The page waiting for its callback is kept outside guest RAM, so a rewind in the middle of a page load could
     show a Phantasma page once (netplay: the file stands aside).
 - Defaults chosen while the questions below are open (each easy to flip): earned-part shop removal on **new
   games only**; MoA prizes PP already sells **stay in the shop**; unread counts **wanted** on the picker; MoA
   chapter mails **on a MoA-missions-completed count** (kind 4, our hook).
+
+### 4b. First run in the headless sandbox (2026-12-17)
+Built with `scripts/linux/build.sh` from a test image (packs), started with the launcher's quick start
+(`ACG1PLUS_START=new` / `load`), pack made by `moa_mail_pack.py` from the MoA work pack. MoA missions were stood in
+by writing engine numbers 20-33 and "completed" into spare mission-table slots 40-53 (no MoA missions in `main` yet).
+
+| Check | Result |
+|---|---|
+| New game, hub | "You have new mail." (after fix 1) |
+| Mail list / subjects | MoA subjects in the game's own list ("Request", "Arena", "Sponsor", "Arena Registration", ...), newest first, read marks work |
+| Text pages | MoA text shows, sender line and all (our page swapped into entry 819's load) |
+| Pictures | MoA mails 3 and 9 show their part picture (top right) when the text reaches `%0` |
+| Gifts | 50,000 credits on mail 3 and on mail 9, once each; a test `gift_part=` adds the part to owned |
+| SAVE, quit, LOAD | All 10 received mails back, read marks kept, no second gift |
+| Earned parts | New game: the listed parts' shop stock is 0 (after fix 2); LOAD keeps the save's shop |
+| Pack missing, save has MoA mail | No hang: the mails show the disc's placeholder subjects (Japanese "dummy") and an empty body |
+
+Fixes found by running:
+1. **The Mail entry stayed shut.** The hub asks `0x80093C04` "is any mail due?" for its new-mail mark
+   (`0x8004C42C`) and, while nothing has been received, to decide whether Mail opens at all (`0x8004C6F8`). It knows
+   only kinds 0-3, so with only MoA mail due the screen never opened, and delivery (which runs when it opens) never
+   happened. Now the hook answers yes when a MoA mail is due.
+2. **Earned parts were not taken out of the shop on the launcher's quick start.** The hook checked the return address
+   of the title's call (`0x8009EA7C`); the quick start makes the same two calls from its own code. Now a flag set on
+   entry to `0x8005895C` is read at the next `0x800AE088`, whoever calls.
+3. **Pictures** (new): the screen's text reader treats `%N` as "show picture N of this mail" (`0x8009592C`), loads it
+   with `0x8004F478(19, 0x333 + n, 0x80095708)` and the callback sends the TIM to VRAM `0x380,0x80` (palette
+   `0,0x1E3`). Phantasma's own mails have none, but the code is all there. Ours are n = 0x100 + k, loaded as entry
+   817 (20,480 bytes, the only MIS.T entry big enough for MoA's 12,288-byte pictures) and filled on the callback's entry.
+
+Still to look at: the MoA texts of mails 3 and 9 say "50000C and an AC Part": the part only comes with
+`--with-part-gifts` once MoA parts are in. With the pack removed, received MoA mails show as placeholders (could be
+hidden from the list later).
 
 ## 5. Questions for the owner (from the old handover, still open)
 1. Shop removal for earned parts: new games only, or existing saves too? (Owned parts stay owned either way.)

@@ -130,10 +130,22 @@ target_sources(psx-runtime PRIVATE
 target_sources(psx-runtime PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_quick_start.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_portable.c")
+# Game-side code: AC1 story progress in its own block after the save on the card (game/acg_ac1_save.c,
+# owner decision 9.4). Built in every region because the direct LOAD above reads it; its hooks check the
+# Project Phantasma USA code words and stand aside elsewhere.
+target_sources(psx-runtime PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_ac1_save.c")
 # Game-side code: Esc during play goes back to the launcher (game/acg_escape.c,
 # registered as the title's in-game menu provider).
 target_sources(psx-runtime PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_escape.c")
+# Game-side code: the launcher's ASPECT choice (16:10 / 16:9 widescreen; 4:3 does nothing) and
+# DRAW DISTANCE (FAR; ORIGINAL does nothing, docs/draw-distance.md).
+# Switched on by the mod package mods/preloaded/packages/acg1plus.display (game/acg_widescreen.c,
+# docs/widescreen.md).
+target_sources(psx-runtime PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_widescreen.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_draw_distance.c")
 # Game-side code: missions from other games on Phantasma's missions engine (AC1 import pilot,
 # docs/ac1-import.md): files from the content packs, the engine's fixed message lines, the per-mission
 # value, and the mission chain table. Project Phantasma USA addresses; each hook checks its code words.
@@ -142,7 +154,11 @@ if(NOT ACG_REGION STREQUAL "JP")
         "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_mission_files.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_stage_files.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_mission_chain.c"
-        "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_mail.c")
+        "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_ac1_story.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_ac1_campaign.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_mail.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_moa_arena.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_parts.c")
 endif()
 target_include_directories(psx-runtime PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/game"
