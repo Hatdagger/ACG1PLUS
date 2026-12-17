@@ -604,12 +604,13 @@ of equal instructions ends, often the routine's end).
 | m7 | point 1 | `0x800A42B4` | m1 `0x800A56A8` | 239 |
 | m3, m5, m6, m7, m13 | the routine their other point handler installs | m3 `0x800A3CEC`, m5 `0x800A3DD4`, m6 `0x800A528C`, m7 `0x800A42EC`, m13 `0x800A4B88` | m1 `0x800A56E0` | 88 (m7: 225) |
 | m3 | point 1: installs two | `0x800A3AA8` / `0x800A3B04` | m2 `0x800A32DC` / `0x800A3338` | 75 / 52 |
-| m3 | section 0 (the bomb spots): installs | `0x800A39B4` | nothing in the played missions | its own code |
+| m3 | section 0 (the bomb spots): installs | `0x800A39B4` | nothing in the played missions | its own code, 43 instructions, already read (spec m3, gimmick `bomb_spot`) |
 
 So for doors, lifts, switches, breakables and the event points' boxes the seven need nothing new: they are the
 routines ACR's runner already stands in for on m1, m2, m4 and m14. Two things stand out. **m6's transport runs on
 m1's ship mover** (the cruiser's code) with its own two key records (spec m6, gimmick 151). **m3's bomb-spot
-section handler is the only routine with no twin** in the played missions.
+section handler is the only routine with no twin** in the played missions, and it is short and already read
+(spec m3: used by the player, it fires the mission's event hook once).
 
 **The unit kinds, the same way** (each type's set-up routine followed to the routines it installs; "m12 `…` / 701" =
 equal to that routine of mission 12 for 701 instructions from its start):
