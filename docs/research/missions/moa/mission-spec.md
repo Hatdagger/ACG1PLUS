@@ -376,7 +376,7 @@ the wait that follows it; the player acts on the flags every tick (`0x80093224`-
 | `100A n` | 1 | ask for the mission end with code n & 0x7FFF (`0x80052490`); bit 15 also sets M+0x10 = 1 |
 | `100B n v` | 2 | map point n's word +0x1C = v, then `0x80078D70` |
 | `100C n` | 1 | placement n: record flag 0x40 set and, if its object is made, **the object is removed** (`0x8007ED68`) |
-| `100D 0 n dx dy dz` | 5 | a point at placement n plus an offset, used as the camera's target (read by its use; so a placement number after `100D` is not a "take") |
+| `100D k n dx dy dz` | 5 | the track follows something, plus an offset: k = 0 placement n's object (only if it is made), k = 1 map point n (`0x80092284`). On a camera or look-at track this is what the camera sits on or aims at, so a placement number after `100D` is not a "take" |
 | `100E n` | 1 | n = 1: the game's camera as it stood is kept for this track (copied into the mission camera block `0x801EAA28`); 0: back to the script's camera (read in part) |
 | `FFF0 n` | 1 | wait n ticks |
 | `FFFF` | 0 | end of track |
