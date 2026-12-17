@@ -147,6 +147,8 @@ if(NOT ACG_REGION STREQUAL "JP")
         "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_mission_files.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_stage_files.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_mission_chain.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_ac1_story.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_ac1_campaign.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_mail.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_moa_arena.c")
 endif()

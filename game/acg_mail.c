@@ -233,6 +233,7 @@ static int table_callback(struct CPUState* cpu)
 
 static int loader(struct CPUState* cpu)
 {
+    if (acg_ac1_campaign_page_load(cpu)) return 1;               /* AC1 story: AC1's briefing pages */
     if ((cpu->gpr[4] & 0xFFFFu) != ARCHIVE_MIS || cpu->gpr[6] != G_TEXT_CB || psx_mod_netplay_is_active()) return 0;
     const uint32_t entry = cpu->gpr[5] & 0xFFFFu;
     s_pending_page = -1;
@@ -285,6 +286,7 @@ static void give_gift(const Mail* m, unsigned slot)
 static int due_check(struct CPUState* cpu)
 {
     (void)cpu;
+    acg_ac1_campaign_leave_menu();   /* AC1 story: Phantasma's mission table header back before the mail reads it */
     if (psx_mod_netplay_is_active()) return 0;
     load();
     write_triggers(MAIL_TRIGGERS);
@@ -294,6 +296,7 @@ static int due_check(struct CPUState* cpu)
 static int deliver(struct CPUState* cpu)
 {
     (void)cpu;
+    acg_ac1_campaign_leave_menu();
     if (psx_mod_netplay_is_active()) return 0;
     load();
     write_triggers(MAIL_TRIGGERS);

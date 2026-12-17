@@ -18,6 +18,10 @@ The pack is game data made from the player's discs: it stays on their PC and nev
     a1-e<k>.bin           its pictures (RTIM k)
     a2-e200.bin           the common file for AC1 missions
     values.bin            AC1's per-mission u16 table (100 entries, AC1 numbering)
+    missions.bin          AC1's mission table (MIS.T entry 0, 8,192 bytes) for the AC1 story in the hub
+    ravens.bin            AC1's 15 starting rival Raven points (FDAT 201, 60 bytes), the story's new game
+    a19-e<n>.bin          AC1's briefing pages (MIS.T entries 1-816 that hold data), shown by the AC1 story list
+    campaign.txt          only with --campaign 1: the hub's MISSION list is AC1's story (game/acg_ac1_campaign.c)
     test-slot.txt         only with --test-slot N: every Phantasma mission runs AC1 slot N (testing)
 """
 import argparse
@@ -36,7 +40,9 @@ FORMAT = 'acg1plus-ac1-pack 1'
 FIRST_ENGINE = 50
 PILOT = [1]
 SKIP = {0: 'dummy slot', 70: 'garage test'}
-FDAT, RTIM = 'GG/COM/FDAT.T', 'GG/COM/RTIM.T'
+FDAT, RTIM, MIST = 'GG/COM/FDAT.T', 'GG/COM/RTIM.T', 'GG/MS/MIS.T'
+AC1_MENU_BASE = 0x8004ADA0      # FDAT 201 load address (foundations.md)
+RAVEN_START = 0x800BE0C8        # 15 x u32 copied to the Raven record at a new game (routine 0x800B1F20)
 
 
 def exe_name(d, want):
@@ -56,6 +62,8 @@ def main():
     ap.add_argument('--pp', required=True)
     ap.add_argument('--out', required=True)
     ap.add_argument('--slots', default=','.join(map(str, PILOT)))
+    ap.add_argument('--campaign', type=int, help='1: the hub\'s MISSION list runs AC1\'s story (writes '
+                    'ac1/campaign.txt); 0 turns it off')
     ap.add_argument('--check', action='store_true', help='convert and report, write nothing')
     ap.add_argument('--test-slot', type=int, help='test switch: every Phantasma mission runs this AC1 slot '
                     '(writes ac1/test-slot.txt); 0 turns it off')
@@ -76,6 +84,18 @@ def main():
     files = {}
     files['a2-e200.bin'] = MD.common_file(ac1.entry(FDAT, 200), pp.entry(FDAT, 200))
     files['values.bin'] = MD.mission_values(ac1_eng)
+    mt = ac1.entry(MIST, 0)
+    if len(mt) < 0x2000:
+        sys.exit('--ac1: MIS.T entry 0 is %d bytes, expected 8192' % len(mt))
+    files['missions.bin'] = mt[:0x2000]
+    pages = 0
+    for e in range(1, 817):
+        b = ac1.entry(MIST, e)
+        if b:
+            files['a19-e%03d.bin' % e] = b; pages += 1
+    print('briefing pages: %d MIS.T entries' % pages)
+    menu = ac1.entry(FDAT, 201)
+    files['ravens.bin'] = menu[RAVEN_START - AC1_MENU_BASE:RAVEN_START - AC1_MENU_BASE + 60]
     print('common file: %d bytes (AC1 lines at their own numbers, AC1 sound ids 56-255)' % len(files['a2-e200.bin']))
 
     failed = 0
@@ -122,6 +142,13 @@ def main():
             print('test switch on: every Phantasma mission runs AC1 slot %d (delete %s to stop)' % (a.test_slot, ts))
     elif a.test_slot == 0 and os.path.exists(ts):
         os.remove(ts); print('test switch off')
+    cs = os.path.join(out, 'campaign.txt')
+    if a.campaign:
+        with open(cs, 'w', newline='\n') as f:
+            f.write('1\n')
+        print('AC1 campaign on: the hub\'s MISSION list is AC1\'s story (delete %s to stop)' % cs)
+    elif a.campaign == 0 and os.path.exists(cs):
+        os.remove(cs); print('AC1 campaign off')
     return 1 if failed else 0
 
 
