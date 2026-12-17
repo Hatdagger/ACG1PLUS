@@ -12,8 +12,12 @@ Built 2026-12-17 (`tools/arenaimport/moa_arena_pack.py`, `game/acg_moa_arena.c`)
 - **Ex Arenas are shorter lists** (9, 15, 30 or 19 Ravens, section 1b). You start on the line under the last
   Raven; the rest of the list is empty and the cursor stops at your line. Each has its own Ravens, ACs, AI
   settings, prize money, descriptions, emblems and portraits, and **its own rank** (a `ladder.txt` in its own
-  folder). MoA's entry rules (Humanoid = two-legged ACs only, and the unlock order) are **not** enforced yet:
-  every Ex Arena is open with any AC.
+  folder).
+- **Leg rules** (owner, 2026-12-17): the four leg Ex Arenas keep MoA's rule. Humanoid takes only two-legged
+  ACs, Four Legs only four-legged, Reverse only reverse-joint, Caterpillar only caterpillars. With other legs,
+  ✕ on that list shows a short message ("Four legs only.") instead of the opponent panel, so no fight can start;
+  you can still look through the list. Change legs in the garage and come back. MoA's unlock order is not
+  enforced: all eight Ex Arenas are open from the start.
 - MoA's main arena has **49 Ravens, the same number as Phantasma's ladder**, so it fits the screen line for line:
   their names, their ACs, their own AI settings and MoA's prize money.
 - **The two ladders keep separate ranks.** Phantasma's rank is the one in your memory card save. MoA's is kept
@@ -127,6 +131,15 @@ an arena's Ravens spread from Phantasma's top record to its last (`guess`: MoA h
 Stand-ins in play today (parts Phantasma lacks, until MoA's parts work is merged and the pack is rerun with
 `--keep-moa-only`): Caterpillar 1 core; FromSoft 12 parts; Master 6 parts. The tool prints each one.
 
+**Leg rule** (code, ours): `arena.txt` carries `legs H|F|R|C` for Ex Arenas 1–4. The list-input wrap, on a
+confirm press (`0x8019CEA8` bit 0x40), reads the player's leg part number (build `0x800342B4` +0x0B) and the
+first letter of that part's kind text in the menu's leg table (`0x800B6B9C` + 72·n + 18: HUMANOID LEGS, FOUR
+LEGS TYPE, REVERSE JOINT, CATERPILLAR). On a mismatch it marks the press used (`0x8019CE90`) and opens the
+menu's own message box, the one the prize money uses: `0x8005BBCC(task, state after, text a, text b, 0x50, 0,
+6)` with the task parked in the idle state `0x8004EA24`; the box sets "state after" (the list input) when it is
+dismissed. Text a ends in 0, text b in '>'. Our text sits in the unused tail of the names buffer (+0xA00).
+Tested headless: Four Legs refuses a humanoid AC and lets a four-legged one in; Humanoid the other way round.
+
 ## 2. Hooks (Phantasma menu FDAT 201 unless said)
 
 | Where | Kind | Does |
@@ -148,8 +161,8 @@ the expected text.
 
 ## 3. Open / next
 
-- **Ex Arena entry rules**: MoA lets only the right leg type into the four leg arenas and unlocks the Ex Arenas
-  step by step; here all are open with any AC. Owner's call whether to enforce them.
+- **Ex Arena unlock order**: MoA opens the Ex Arenas step by step; here all are open. The leg rules are in
+  (§1b). While the rule is broken ✕ is refused on every line, so the opponent panels can't be read there.
 - **Ex Arena rank numbers**: the screen numbers lines 1 … 50, so the blank lines under an Ex Arena still exist
   (just not reachable).
 - **Prize picture** (484 + id, MoA 844 + id) is not served yet: MoA part prizes are given without the picture
