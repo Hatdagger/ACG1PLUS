@@ -767,6 +767,58 @@ def convert(data, mission, pp_exe, pp_eng):
         rep['object fields (%s)' % how] += 1
         if pf != im:
             put(a, (out[(a - MOA_BASE) // 4] & 0xFFFF0000) | pf)
+    # addresses taken inside an object (addiu a0, s0, 0x6C: the animation block handed to an engine routine;
+    # addiu v0, s0, 0xD4: a vector inside the object). The block starts where the field at that offset starts, so
+    # the offset moves like the field. Found 2026-12-17 in m13: left at MoA's +0x6C the MT step routine handed
+    # Phantasma's mover the wrong block (8 bytes into the animation block) and the MTs slid off the map
+    for a in sorted(live):
+        w = src.word(a); rs = (w >> 21) & 31; im = w & 0xFFFF
+        if w >> 26 != 9 or rs in (0, 28, 29) or not 0 < im < 0x8000:
+            continue
+        t = TY.HAND.get((mission, ('lea', a)), (None,))[0] or bases.get(('lea', a))
+        if t != 'OBJ':
+            if t == 'MIX' and object_field(im, fields)[0] != im:
+                problems.append('addiu at %08X: +0x%X added to a register that is an object on some paths only' % (a, im))
+            continue
+        if im >= 376:
+            continue                             # a step to the next object: the stride pass below
+        pf, how = object_field(im, fields)
+        if pf is None:
+            problems.append('addiu at %08X: address of object +0x%X: %s' % (a, im, how)); continue
+        rep['object addresses (%s)' % how] += 1
+        if pf != im:
+            put(a, (out[(a - MOA_BASE) // 4] & 0xFFFF0000) | pf)
+    # a pointer into the middle of a pool object, kept in a register (m13 0x800A4DE4: addiu s0, s1, 0x5C with
+    # s1 = object slot 1, then lhu -0x26(s0) for the object's +0x36 and lw 0(s0) for its +0x5C, in a loop that
+    # steps both registers by the object size). The addiu above now makes the Phantasma address of that field, so
+    # every access through the register needs the offset from there to the Phantasma place of its own field.
+    # Followed in address order to the end of the routine or until the register gets another value
+    pool0 = 0x801E7248
+    for u, v, off in derived:
+        w = src.word(u); p = (v + off) & 0xFFFFFFFF
+        if w >> 26 != 9 or not pool0 <= p < pool0 + 16 * 376 or (p - pool0) % 376 == 0:
+            continue
+        c = (p - pool0) % 376; reg = (w >> 16) & 31
+        pc, why = object_field(c, fields)
+        if pc is None:
+            problems.append('addiu at %08X: pointer to object +0x%X: %s' % (u, c, why)); continue
+        a = u + 4
+        while a in code:
+            x = src.word(a); xop = x >> 26; xrs = (x >> 21) & 31; xim = C.s16(x & 0xFFFF)
+            if xop in R.LOADSTORE and xrs == reg:
+                adj = 3 if xop in (0x22, 0x2A) else 0
+                f = c + xim - adj
+                pf, why = object_field(f, fields) if 0 <= f < 376 else (None, 'outside the object')
+                if pf is None:
+                    problems.append('access at %08X through a pointer to object +0x%X: +0x%X: %s' % (a, c, f, why))
+                else:
+                    put(a, (x & 0xFFFF0000) | ((pf + adj - pc) & 0xFFFF))
+                    rep['accesses through a pointer inside an object'] += 1
+            if x == 0x03E00008:
+                break
+            if C.dest_reg(x) == reg and not (xop == 9 and xrs == reg and xim in (376, -376)):
+                break
+            a += 4
     # object pool strides: MoA steps from one object to the next by 376 bytes, Phantasma by 368
     pool = (0x801E7248, 0x801E7248 + 16 * 376)
     pool_refs = sorted([u for l, uses in luis.items() for u, k, v in uses if v is not None and pool[0] <= v < pool[1]]

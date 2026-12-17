@@ -50,7 +50,7 @@
    "kind": "carrier",
    "role": "prop",
    "note": "placement 15 (AP 20,000) = the drop ship that brings the player. It was read before as a flyover that takes the camera: it is m3's drop ship. It removes itself once past +/-32,000, so it never holds up the 'everything destroyed' win",
-   "rules": "Handler 0x800A4964 = m3's type-1 handler (compared, only addresses differ), per-tick 0x800A4378 = m3's 0x800A1600 with two changes: the let-go key also clears word 0x800AABB4, and while that word is set (from load until the let-go) every pass also calls 0x800A409C, a small sequence player of this module (16-byte steps at 0x800AA9C4, clocks 0x800AAAC4, step numbers 0x800AAACC, point-based; likely the camera showing the trucks during the drop, not decoded). Key table 0x800AAAD4: m3's keys except key 1 lasts 140 passes (m3: 20); line table 0x800AABDC = 92, 151. So line 92 about 141 passes in, 151 about 321, let-go about 381 (worked out, not watched)",
+   "rules": "Handler 0x800A4964 = m3's type-1 handler (compared, only addresses differ), per-tick 0x800A4378 = m3's 0x800A1600 with two changes: the let-go key also clears word 0x800AABB4, and while that word is set (from load until the let-go) every pass also calls 0x800A409C, a small sequence player of this module (16-byte steps at 0x800AA9C4, clocks 0x800AAAC4, step numbers 0x800AAACC, point-based; the camera show during the drop: two tracks, camera spot and look-at spot; decoded in drop-ship.md). Key table 0x800AAAD4: m3's keys except key 1 lasts 140 passes (m3: 20); line table 0x800AABDC = 92, 151. So line 92 about 141 passes in, 151 about 321, let-go about 381 (worked out, not watched)",
    "src": "code"
   }
  ],
