@@ -21,6 +21,7 @@
  * Project Phantasma USA addresses; every hook checks its code words first. Stands aside during netplay.
  */
 #include "acg_mission_files.h"
+#include "acg_start.h"   /* acg_free_play_active */
 
 #include "cpu_state.h"
 #include "func_override.h"
@@ -79,8 +80,9 @@ static int startup(struct CPUState* cpu)
         psx_mod_write_byte(ACG_PP_NEXT_MISSION, (uint8_t)to);
         return 0;
     }
-    const int slot = acg_ac1_test_slot();
-    const int moa = slot < 0 ? acg_moa_test_mission() : -1;     /* the AC1 switch wins if both are on */
+    const int free_play = acg_free_play_active();   /* MISSION SELECT plays what was picked */
+    const int slot = free_play ? -1 : acg_ac1_test_slot();
+    const int moa = (!free_play && slot < 0) ? acg_moa_test_mission() : -1;     /* the AC1 switch wins if both are on */
     if ((slot >= 0 || moa >= 0) && acg_mission_source(next) == ACG_SRC_PHANTASMA && next != 19) {   /* 19 = garage test */
         const uint32_t to = slot >= 0 ? ACG_AC1_FIRST + (uint32_t)slot : ACG_MOA_FIRST + (uint32_t)moa;
         fprintf(stderr, "[acg missions] test switch: Phantasma mission %u -> %s %d\n", next,

@@ -29,12 +29,14 @@ void set_test_args(const std::vector<std::string>& args);
 
 /* Where the game starts (ladder 0.3, game/acg_quick_start.c): its title
  * screen, its name entry (NEW GAME), the hub with a save from memory card 1
- * loaded (LOAD GAME), or its VS menu. Passed to the game as ACG1PLUS_START
- * (+ _FULL_BOOT, _CARD, _SAVE) in its environment. */
+ * loaded (LOAD GAME), its VS menu, or a mission picked on MISSION SELECT (free
+ * play). Passed to the game as ACG1PLUS_START (+ _FULL_BOOT, _CARD, _SAVE,
+ * _MISSION) in its environment. */
 struct How {
-    enum Kind { Title = 0, NewGame, LoadGame, Versus } kind = Title;
-    fs::path    card;   /* LoadGame: the memory card file */
-    std::string save;   /* LoadGame: the save's file name on it */
+    enum Kind { Title = 0, NewGame, LoadGame, Versus, Mission } kind = Title;
+    fs::path    card;   /* LoadGame, Mission: the memory card file */
+    std::string save;   /* LoadGame: the save's file name on it; Mission: the AC's save ("" = starting AC) */
+    int         mission = -1;   /* Mission: engine number (missions.h) */
 };
 
 /* Start the game with this disc. False (and *error in plain words) when it
