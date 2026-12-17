@@ -537,12 +537,12 @@ Disc locations: mission m's module is `FDAT.T` entry 5m, file offset = address �
 | Mission (module) | Checker says the runner lacks | Also needed (not seen by the checker) | Order of work |
 |---|---|---|---|
 | m16 Eliminate Intruders (FDAT 80) | nothing (with `unfreeze` in the spec it now names that action) | `unfreeze` (§2.4, new today): without it Nineball stays frozen after door 24. Shortest path: skip the `freeze` / `unfreeze` pair together with the film. The film also moves the player into the room and shuts door 24 (spec `cutscenes`, read 2026-12-17) | 1 |
-| m19 Final Mission (FDAT 95) | nothing | `unfreeze` at "control" (20 passes after the radio goes quiet). The boss's own routines are a changed copy of the enemy-AC library (`enemy-ac.md` §9a, 2026-12-17): the ordinary enemy-AC player is right for it on the ground and when hit (it dies at AP 0 like the others); it adds one flying form, an air-move chain, a MOONLIGHT wave on each ground swing, and its body stays standing after the death sequence | 2 |
+| m19 Final Mission (FDAT 95) | nothing | `unfreeze` at "control" (20 passes after the radio goes quiet). The boss's own routines are a changed copy of the enemy-AC library (`enemy-ac.md` §9a, 2026-12-17): the ordinary enemy-AC player is right for it on the ground and when hit (it dies at AP 0 like the others); it adds one flying form, an air-move chain, a MOONLIGHT wave on each ground swing, and its body stays standing after the death sequence. Lines 115 to 118 are in the four intro films | 2 |
 | m13 Assault Transports (FDAT 65) | `vehicle`, `flyer-gun-missile`, `carrier` | `player.drop` (§2.5); route end = `hook_event` 0 = "a truck reached the tunnel" | 3 |
-| m5 Enemy Fortress (FDAT 25) | `drone-missile`, `carrier` | `player.drop`; `left_below` is already a runner word | 4 |
-| m6 Assist Marine Lab (FDAT 30) | `big-mt`, `all_destroyed_except`, `placement_below_y` | Barrel is on the player's side (team 0x101, §4.1) | 5 |
+| m5 Enemy Fortress (FDAT 25) | `drone-missile`, `carrier` | `player.drop`; `left_below` is already a runner word. Stalker's film opens hatch 182 / 183, raises him on lift 181 and shows line 99 (spec `cutscenes`) | 4 |
+| m6 Assist Marine Lab (FDAT 30) | `big-mt`, `all_destroyed_except`, `placement_below_y` | Barrel is on the player's side (team 0x101, §4.1). **The player rides in on the transport (section 151) during the opening film**: 10,550 south and 455 down (spec `player.start`, gimmick `records`); the door film walks the player to point 5; lines 100, 35, 36, 153 are in the films | 5 |
 | m7 Retrieve Secret Files (FDAT 35) | `vehicle`, `emitter-3` | the emitter's shot (engine `0x8008E794`) is the **WRR-10 floating mine** with the second mine record (read 2026-12-17); ACR has that mine already, so no stand-in is needed | 6 |
-| m3 Destroy Cannon (FDAT 15) | `carrier`, `flyer-gun-missile`, `show_sections`, `extra_models`, `screen_flash` | `player.drop`; Toll-Keeper's own ship (type 2, 18-byte keys at `0x800AB0F8`) is **not tabled**; `bomb_spot` gimmick | 7 |
+| m3 Destroy Cannon (FDAT 15) | `carrier`, `flyer-gun-missile`, `show_sections`, `extra_models`, `screen_flash` | `player.drop`; Toll-Keeper's own ship (type 2, 18-byte keys at `0x800AB0F8`) is **not tabled**; `bomb_spot` gimmick; the win's line 153 is in film 2 | 7 |
 
 ### 7.2 The missing pieces, each once
 
