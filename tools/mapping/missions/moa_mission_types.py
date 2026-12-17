@@ -129,6 +129,11 @@ def step(m, a, w, st, base, calls, cbs):
         return
     if op in (9, 13):
         k = st.get(('k', rs)); t = st.get(rs)
+        if op == 9 and k is None and t and rs not in (0, 28, 29) and 0 < im < 0x8000:
+            # the address of something inside a record (addiu a0, s0, 0x6C = the object's animation block):
+            # kept under ('lea', address) so the converter can move the offset like a field
+            prev = base.get(('lea', a))
+            base[('lea', a)] = t if prev in (None, t) else 'MIX'
         drop(st, rt)
         if k is not None:
             v = (k + (im if op == 13 else s16(im))) & 0xFFFFFFFF
