@@ -381,6 +381,9 @@ the wait that follows it; the player acts on the flags every tick (`0x80093224`-
 | `FFF0 n` | 1 | wait n ticks |
 | `FFFF` | 0 | end of track |
 
+`tools/mapping/missions/moa_film_dump.py --disc <unpacked MoA disc> [--missions …] [--brief]` lists any film this
+way from a player's own disc (screen output only; all 20 maps' films decode with no unknown word).
+
 The tick of a command = the sum of the `FFF0` waits before it. `2 8003 n 0` (m6, m0) is a rotation key
 toward placement n's object. `1001 8001 n 0` on an objects track puts the object on placement n's spot (m16 does this to the player); a spec
 writes it as the move `"put_at": [x, y, z]` (the word Armored-CoreR's runner already reads, from m4) with
