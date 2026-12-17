@@ -242,38 +242,125 @@ boost-from-walk step. The missions (202) and arena (205) engines start exactly t
 
 **Walk directions.** States 1–8 are the eight walk directions; each has a **start** animation played once, then a
 **loop** (the case starts the loop once the start has run out, `0x8004D174`). Live check 2026-11-28 saw 1 then 2 while
-walking forward. Which of 4 / 5 is left or right, and of 2 / 3, 7 / 8, is `?` (by order: left first).
+walking forward. **Left and right are settled live (2026-12-17, §8c):** state 4 is left, 5 is right, 2 / 3 are
+forward-left / forward-right, 7 / 8 back-left / back-right (left first, as the order suggested).
 
 | Anim | State | What | Where it is started (VS) |
 |---|---|---|---|
 | 0 | 0 | **Stand** | `0x80072AF0` (case 0 `0x8007C008`) |
 | 1 / 2 | 1 | Walk **forward**: start / loop | case `0x8007B884` |
-| 3 / 4 | 2 | Walk forward-left `?`: start / loop | case `0x8007B980` |
-| 5 / 6 | 3 | Walk forward-right `?`: start / loop | case `0x8007BA70` |
-| 8 / 9 | 4 | Walk left `?`: start / loop | case `0x8007BE30` |
-| 11 / 12 | 5 | Walk right `?`: start / loop | case `0x8007BEF0` |
+| 3 / 4 | 2 | Walk **forward-left** (live): start / loop | case `0x8007B980` |
+| 5 / 6 | 3 | Walk **forward-right** (live): start / loop | case `0x8007BA70` |
+| 8 / 9 | 4 | Walk **left** (L1, live): start / loop | case `0x8007BE30` |
+| 11 / 12 | 5 | Walk **right** (R1, live): start / loop | case `0x8007BEF0` |
 | 14 / 15 | 6 | Walk **back**: start / loop | case `0x8007BB60` |
-| 16 / 17 | 7 | Walk back-left: start / loop (Lane 2) | case `0x8007BC50` |
-| 18 / 19 | 8 | Walk back-right: start / loop (Lane 2) | case `0x8007BD40` |
-| 21 | 10 | One-shot move with root motion (`0x80072BC8`, cross-fade 512; movement mode 3) `?` which move | case `0x8007C0D8` |
+| 16 / 17 | 7 | Walk **back-left** (live): start / loop (Lane 2) | case `0x8007BC50` |
+| 18 / 19 | 8 | Walk **back-right** (live): start / loop (Lane 2) | case `0x8007BD40` |
+| 21 | 9 / 10 | **Turn on the spot** (live): state 9 = turning left, 10 = turning right, the same animation 21 for both (`0x80072BC8`, cross-fade 512; movement mode 3) | case `0x8007C0D8` |
 | 22 | 64 (0x40) | **Jump take-off** | `0x80072FE8`, case `0x8007C174` |
 | 23 | 96 (0x60) | **Landing** (standing still; landing while a direction is held goes straight back to that walk loop) | `0x80072B5C`, case `0x8007C3C4` |
-| 36 | 97 (0x61) | **Heavy landing** `guess` (the second landing state) | `0x80072B5C`, case `0x8007C7B0` |
-| 26 / 27 / 28 / 29 / 32 / 33 / 34 / 35 | 0x41 | **In the air** after leaving the ground, by direction: forward / back / dir 4 / dir 5 / dir 2 / dir 3 / dir 7 / dir 8 (from the walk or boost playing at that moment, table `0x80049524`) | `0x80077CE8` (sets state 0x41) |
-| 30 / 31 | 0x49 / 0x4A | In the air out of animation 21: 30 when movement mode +0x3D = 2, else 31 | `0x8007B668` |
-| 24 | 0x41 | In the air out of the kneel (45 / 46) | `0x8007B700` |
-| 48 / 52 / 53 / 50 / 51 / 49 / 54 / 55 | 48–55 (0x30–0x37) | **Ground boost**, by the walk direction it starts from (states 1 → 48, 2 → 49, … 8 → 55; table `0x80049604`). Anim: forward 48, back 49, dir 4 50, dir 5 51, dir 2 52, dir 3 53, dir 7 54, dir 8 55 | `0x80077D94`, `0x8007B7B4`–`0x8007B850` (kit A only) |
+| 36 | 97 (0x61) | **Heavy landing** (live: after a long fall, about 900 units and up; a short hop lands with 23) | `0x80072B5C`, case `0x8007C7B0` |
+| 26 / 27 / 28 / 29 / 32 / 33 / 34 / 35 | 0x41 | **In the air** after leaving the ground, by direction: forward / back / left / right / forward-left / forward-right / back-left / back-right (from the walk or boost playing at that moment, table `0x80049524`; live: also from the direction held in the air, states 0x41 / 0x44 / 0x47 / 0x48 / 0x42 / 0x43 / 0x45 / 0x46) | `0x80077CE8` (sets state 0x41) |
+| 30 / 31 | 0x49 / 0x4A | **Turning in the air** (live): 30 = turning left (state 0x49), 31 = turning right (0x4A). Static read: out of animation 21, 30 when movement mode +0x3D = 2, else 31 | `0x8007B668` |
+| 24 | 0x4B (also 0x41) | **In the air with no direction held** (live: state 0x4B, falling or floating; it also keeps playing through the first frames of landing). Static read: also the air animation out of the kneel (45 / 46) | `0x8007B700` |
+| 25 | 0x40 | **Rising after the take-off** (live: 22 plays on the ground, 25 from the moment the AC leaves it, still state 0x40). No start call found by the static pass | – |
+| 48 / 52 / 53 / 50 / 51 / 49 / 54 / 55 | 48–55 (0x30–0x37) | **Ground boost**, by the walk direction it starts from (states 1 → 48, 2 → 49, … 8 → 55; table `0x80049604`). Anim: forward 48, back 49, left 50, right 51, forward-left 52, forward-right 53, back-left 54, back-right 55 (live, §8c). **State 56 (0x38) = the boost's stop**: it plays the boost animation of the opposite direction (forward stops with 49, left with 51, forward-left with 55 …) | `0x80077D94`, `0x8007B7B4`–`0x8007B850` (kit A only) |
 | 56 | 32 (0x20) | **Blade, ground slash** | case `0x8007CA68` (`blade.md`) |
 | 47 | 33 (0x21) | **Blade, air slash** | `0x80073B00`, case `0x8007CB34` |
 | 45 / 46 | 34 / 35 (0x22 / 0x23) | **Kneel for a back cannon** (left / right cannon; number = aim table + 42, kept in player block +0x1A) and standing up from it | cases `0x8007CB98` / `0x8007CBE0` (`back-cannons-quad-cat.md` §3.8) |
-| 37 / 39 / 38 / 40 | 128 (0x80) | **Hit stagger**, by the quarter the hit came from (quarter 0 / 1 / 2 / 3 of the hit angle; which is front `?`) | hit reaction `0x8007A2F0`–`0x8007A3CC` |
-| 41 / 43 / 42 / 44 | 129 (0x81) | **Big or airborne hit**, same four quarters (AC in the air, or the hit's knock below −29) | `0x8007A1E4`–`0x8007A2E0` |
-| 7, 10, 13, 20, 25 | – | **Started by no code found** in any fight engine (each sits after a walk pair: likely unused stop / turn moves left in the archive) | – |
+| 37 / 39 / 38 / 40 | 128 (0x80) | **Hit stagger**, by the quarter the hit came from (quarter 0 / 1 / 2 / 3 of the hit angle). Live: **37 = hit from the front, 39 = from the left, 38 = from behind, 40 = from the right** (quarter 0 is the front, then left, back, right) | hit reaction `0x8007A2F0`–`0x8007A3CC` |
+| 41 / 43 / 42 / 44 | 129 (0x81) | **Big or airborne hit**, same four quarters: **41 front, 43 left, 42 back, 44 right** (live) (AC in the air, or the hit's knock below −29). A blast on the default versus stage gives this reaction too, with no shot fired (§8c, test 380) | `0x8007A1E4`–`0x8007A2E0` |
+| 7, 10, 13, 20 | – | **Started by no code found** in any fight engine (each sits after a walk pair: likely unused stop / turn moves left in the archive) | – |
 
 States 9 and 65–75 (0x41–0x4B, rising and falling) start no animation of their own: the air animation chosen
 on leaving the ground keeps playing. States 128 / 129 also re-start whatever +0x64 already holds when set from
 elsewhere. Earlier live reading (`animation-fields.md`: 1 → 37 / 41 / 23 with states 128 / 129 / 96 while starting to
-walk in AC TEST) fits this table if the AC was being hit and landing at the time (`?` re-check, test 361).
+walk in AC TEST) fits this table: 37 and 41 are hits from the front and 23 is the landing, so that AC was being shot
+from the front and landing while it started to walk (settled by tests 361–363, §8c).
+
+## 8c. Live tests 361–363 (2026-12-17, sandbox, headless recomp build, test disc from the packs)
+
+Plain versus (FDAT 204), default ACs (two-legged, kit A), both pads driven through the debug port. Read each step:
+P1 AC `0x801D80E0` +0x3C state, +0x3D movement mode, +0x64 animation, +0x08 / +0x0C position, +0x12 facing.
+
+**Which button is which direction (code + live).** The pad routine of kit A (`0x8007CD10`, AC +0x54) picks the wanted
+state from button masks kept in the player block (key config; default values read live at P1 `0x800424E8`):
+
+| Player block + | Default mask | Button | Used for |
+|---|---|---|---|
+| 0x296 | 0x1000 | D-pad up | forward |
+| 0x298 | 0x4000 | D-pad down | back |
+| 0x29A | 0x8000 | D-pad left | turn left (state 9, in the air 0x49) |
+| 0x29C | 0x2000 | D-pad right | turn right (state 10, in the air 0x4A) |
+| 0x29E | 0x0010 | Triangle | (weapon switch) |
+| 0x2A0 | 0x0040 | Cross | jump / boost |
+| 0x2A2 | 0x0080 | Square | (fire) |
+| 0x2A4 | 0x0020 | Circle | (blade) |
+| 0x2A6 | 0x0004 | L1 | **left** (state 4; with forward 2, with back 7) |
+| 0x2A8 | 0x0001 | L2 | (look) |
+| 0x2AA | 0x0008 | R1 | **right** (state 5; with forward 3, with back 8) |
+| 0x2AC | 0x0002 | R2 | (look) |
+
+The names in brackets are the usual AC controls, not read from code here. The game's pad word has the two bytes of
+the controller's word swapped (D-pad in the high byte). Player block +0x00 / +0x08 hold **this step's** buttons and
++0x04 / +0x0C **the step before** (live: +0x04 / +0x0C follow one step late on press and on release), so "in +0x08
+and not in +0x0C" is a fresh press.
+
+Kit B's pad routine (`0x8007E8C0`, four-legged and caterpillar bodies) reads the same masks for the same states
+(1–10, 0x40–0x4B; `code`), so left and right are the same there. It has no boost states. Not run live.
+
+**361, walking.** Each direction held about 1.5 s: state, start animation, loop animation after about 0.45 s.
+
+| Held | State | Start → loop | Moved (AC facing −z; x, z) |
+|---|---|---|---|
+| up | 1 | 1 → 2 | 0, −822 |
+| down | 6 | 14 → 15 | 0, +358 |
+| L1 | 4 | 8 → 9 | +610, −75 |
+| R1 | 5 | 11 → 12 | −652, −19 |
+| up + L1 | 2 | 3 → 4 | +652, −696 |
+| up + R1 | 3 | 5 → 6 | −753, −790 |
+| down + L1 | 7 | 16 → 17 | +287, +272 |
+| down + R1 | 8 | 18 → 19 | −266, +231 |
+| left | 9 | 21 | none; facing +1,000 (2,048 → 3,048) |
+| right | 10 | 21 | none; facing −1,000 |
+
+So facing 0 looks along +z, 2,048 along −z, and turning left raises the facing value.
+
+**362, boost and air.** Cross while a walk direction is held starts the ground boost (movement mode 0xB0): forward
+state 0x30 anim 48, forward-left 0x31 / 52, forward-right 0x32 / 53, left 0x33 / 50, right 0x34 / 51, back 0x35 / 49,
+back-left 0x36 / 54, back-right 0x37 / 55. Letting go gives state 0x38 with the opposite direction's boost animation
+for about 0.6 s, then stand. Cross from a stand: 22 on the ground (state 0x40, mode 0x10, about 0.5 s), then 25 once
+airborne (mode 0xC0), then by the direction held: forward 0x41 / 26, back 0x44 / 27, left 0x47 / 28, right 0x48 / 29,
+forward-left 0x42 / 32, forward-right 0x43 / 33, back-left 0x45 / 34, back-right 0x46 / 35, turn left 0x49 / 30, turn
+right 0x4A / 31, nothing held 0x4B / 24. Landing: state 0x60 anim 23 after a short hop, state 0x61 anim 36 after a long
+fall. Circle on the ground: state 0x20, animation 56 (movement mode 0x10, then 0x12 from about 0.5 s), about 2 s in all.
+Not run: walking off a ledge (the default stage is flat), the air slash, the kneel, and four-legged or caterpillar
+bodies (the versus garage only offers the starter parts when no save is loaded).
+
+**363, hit reactions.** P2 stood still and fired its rifle; P1 was turned in quarter turns. Each shot staggered P1 once.
+
+| P2 is … of P1 | On the ground (state 0x80) | In the air (state 0x81) |
+|---|---|---|
+| in front | 37 | 41 |
+| to the left | 39 | 43 |
+| behind | 38 | 42 |
+| to the right | 40 | 44 |
+
+One rifle hit took 252 off AC +0x160, 63 on the HUD: the HUD shows +0x160 ÷ 4. P1 also got the
+big-hit reaction (state 0x81, 41 / 43 / 44) with 1,680 AP lost on the HUD while P2 fired nothing. It repeats: boosting
+straight forward from P1's start spot on the default stage, the loss comes at x 0, z ≈ 1,174 (about 1,030 from the
+start) in every match tried, and at that moment the object pool fills with explosion pieces (`0x80081B24`,
+`0x80081DF0`) and one explosion model with splash (`0x80081E60`, `weapon-effects.md`). It is a **one-shot
+trap at a fixed spot**: in a fresh match P2 walked (no boost) the whole way over and was hit at z 1,050 on the same
+line, losing 1,684 and thrown aside with 44 (hit from its right); P1, standing still 1,150 away at its start spot,
+lost 1,316 to the same blast (splash); P1 then walked through the spot and nothing happened. Walking P2 past its own
+mirror spot (z −1,174) and going far outside (x 9,586, z 8,770) gave nothing, so it is neither the area edge nor one
+trap per side. **What it is (live):** one of the stage's 90 scenery pieces
+(class 40 in `stages.md`; trees going by the screenshots, video check open), the one at (121, 0, 1,094), which stands on the line between the two start
+spots. The explosion's pieces name it as their owner (pool record +0x08 = `0x801D1E38`), the blast sits at its
+position, and afterwards its record has lost its routine pointer (+0x14 = 0) and its flag byte +0x1A went 0x20 → 0xE0.
+So an AC that walks into one of these pieces destroys it, the piece blows up, and the blast hurts every AC in reach. The other 89
+do the same (that is what hit P1 in the first match, away from the line).
 
 **For Kaze "Both sides" and ACR:** the walk / boost / air / hit groups are the same for every two-legged and
 reverse-joint body, so swapping animation sets is safe as long as both sets have all 57 slots (unused ones included).
@@ -288,9 +375,9 @@ Live check (test 360): in VS, walk forward, back, left and right and watch AC + 
 
 - **#8** Hit size from the body file: plain VS, default AC (set 0) vs an AC with AN-K1 arms (set 11): in
   DuckStation's memory view, `0x801D8030` / `0x801D8032` read 100 / 212 for the default AC and 100 / 225 for the
-  AN-K1 one; a caterpillar build reads 112 / 150.
+  AN-K1 one; a caterpillar build reads 112 / 150. **Run 2026-12-17 (sandbox): 100 / 212 for the default AC; the other two builds not run.**
 - **#9** Body number: in VS, byte `0x80042769` (player 1 block `0x800424E8` + 0x281) = 11 with XCA-00 + AN-K1 + LN-1001, = 0 with the
-  default AC.
+  default AC. **Run 2026-12-17 (sandbox): 0 with the default AC.**
 
 ## Handed over to the build chat (routine starts for the PP module seeds)
 

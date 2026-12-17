@@ -58,7 +58,7 @@ case 7 `0x80079C5C` (IR24). The two cases differ only in **fire sound** (0 / 53)
    cooldown at 0 and no post-shot hold running.
 2. **Trigger rule** (cannon table `0x80088AF4` +4, 6-byte records): +4 = 1 on every cannon except GN230
    (0). With 1 the cannon fires whenever the button is held; with 0 it needs the button held **and** not held
-   in the pad word at player block +0x0C — read as "a fresh press" `?` (if +0x0C is the previous frame).
+   in the pad word at player block +0x0C — read as "a fresh press": +0x0C is the step before (live 2026-12-17, `pa-archives.md` §8c).
    So GN230 is semi-auto, IR24 auto-repeats.
 3. **Ammo −1** (one round, both weapons), muzzle point and barrel direction from the model (`0x80070B7C`),
    direction normalised (`0x800298C0`).
