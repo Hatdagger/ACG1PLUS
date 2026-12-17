@@ -230,6 +230,17 @@ def analyse(m, code):
 ROOTS = {
     (13, 0x800A1CD8): ('OBJ', 'stored by the m13 helper 0x800A1714 (a0 = object) through engine 0x8007C104, which '
                               'calls it with the object; callers 0x800A21C0 / 0x800A2BCC pass it as the 6th argument'),
+    (12, 0x800A1820): ('OBJ', 'MT step routine (enemy type): stored at 0x800A1B50 and handed to the engine mover with the '
+                              'object; the engine calls it with a0 = the object (seen running from PP 0x80076748)'),
+    (12, 0x800A2908): ('OBJ', 'the same step routine for the allied MTs (stored at 0x800A2C38, same engine caller)'),
+    (12, 0x800A1988): ('OBJ', 'called with a0 = s0 = the object from the enemy MT code (0x800A1BD0, 0x800A1D7C, ...)'),
+    (12, 0x800A1AA0): ('OBJ', 'called with a0 = the object from the enemy MT per-tick routine (0x800A1C94, ...)'),
+    (12, 0x800A1C24): ('OBJ', 'enemy MT per-tick routine: the type handler 0x800A263C stores it in the object +0x58 slot'),
+    (12, 0x800A229C): ('OBJ', 'the +0x5C slot routine 0x800A2290 set by the type handler runs into it; called with a0 = the object (0x800A26B8)'),
+    (12, 0x800A2A70): ('OBJ', 'allied MT copy of 0x800A1988'),
+    (12, 0x800A2B88): ('OBJ', 'allied MT copy of 0x800A1AA0'),
+    (12, 0x800A2D0C): ('OBJ', 'allied MT per-tick routine: the type handler 0x800A3724 stores it in +0x58'),
+    (12, 0x800A3384): ('OBJ', 'allied MT copy of 0x800A229C'),
     (13, 0x800A2D14): ('OBJ', 'handed to the engine mover 0x8007CEBC with the object (as m0 0x800A16E4)'),
     (13, 0x800A35A8): ('OBJ', 'MT per-tick routine: stored in object +0x58 at 0x800A3FE0 (s0 = the object being set up)'),
     (13, 0x800A3C14): ('OBJ', 'MT routine stored in object +0x5C at 0x800A3FEC (same object); its first call is the '
@@ -290,6 +301,20 @@ HAND = {
                               '+8/+0xC position is read; the nearest object is stored at +0x50 (target slot)'),
     (12, 0x800A417C): ('ABS', 'same point-class base + index x 52 + 0x306 read as m2 0x800A2F88'),
     (12, 0x800A4440): ('ABS', 'same boot-program byte table 0x80036FEC +0x100 as m2 0x800A324C'),
+    # m12 MT state routines: sites in switch cases (jump table), where the type pass starts with nothing known.
+    # s0 = a0 = the object from the routine's entry (ROOTS), callee-saved, not written before the site.
+    (12, 0x800A19EC): ('OBJ', 'switch case in 0x800A1988: s0 = the object'),
+    (12, 0x800A1A7C): ('OBJ', 'switch case in 0x800A1988: s0 = the object'),
+    (12, 0x800A1A80): ('OBJ', 'switch case in 0x800A1988: s0 = the object'),
+    (12, 0x800A1A88): ('OBJ', 'switch case in 0x800A1988: s0 = the object'),
+    (12, 0x800A1DA8): ('OBJ', 'switch case in 0x800A1C24: s0 = the object'),
+    (12, 0x800A2378): ('OBJ', 'switch case in 0x800A229C: s0 = the object'),
+    (12, 0x800A2AD4): ('OBJ', 'switch case in 0x800A2A70: s0 = the object'),
+    (12, 0x800A2B64): ('OBJ', 'switch case in 0x800A2A70: s0 = the object'),
+    (12, 0x800A2B68): ('OBJ', 'switch case in 0x800A2A70: s0 = the object'),
+    (12, 0x800A2B70): ('OBJ', 'switch case in 0x800A2A70: s0 = the object'),
+    (12, 0x800A2E90): ('OBJ', 'switch case in 0x800A2D0C: s0 = the object'),
+    (12, 0x800A3460): ('OBJ', 'switch case in 0x800A3384: s0 = the object'),
 }
 
 def main():
