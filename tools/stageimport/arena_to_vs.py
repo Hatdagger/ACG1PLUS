@@ -9,6 +9,8 @@ It refuses a file that uses an engine address not in the table.
 
 --from-link builds it from the stage's LINK file (FDAT 5s, loads at 0x800904B0, calls FDAT 203) instead, for Sundown
 Desert (31), whose arena file is built for another engine (stages-picked.md §6b).
+The tool also switches to the link file by itself when the arena file's opening pointers show it is built for
+another engine (31, 37, 38), so such a stage can't be turned into a file that crashes.
 
 Runs on the player's PC on their own disc (work pack unpacked by setup.py); writes the new file to --out and never
 anywhere in this repo. Self-test: `--check` converts the six stages that have both files on the disc and compares,
@@ -370,7 +372,17 @@ def main():
             ok &= not mism and not bad
         sys.exit(0 if ok else 1)
     src = fdat(a.work, 5 * a.stage + (0 if a.from_link else 2))
-    if src is None:
+    if src and not a.from_link and not ARENA <= struct.unpack_from("<I", src)[0] < ARENA + len(src):
+        # A stage code file opens with pointers to its own routines. When the arena file's don't point into the
+        # arena file's own place it was built for another engine (stages 31, 37, 38: 0x801C....), and moving it
+        # as arena code gives a versus file that jumps into nothing (stage 38 crashed that way in the test run).
+        link = fdat(a.work, 5 * a.stage)
+        if not link or not LINK <= struct.unpack_from("<I", link)[0] < LINK + len(link):
+            sys.exit("stage %d: the arena file is built for another engine and there is no usable link file" % a.stage)
+        print("stage %d: the arena file is built for another engine (first pointer 0x%08X); using the link file"
+              % (a.stage, struct.unpack_from("<I", src)[0]))
+        src, a.from_link = link, True
+    if not src:
         sys.exit("no %s file for stage %d" % ("link" if a.from_link else "arena", a.stage))
     got, bad = convert(src, LINK, VS, LINK_CALLS, LINK_DATA) if a.from_link else convert(src)
     if bad:
