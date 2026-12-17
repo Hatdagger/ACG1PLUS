@@ -106,7 +106,7 @@
    ],
    "kind": "mover",
    "handler": 1,
-   "note": "This mission's own mover (0x800A4CA8, 28-byte controller): the player's transport. 0x800A5BBC(section, k) starts move record k (0: 0x800AD738, 1: 0x800AD794), stepped by 0x800A5A74; a record's end switches to the idle stepper 0x800A59C8 (a slow bob, 128-tick cycle). On the first pass the hook stops it (0x800A56E4) and starts record 0 before the opening cutscene; record 1 is started by the second ending's film hook once Barrel stands on it (0x800A61BC).",
+   "note": "This mission's own mover (0x800A4CA8, 28-byte controller): the player's transport. 0x800A5BBC(section, k) starts move record k (0: 0x800AD738, 1: 0x800AD794), stepped by 0x800A5A74; a record's end switches to the idle stepper 0x800A59C8 (a slow bob, 128-tick cycle). On the first pass the hook stops it (0x800A56E4) and starts record 0 before the opening cutscene; record 1 is started by the second ending's film hook once Barrel stands on it (0x800A61BC). The mover itself is m1's ship mover (the cruiser's handler 0x800A4F34: equal for 219 instructions from the start, addresses masked), so an engine that plays m1's ships has this code already.",
    "src": "code (0x800A64E0-0x800A6504, 0x800A5A74, 0x800A5BBC) + the two records, read 2026-12-17",
    "records": {
     "format": "18-byte keys: s16 velocity x, y, z, one unused word, s16 change of velocity a tick x, y, z, one unused word, s16 ticks (-1 = end). Each tick the section moves by the velocity (0x800A5984), then the velocity gains the change. A sound (0x42) plays with a level from the section's height.",
@@ -718,7 +718,7 @@
   "Cutscene hooks 0x800A5F3C, 0x800A6174, 0x800A63FC read 2026-12-17 (see cutscenes' hook_does); the large MT's per-tick 0x800A5F5C not read.",
   "Door params +0x0A values 4 and 3: meanings not read. Object byte +0x42 looks like a water mark: the player gets 0x20 under water, and film 3's hook gives the large MT 0x10 while it is under the sea line; what the engine does with it was not read.",
   "Line 123 and the Raven call happen twice on the pass Barrel falls (read so; harmless on the disc, an engine copy should do them once).",
-  "Point handlers 0x800A5254 / 0x800A55D8 not read."
+  "Point handlers 0x800A5254 / 0x800A55D8: compared 2026-12-17 (mission-spec.md 7.4): the same code as m1's point routines (0x800A56A8, 0x800A56E0)."
  ],
  "src": {
   "objectives": "code",

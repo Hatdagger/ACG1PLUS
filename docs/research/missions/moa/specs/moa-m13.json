@@ -237,7 +237,7 @@
   "The drop-time sequence 0x800A409C (tables 0x800AA9C4) is a two-track camera script, decoded 2026-12-17 in drop-ship.md; which of its two triples is the camera and which its target is a guess.",
   "Drop ship timings added up from the key lengths, not watched.",
   "Init's screen rectangle record not followed.",
-  "Point handlers not read; the trucks' own route code is enemy-units / missions.md 'Routes'."
+  "Point handlers compared 2026-12-17 (mission-spec.md 7.4): the same code as m1's point routines (0x800A56A8, 0x800A56E0); the trucks' own route code is enemy-units / missions.md 'Routes'."
  ],
  "src": {
   "objectives": "code",

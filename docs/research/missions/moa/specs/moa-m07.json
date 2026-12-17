@@ -425,7 +425,7 @@
   "Init's screen rectangle record not followed. The switch's routine 0x800A39C4 is the shared lift / door toggle (same code as m16's 0x800A3818, read 2026-12-17: mission-spec.md, lift-call row).",
   "Effect 39's look at points 22 / 23 (smoke or fire) not checked in the effect code.",
   "Cutscene 0 decoded 2026-12-17 (see cutscenes): film only.",
-  "Point handlers 0x800A42B4 / 0x800A4638 not read."
+  "Point handlers 0x800A42B4 / 0x800A4638: compared 2026-12-17 (mission-spec.md 7.4): the same code as m1's point routines (0x800A56A8, 0x800A56E0). Doors, lifts and the switch are m1's code; section handler 3 is m4's breakable code."
  ],
  "src": {
   "objectives": "code",
