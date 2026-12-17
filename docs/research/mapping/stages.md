@@ -90,7 +90,15 @@ init for that type (table +0xA0 + 4 × type). Model = model table [0xA0 + type].
 | **249** | 3 per stage on most stages | **Area box**: its init (e.g. FDAT 101 `0x80090160`) installs the box handler (FDAT 101 `0x80090070`) that sets player block +0x10 bit n while the AC is inside (`battle-system.md` "Stage area boxes") `code` |
 | **248** | stages 23 (4), 29 (4), 32 (1) | **AI marker**, invisible (flags 0xC044), no init: read only by the arena AI (`0x80082DA8`, `0x800820F0`) `code` |
 | 250, 241, 247, 242, 246, 240, 245 | one or a few per stage | unknown; 250 is on every stage (object 0) |
-| 230, 40, 34 | many | scenery pieces `guess` (stage 20 has 90 of class 40; 21, 24, 34 only class 230) |
+| 230, 40, 34 | many | scenery pieces (class 40 on stage 20: live objects that blow up when walked into, most likely the trees, 2026-12-17: see below the table) (stage 20 has 90 of class 40; 21, 24, 34 only class 230) |
+
+**Stage 20's 90 class-40 pieces are live objects (sandbox, versus, 2026-12-17).** In RAM they are 52-byte records
+from `0x801D171C` (after three other stage objects at `0x801D1680`): +0x00 / +0x02 / +0x04 position, +0x14 a pointer
+(one per piece, 16 apart from `0x801BDC64`), +0x1A flags (0x20), +0x1C / +0x1E = 50 / 50, +0x20 = 0x1E09, +0x22 = 6,000.
+An AC that walks into one destroys it: an explosion with splash at the piece's position (about 1,680 AP off the HUD for
+the AC that touched it, 1,316 for an AC 1,100 away), +0x14 becomes 0 and +0x1A becomes 0xE0. The piece at
+(121, 0, 1,094) stands on the line between the two start spots, so the first AC to walk straight at the other sets it
+off (`pa-archives.md` §8c, test 380). What +0x1C … +0x22 mean (AP, blast strength) is not read from code yet.
 
 **AI markers by stage** (class 248; parameter = the byte the AI calls "kind"):
 

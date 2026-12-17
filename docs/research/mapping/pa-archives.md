@@ -355,7 +355,12 @@ trap at a fixed spot**: in a fresh match P2 walked (no boost) the whole way over
 line, losing 1,684 and thrown aside with 44 (hit from its right); P1, standing still 1,150 away at its start spot,
 lost 1,316 to the same blast (splash); P1 then walked through the spot and nothing happened. Walking P2 past its own
 mirror spot (z −1,174) and going far outside (x 9,586, z 8,770) gave nothing, so it is neither the area edge nor one
-trap per side. Which stage record places it is open (test 380).
+trap per side. **What it is (live):** one of the stage's 90 scenery pieces
+(class 40 in `stages.md`; trees going by the screenshots, video check open), the one at (121, 0, 1,094), which stands on the line between the two start
+spots. The explosion's pieces name it as their owner (pool record +0x08 = `0x801D1E38`), the blast sits at its
+position, and afterwards its record has lost its routine pointer (+0x14 = 0) and its flag byte +0x1A went 0x20 → 0xE0.
+So an AC that walks into one of these pieces destroys it, the piece blows up, and the blast hurts every AC in reach. The other 89
+do the same (that is what hit P1 in the first match, away from the line).
 
 **For Kaze "Both sides" and ACR:** the walk / boost / air / hit groups are the same for every two-legged and
 reverse-joint body, so swapping animation sets is safe as long as both sets have all 57 slots (unused ones included).
