@@ -347,35 +347,69 @@
    "code": "0x200",
    "played_by": "cut0",
    "ticks": 120,
-   "takes": []
+   "takes": [],
+   "radio": [
+    {
+     "tick": 10,
+     "line": 115
+    }
+   ],
+   "note": "Camera shots over map points and one line; takes nothing, sends no section command. An engine that skips it must show the line. read from the map file's cutscene block (FDAT 99, block 4), 2026-12-17"
   },
   {
    "n": 1,
    "code": "0x201",
    "played_by": "cut1",
    "ticks": 80,
-   "takes": []
+   "takes": [],
+   "radio": [
+    {
+     "tick": 5,
+     "line": 116
+    }
+   ],
+   "note": "Camera shots over map points and one line; takes nothing, sends no section command. An engine that skips it must show the line. read from the map file's cutscene block (FDAT 99, block 4), 2026-12-17"
   },
   {
    "n": 2,
    "code": "0x202",
    "played_by": "cut2",
    "ticks": 96,
-   "takes": []
+   "takes": [],
+   "radio": [
+    {
+     "tick": 10,
+     "line": 117
+    }
+   ],
+   "note": "Camera shots over map points and one line; takes nothing, sends no section command. An engine that skips it must show the line. read from the map file's cutscene block (FDAT 99, block 4), 2026-12-17"
   },
   {
    "n": 3,
    "code": "0x803",
    "played_by": "cut3",
    "ticks": 130,
-   "takes": []
+   "takes": [],
+   "radio": [
+    {
+     "tick": 10,
+     "line": 118
+    }
+   ],
+   "note": "Camera shots over map points and one line; takes nothing, sends no section command (the camera aims at placement 4, the boss, command 100D). An engine that skips it must show the line. read from the map file's cutscene block (FDAT 99, block 4), 2026-12-17"
   },
   {
    "n": 4,
    "played_by": null,
    "ticks": 310,
    "takes": [],
-   "note": "not played by the module (the ending after the mission, guess)"
+   "note": "not played by the module (the ending after the mission, guess). Camera shots over map points and one line; takes nothing, sends no section command (the camera aims at placement 4, the boss, command 100D). An engine that skips it must show the line. read from the map file's cutscene block (FDAT 99, block 4), 2026-12-17",
+   "radio": [
+    {
+     "tick": 215,
+     "line": 118
+    }
+   ]
   }
  ],
  "effects": [],

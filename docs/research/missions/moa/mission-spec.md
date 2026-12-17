@@ -339,6 +339,14 @@ sections they command (`1008` / `1009`), radio they show (`1004 n`). The spec li
 player start may name `"rides_lift": s`: the player stands on that lift, which a cutscene raises before the fight.
 A `ship` gimmick may carry `"steer"` (m1: the hook steers the cruiser alongside the submarine).
 
+**Commands read from the films of missions 3, 5, 6, 7, 16 and 19 (2026-12-17, by their use; the interpreter was not
+re-read):** `1009 1 s k` = section s, command k (m1's hatch and lift fit: `1009 1 57 1`, `1009 1 58 0`); `1008 1 s f` =
+section s's animation set to frame f; `1004 n` radio line n; `1001 8001 n 0` on an objects track = put the taken
+object on placement n's spot (a move `"put_at_placement": n`; m16 does this to the player); `100D 0 n dx dy dz` = a
+point at placement n plus an offset, used as the camera's target (so a placement number after `100D` is not a
+"take"); `2 8003 n 0` = a rotation key toward placement n (m6, one use, guess). Not read: `1005`, `1006`, `100C`,
+`100E`, `1000` and the bare words 0x10 to 0x17. The tick of a command = the sum of the `FFF0` waits before it.
+
 ### 3.9 Clock `code`
 `0x80090FD8(ticks, code, message)`: counts down one per engine pass while the fight runs and the player is
 alive; at 1 it shows the message and ends with the code. The HUD shows ticks × 100 ÷ 22 hundredths, so **22

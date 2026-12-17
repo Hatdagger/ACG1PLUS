@@ -358,9 +358,50 @@
    "code": "0x1200",
    "played_by": "door",
    "takes": [
-    30
+    0
    ],
-   "note": "Nine-Ball's entrance; commands not decoded"
+   "note": "Nine-Ball's entrance. It does not take placement 30 (the door step makes it before the film; 30 is only the camera's target, command 100D). It takes the PLAYER (1003 0): put on point 3 (1925, -3750, -2500) turned half round at tick 0, then at tick 120 put on placement 1's spot (1900, -3750, -4600), which is inside the room 1,900 in front of Nine-Ball (1900, -3750, -6500). Door 24 gets command 1 at tick 0 and command 2 (close) at tick 240, and sections 24 / 25 are set to frame 159 (1008). Lines 67 (tick 45) and 68 (tick 180). An engine that skips it must put the player on placement 1's spot, close door 24 behind and show lines 67 and 68; otherwise the player is left outside a shut door. read from the map file's cutscene block (FDAT 84, block 4), 2026-12-17",
+   "ticks": 280,
+   "tracks": "camera, general, objects, 3 general",
+   "radio": [
+    {
+     "tick": 45,
+     "line": 67
+    },
+    {
+     "tick": 180,
+     "line": 68
+    }
+   ],
+   "sections": [
+    {
+     "tick": 0,
+     "section": 24,
+     "cmd": 1
+    },
+    {
+     "tick": 240,
+     "section": 24,
+     "cmd": 2
+    }
+   ],
+   "moves": [
+    {
+     "tick": 0,
+     "placement": 0,
+     "put_at_point": 3,
+     "rotation": [
+      0,
+      2048,
+      0
+     ]
+    },
+    {
+     "tick": 120,
+     "placement": 0,
+     "put_at_placement": 1
+    }
+   ]
   }
  ],
  "effects": [],
@@ -376,7 +417,7 @@
   "The other intruders are optional in the code though the briefing says to destroy all; nothing tests them.",
   "Placements 9-11 and 16 are made by nothing in the module (a cutscene may; not decoded).",
   "Init's screen rectangle record and the plain switch routine 0x800A3818 not followed.",
-  "Cutscene 0's length and commands not checked (the data half lists none for this map)."
+  "Cutscene 0 read 2026-12-17 (see cutscenes). Placement 0 sits at y +10,000 (far under the map), so it is not where the player stands at the start on this map; the real start was not looked for."
  ],
  "src": {
   "objectives": "code",

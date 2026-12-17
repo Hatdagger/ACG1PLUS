@@ -394,7 +394,15 @@
     12
    ],
    "hook": "0x800A4788",
-   "hook_does": "placement 12's object +0x118 += 2 a tick, up to 500"
+   "hook_does": "placement 12's object +0x118 += 2 a tick, up to 500",
+   "moves": [
+    {
+     "tick": 120,
+     "placement": 12,
+     "note": "17 keys with plain coordinates: from (-3750, 0, -3750) straight up to y -1000 by tick 234 (turning), then along z to 4350 by tick 403"
+    }
+   ],
+   "note": "film only (the mission fails after it): placement 12 lifts off and flies away. No radio, no section command. read from the map file's cutscene block (FDAT 39, block 4), 2026-12-17"
   }
  ],
  "effects": [],

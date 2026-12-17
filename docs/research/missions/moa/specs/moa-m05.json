@@ -374,7 +374,31 @@
    "takes": [
     5
    ],
-   "note": "plain call (code 0, no hook). Commands not decoded; the lift 181 and doors 182 / 183 at Stalker's spot are likely what it moves"
+   "note": "plain call (code 0, no hook). Takes placement 5 (Stalker) at tick 1. At tick 30 it opens doors 182 and 183 (command 1) and starts lift 181 (command 0, as m1's lift 58): Stalker comes up on the lift. Line 99 at tick 60. Two camera shots (points 12 and 11, 100 ticks each). An engine that skips it must make Stalker, send the three section commands and show line 99. read from the map file's cutscene block (FDAT 29, block 4), 2026-12-17",
+   "tracks": "camera, 5 general",
+   "radio": [
+    {
+     "tick": 60,
+     "line": 99
+    }
+   ],
+   "sections": [
+    {
+     "tick": 30,
+     "section": 182,
+     "cmd": 1
+    },
+    {
+     "tick": 30,
+     "section": 183,
+     "cmd": 1
+    },
+    {
+     "tick": 30,
+     "section": 181,
+     "cmd": 0
+    }
+   ]
   }
  ],
  "effects": [],

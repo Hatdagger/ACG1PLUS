@@ -451,7 +451,14 @@
    "ticks": 220,
    "takes": [
     0
-   ]
+   ],
+   "radio": [
+    {
+     "tick": 20,
+     "line": 100
+    }
+   ],
+   "note": "takes the player (1003 0) only for the camera to aim at; no move, no section command. Line 100 at tick 20. read from the map file's cutscene block (FDAT 34, block 4), 2026-12-17"
   },
   {
    "n": 1,
@@ -460,7 +467,7 @@
    "ticks": 600,
    "takes": [],
    "hook": "0x800A5F3C",
-   "note": "hook not read"
+   "note": "hook not read. The cutscene itself is one camera track with flag commands only: no takes, no radio, no section command. read from the map file's cutscene block (FDAT 34, block 4), 2026-12-17"
   },
   {
    "n": 2,
@@ -469,7 +476,39 @@
    "ticks": 200,
    "takes": [
     4
-   ]
+   ],
+   "radio": [
+    {
+     "tick": 60,
+     "line": 35
+    }
+   ],
+   "sections": [
+    {
+     "tick": 0,
+     "section": 91,
+     "cmd": 1
+    },
+    {
+     "tick": 40,
+     "section": 132,
+     "cmd": 2
+    }
+   ],
+   "moves": [
+    {
+     "tick": 5,
+     "placement": 4,
+     "anim": 2,
+     "key_to_point": 6
+    },
+    {
+     "tick": 45,
+     "placement": 4,
+     "anim": 0
+    }
+   ],
+   "note": "Barrel (placement 4) walks toward point 6 from tick 5 (animation 2) and stands from tick 45 (animation 0). Section 91 gets command 1 at tick 0; deck door 132 gets command 2 at tick 40 and sections 132 / 133 are set to frame 161 (1008). Line 35 at tick 60. read from the map file's cutscene block (FDAT 34, block 4), 2026-12-17"
   },
   {
    "n": 3,
@@ -481,7 +520,44 @@
     6
    ],
    "hook": "0x800A6174",
-   "note": "hook not read (the large MT rising, going by the outline)"
+   "note": "hook not read (water splashes, going by Armored-CoreR's reading of 0x800A5F5C). The large MT (placement 6) walks under water from point 10 to 11, leaps to 12 and lands on the deck at point 13 turned half round; an engine that skips it leaves it on point 13. Line 36 at tick 0. Same steps as Armored-CoreR docs/research/gen1-stages.md \"Mission script\" (read there 2026-11-24), here with ticks. read from the map file's cutscene block (FDAT 34, block 4), 2026-12-17",
+   "radio": [
+    {
+     "tick": 0,
+     "line": 36
+    }
+   ],
+   "moves": [
+    {
+     "tick": 40,
+     "placement": 0,
+     "note": "rotation key toward placement 6 (2 8003 6 0): the player turns to face the large MT; operand 8003 read by its use only"
+    },
+    {
+     "tick": 50,
+     "placement": 6,
+     "put_at_point": 10,
+     "anim": 26,
+     "key_to_point": 11
+    },
+    {
+     "tick": 110,
+     "placement": 6,
+     "anim": 29,
+     "key_to_point": 12
+    },
+    {
+     "tick": 144,
+     "placement": 6,
+     "put_at_point": 13,
+     "rotation": [
+      0,
+      2048,
+      0
+     ],
+     "anim": 27
+    }
+   ]
   },
   {
    "n": 4,
@@ -490,7 +566,13 @@
    "ticks": 350,
    "takes": [],
    "hook": "0x800A63FC",
-   "note": "hook not read"
+   "note": "hook not read. Camera only (points 23 / 24 from tick 160). Line 153 comes from the film at tick 200, which is why the ending's code shows none: an engine that skips it must show 153. read from the map file's cutscene block (FDAT 34, block 4), 2026-12-17",
+   "radio": [
+    {
+     "tick": 200,
+     "line": 153
+    }
+   ]
   }
  ],
  "effects": [],
