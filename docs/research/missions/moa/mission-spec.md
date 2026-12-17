@@ -347,12 +347,12 @@ bare words 0x10 to 0x17 seen in tracks are flags (bits 16 to 23) with no argumen
 |---|---|---|
 | `0` / `2` | 3 | position / rotation key (`8000 n 0` = toward map point n; `8001 n 0` = placement n's spot; plain x y z otherwise) |
 | `8` / `9` | 3 | set the taken object's animation (`0x80054AC8`) |
-| `A` | not settled | a second animation form (the code reads a byte to object +0x6D and words to +0x84, +0x7E, +0x80, +0x82, but m17's track has only `A 3 FF` before its end word) |
+| `A` | 6 by the code | a second animation form: one word whose place in the track is kept, a byte to object +0x6D, words to +0x84, +0x7E, +0x80, +0x82. **Quirk:** the three films that use it (m0 has `18 FFFF` instead, m14, m17) write only `A n FF FFFF` as the last thing in the track, with no end word after it, so by the code the reader takes the next track's first words as the remaining arguments. A decoder should stop a track at `A n FF FFFF` |
 | `B` | 0 | clears flag bits 8 and 9, calls `0x80091CA0` |
 | `C`, `D` | 3 | further keys (kept at track +0x1E / +0x24; meaning not read) |
 | `E` | 7 | a sound (first argument the sound number: `E B5 …` = 181, the ship engine) |
 | `F` | 1 + 2n | n, then n pairs (not read) |
-| `18` | 1 | object +0x84 = argument, +0x7E…+0x82 cleared (m0's last use has `FFFF` as the argument with no end word after it) |
+| `18` | 1 | object +0x84 = argument, +0x7E…+0x82 cleared. m0's last use is `18 FFFF` at the very end of its track with no end word after it (same quirk as `A`): stop there |
 | `1000 n` | 1 | the track's subject = record n of the 36-byte table at `0x801F8E8C` (camera tracks start with `1000 1`) |
 | `1001` / `1002` | 3 | put at a spot / set rotation at once (same operands as the keys) |
 | `1003 n` | 1 | take placement n (make its object if needed) |
