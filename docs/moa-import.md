@@ -75,6 +75,8 @@ The game looks in `RecompData/content/moa/` (or `$ACG1PLUS_CONTENT_DIR/moa/`). L
   table's pairing was wrong (`FIELD_FIX`, each with the routine pair that proves it).
 - **Which register holds an object** comes from `tools/mapping/missions/moa_mission_types.py`; spots it can't
   decide are settled by hand in its `HAND` table.
+- **Addresses inside an object** (`addiu` on an object register) move like the field at that offset; accesses
+  through a pointer into the middle of a pool object are re-based the same way (both 2026-12-17, see mission 13).
 - **Player block:** MoA's sits 8 bytes earlier from +0x8 on. Its first 8 bytes are four 16-bit pad words; Phantasma
   has four 32-bit ones there (same routine on both engines), so those offsets double and the load or store widens.
 - **Code nothing points at** is left as it is (it never runs); the report counts it.
@@ -126,11 +128,27 @@ treated as never run and left unconverted. Now the live-code walk follows switch
 and case labels that open with a load), and the type pass carries the registers into each case. m13 has no
 unconverted field spots left (was 54); m0 / m15 still convert.
 
-**Open (m13):** the four MTs the drop ships carry are let go near z -15,500 to -17,500, fall, and are removed the
-moment they touch the ground (object slot cleared about a second after release). Seen the same before the
-switch-table fix, so it is not from it. Next to read: what removes them on landing (the MT state routine
-0x800A35A8 reads the on-ground flag +0x36 bit 0x10, then switches on state +0x45 = PP +0x3C), and the drop
-ship's let-go keys (`research/missions/moa/drop-ship.md`).
+**Fixed (m13, 2026-12-17): the four MTs vanished.** They were not dropped by ships (the earlier note here
+guessed that): they stand on the ground at placements 7-10, and from the moment they woke up they slid off the map
+in a straight line at a steady speed, through the air or under the ground, until the engine removed them. Cause,
+found by watching what wrote their position in the sandbox: the converter moved object fields only in loads and
+stores. When the code takes the **address** of something inside an object (`addiu a0, s0, 0x6C`, the animation
+block handed to an engine routine), the offset stayed MoA's, so Phantasma's mover was given a block 8 bytes into
+the real one and stepped the MT with whatever numbers sat there. Two new rules, for every mission:
+
+- **Addresses inside an object move like the field at that offset** (+0x6C → +0x64, +0xD4 → +0xCC; +0x8 and
+  +0x10 stay). The type pass now also notes the register's type at such an `addiu`. m13: 33 spots, m0: 3, m15: 3.
+- **A pointer into the middle of a pool object kept in a register** (m13 `0x800A4DE4`: slot 1 + 0x5C, then
+  `lhu -0x26` for the object's +0x36 inside a loop): the old pass moved the pointer to Phantasma's +0x54 but left
+  the offsets read through it, so the loop read the wrong fields. Now each access through such a register gets
+  the offset from Phantasma's place of the pointer to Phantasma's place of its own field. m13: 5 spots (its point
+  handler that tells units inside a box to react), m15: 5.
+
+**Sandbox run after the fix:** the MTs walk on the ground (their height follows the floor), turn, close in on
+the player's landing spot during the drop, shoot (the player's AP falls), take damage (one shot from 4000 to 0)
+and blow up and are removed the normal way. The drop ship's hatch animation now gets its real block too. m15
+(the big ship, lock-on, firing) and m0 (tunnel, enemies lock on and attack) re-run with their changed spots: no
+crash. Screens: project files `moa-import/moa-m13-mts-attack.png`, `moa-m13-mt-destroyed.png`.
 
 **Not checked:** killing all trucks (the win path) and the gunship; that the AP-level routine's result shows on
 screen (it feeds an object field the mission reads later); speed with the background compiler.
