@@ -15,6 +15,8 @@
  *
  * The AC1 test switch (content/ac1/test-slot.txt, made by `ac1import.py --test-slot N`): every Phantasma mission
  * started from the menu (not the garage test, 19) runs AC1 slot N instead, until AC1 has its own mission list. Remove the file to stop.
+ * The Master of Arena test switch works the same way (content/moa/test-mission.txt, `moaimport.py --test-mission N`:
+ * MoA mission N = engine number 20 + N); if both are on, the AC1 one wins.
  *
  * Project Phantasma USA addresses; every hook checks its code words first. Stands aside during netplay.
  */
@@ -40,6 +42,7 @@
 
 static const struct { uint8_t from, to; } s_chain[] = {
     { 98, 99 },   /* AC1 "Destroy Floating Mines" -> "Destruction of Ravens" */
+    { 38, 39 },   /* Master of Arena "Enter Factory" -> "Final Mission" (MoA's own 18 -> 19 chain) */
 };
 
 static int chain_next(uint32_t n)
@@ -77,10 +80,14 @@ static int startup(struct CPUState* cpu)
         psx_mod_write_byte(ACG_PP_NEXT_MISSION, (uint8_t)to);
         return 0;
     }
-    const int slot = acg_free_play_active() ? -1 : acg_ac1_test_slot();   /* MISSION SELECT plays what was picked */
-    if (slot >= 0 && acg_mission_source(next) == ACG_SRC_PHANTASMA && next != 19) {   /* 19 = garage test */
-        fprintf(stderr, "[acg missions] test switch: Phantasma mission %u -> AC1 slot %d\n", next, slot);
-        psx_mod_write_byte(ACG_PP_NEXT_MISSION, (uint8_t)(ACG_AC1_FIRST + (uint32_t)slot));
+    const int free_play = acg_free_play_active();   /* MISSION SELECT plays what was picked */
+    const int slot = free_play ? -1 : acg_ac1_test_slot();
+    const int moa = (!free_play && slot < 0) ? acg_moa_test_mission() : -1;     /* the AC1 switch wins if both are on */
+    if ((slot >= 0 || moa >= 0) && acg_mission_source(next) == ACG_SRC_PHANTASMA && next != 19) {   /* 19 = garage test */
+        const uint32_t to = slot >= 0 ? ACG_AC1_FIRST + (uint32_t)slot : ACG_MOA_FIRST + (uint32_t)moa;
+        fprintf(stderr, "[acg missions] test switch: Phantasma mission %u -> %s %d\n", next,
+                slot >= 0 ? "AC1 slot" : "MoA mission", slot >= 0 ? slot : moa);
+        psx_mod_write_byte(ACG_PP_NEXT_MISSION, (uint8_t)to);
     }
     return 0;   /* the start-up runs as usual, with the new number */
 }

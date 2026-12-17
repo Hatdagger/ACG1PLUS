@@ -23,7 +23,8 @@ import moa_mission_refs as R
 
 CALLER_SAVED = {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 24, 25, 31, 1}
 # MoA-US FDAT 207 engine routines whose return value type we know (missions.md)
-RET = {0x8007EA24: 'OBJ', 0x8007ECEC: 'OBJ', 0x8007EACC: 'OBJ', 0x80077D28: 'CTL', 0x8007927C: 'CTL'}
+RET = {0x8007EA24: 'OBJ', 0x8007ECEC: 'OBJ', 0x8007EACC: 'OBJ', 0x80077D28: 'CTL', 0x8007927C: 'CTL',
+       0x8008CA14: 'FX', 0x8008D0C4: 'FX', 0x8008D914: 'FX'}   # spawn smoke puff: its effect record (m15 0x800A24AC sets +0x10, +0x16, +0xBE..+0xC2)
 CUR_OBJ = 0x801EA9CC
 POOL = (0x801E7248, 0x801E7248 + 16 * 376)
 SEC = (0x801CFAB0, 0x801CFAB0 + 512 * 64)
@@ -36,6 +37,28 @@ def s16(x): return x - 0x10000 if x & 0x8000 else x
 def is_delay(w):
     op = w >> 26; fn = w & 63; rt = (w >> 16) & 31
     return op in (2, 3, 4, 5, 6, 7, 20, 21, 22, 23) or (op == 0 and fn in (8, 9)) or (op == 1 and rt in (0, 1, 16, 17))
+
+def switch_cases(m, a, w, code):
+    """jr through a jump table (lui/addiu base, sll, addu, lw, jr r): the case labels, which go on with the
+    registers as they are at the jr. Found by the base pair in the 10 words before the jr; entries are taken
+    while they land on walked code. jr ra and anything else gives no successors."""
+    if (w >> 21) & 31 == 31:
+        return []
+    hi = {}
+    for b in range(a - 40, a, 4):
+        if not m.inside(b):
+            continue
+        x = m.word(b)
+        if x >> 26 == 15:
+            hi[(x >> 16) & 31] = (x & 0xFFFF) << 16
+        elif x >> 26 == 9 and (x >> 21) & 31 in hi:
+            t = (hi[(x >> 21) & 31] + s16(x & 0xFFFF)) & 0xFFFFFFFF
+            if m.inside(t) and t not in code:
+                out = []
+                while m.inside(t) and t not in code and m.word(t) in code:
+                    out.append(m.word(t)); t += 4
+                return out
+    return []
 
 def run_func(m, entry, argt, code):
     """dataflow over one routine. argt = dict reg->type at entry. Returns base type per memory op,
@@ -61,7 +84,7 @@ def run_func(m, entry, argt, code):
             elif op == 0 and fn == 9:
                 for r in CALLER_SAVED: st.pop(r, None); st.pop(('hi', r), None); st.pop(('fn', r), None); st.pop(('k', r), None)
                 nxt = [a + 8]
-            elif op == 0 and fn == 8: nxt = []
+            elif op == 0 and fn == 8: nxt = switch_cases(m, a, w, code)
             elif op == 2: nxt = [((w & 0x3FFFFFF) << 2) | (a & 0xF0000000)]
             else:
                 t = a + 4 + 4 * s16(w & 0xFFFF)
@@ -167,6 +190,9 @@ def analyse(m, code):
     for a in code:
         if (m.word(a) >> 16) == 0x27BD and (m.word(a) & 0x8000) and a not in entry:
             entry[a] = {}
+    for (mn, f), (role, _why) in ROOTS.items():
+        if mn == getattr(m, 'mission', None) or mn is None:
+            if m.inside(f) and f in code: entry.setdefault(f, {})[4] = role
     fixed = {k: dict(v) for k, v in entry.items()}
     bases = {}
     for it in range(6):
@@ -175,7 +201,8 @@ def analyse(m, code):
         for f, args in entry.items():
             b, calls, cbs = run_func(m, f, args, code)
             for a, t in b.items():
-                if a in bases and bases[a] != t: bases[a] = 'MIX'
+                if t is None: continue          # an entry that doesn't know the register says nothing
+                if bases.get(a) is not None and bases[a] != t: bases[a] = 'MIX'
                 else: bases[a] = t
             for t, lst in calls.items():
                 if isinstance(t, tuple): cbroles[t[1]].add('OBJ'); continue
@@ -185,7 +212,9 @@ def analyse(m, code):
                 if role == 'CTLOWNER': role = args.get(4) if args.get(4) in ('SEC', 'PT') else 'SEC'
                 cbroles[fn].add(role)
         new = {}
-        for f in entry:
+        # a routine that only shows up as a callback (stored into a slot) or a call target starts an entry too,
+        # also when it opens with argument spills instead of 'addiu sp'
+        for f in sorted(set(entry) | {f for f in cbroles if m.inside(f) and f in code}):
             args = dict(fixed.get(f, {}))
             if f in callargs:
                 for r in (4, 5, 6, 7):
@@ -197,6 +226,31 @@ def analyse(m, code):
         entry = new
     return bases
 
+# Routines whose first argument the dataflow pass can't see, read by hand: (mission or None, routine): (a0 type, why).
+ROOTS = {
+    (13, 0x800A1CD8): ('OBJ', 'stored by the m13 helper 0x800A1714 (a0 = object) through engine 0x8007C104, which '
+                              'calls it with the object; callers 0x800A21C0 / 0x800A2BCC pass it as the 6th argument'),
+    (12, 0x800A1820): ('OBJ', 'MT step routine (enemy type): stored at 0x800A1B50 and handed to the engine mover with the '
+                              'object; the engine calls it with a0 = the object (seen running from PP 0x80076748)'),
+    (12, 0x800A2908): ('OBJ', 'the same step routine for the allied MTs (stored at 0x800A2C38, same engine caller)'),
+    (12, 0x800A1988): ('OBJ', 'called with a0 = s0 = the object from the enemy MT code (0x800A1BD0, 0x800A1D7C, ...)'),
+    (12, 0x800A1AA0): ('OBJ', 'called with a0 = the object from the enemy MT per-tick routine (0x800A1C94, ...)'),
+    (12, 0x800A1C24): ('OBJ', 'enemy MT per-tick routine: the type handler 0x800A263C stores it in the object +0x58 slot'),
+    (12, 0x800A229C): ('OBJ', 'the +0x5C slot routine 0x800A2290 set by the type handler runs into it; called with a0 = the object (0x800A26B8)'),
+    (12, 0x800A2A70): ('OBJ', 'allied MT copy of 0x800A1988'),
+    (12, 0x800A2B88): ('OBJ', 'allied MT copy of 0x800A1AA0'),
+    (12, 0x800A2D0C): ('OBJ', 'allied MT per-tick routine: the type handler 0x800A3724 stores it in +0x58'),
+    (12, 0x800A3384): ('OBJ', 'allied MT copy of 0x800A229C'),
+    (13, 0x800A2D14): ('OBJ', 'handed to the engine mover 0x8007CEBC with the object (as m0 0x800A16E4)'),
+    (13, 0x800A35A8): ('OBJ', 'MT per-tick routine: stored in object +0x58 at 0x800A3FE0 (s0 = the object being set up)'),
+    (13, 0x800A3C14): ('OBJ', 'MT routine stored in object +0x5C at 0x800A3FEC (same object); its first call is the '
+                              'target picker 0x8007931C with a0 untouched'),
+    (13, 0x800A31A4): ('OBJ', 'MT step: its address is handed out at 0x800A34CC inside 0x800A35A8\'s switch, as m0 '
+                              '0x800A16E4 / m12; opens with engine 0x8007BBAC(a0) and reads +0x6C / +0x8 of a0'),
+    (13, 0x800A330C): ('OBJ', 'called from 0x800A35A8\'s switch (0x800A3554 ..) with a0 = s0 = the object'),
+    (13, 0x800A3424): ('OBJ', 'called from 0x800A35A8\'s switch (0x800A3618 ..) with a0 = s0 = the object'),
+}
+
 # Sites the dataflow pass can't decide, settled by reading the code by hand (mission, address): (type, why).
 # FX = an effect record, ABS = a fixed engine address (pair it like a global).
 # MSG = a message-box record (MoA ring 0x800AE5D8, not a mission object: its offsets don't move).
@@ -207,6 +261,7 @@ HAND = {
     (0, 0x800A1C7C): ('OBJ', 'a0 just went to the target picker 0x8007931C; +0x4A is the think byte'),
     (0, 0x800A275C): ('SEC', 'controller +0x38 = its map section record (copied into controller +0x1C..+0x27 next to it)'),
     (0, 0x800A27C0): ('SEC', 'same: controller +0x38 record'),
+    (0, 0x800A3048): ('MSG', 'message ring 0x800AE5D8 +0xB0 = the message offset table (u16 per message, engine 0x80058B1C = PP 0x80050ED0 same); +0x13E is message 159, MoA numbering is kept by the common file'),
     (0, 0x800A304C): ('MSG', 'message box ring 0x800AE5D8 +0xA4 = box on screen, +0x10 its text (engine-routines.md)'),
     (15, 0x800A19F4): ('OBJ', 'a0 just went to the target picker 0x8007931C (message-style routine 0x800A19CC)'),
     (15, 0x800A1A04): ('OBJ', 'same base as 0x800A19F4'),
@@ -217,6 +272,35 @@ HAND = {
     (15, 0x800A1858): ('ABS', 'base is 0x801CFAB0 + 0x10000: the engine global 0x801DFAC0, not a field (globals.tsv: PP 0x801D4338, low)'),
     (15, 0x800A2058): ('ABS', 'same global as 0x800A1858'),
     (15, 0x800A24B8): ('FX', 'the record 0x8008CA14 (spawn smoke puff) returns, not a mission object'),
+    (13, 0x800A4214): ('TYPEPLC', 't5 = object-type block 0x801E65E8 (set at 0x800A40B8), plus point byte * 44: '
+                                  '+0x161 = placement record +1 (its object slot); the pool t6 = t5 + 0xC60 follows'),
+    (13, 0x800A3370): ('OBJ', 'switch case of 0x800A330C (table at 0x800A0F38): s0 = a0 = the object, set at entry'),
+    (13, 0x800A3400): ('OBJ', 'same switch as 0x800A3370'),
+    (13, 0x800A3404): ('OBJ', 'same switch as 0x800A3370'),
+    (13, 0x800A340C): ('OBJ', 'same switch as 0x800A3370'),
+    (13, 0x800A372C): ('OBJ', 'switch case of 0x800A35A8: s0 = a0 = the object, set at entry'),
+    (13, 0x800A3CFC): ('OBJ', 'switch case of 0x800A3C14: s0 = a0 = the object, set at 0x800A3C28'),
+    # m2 (2026-12-17)
+    (2, 0x800A1628): ('OBJ', 'routine 0x800A1608: a0 (kept in s1) just went to the engine 0x8007BA94 (PP 0x80073BE8); '
+                             'the same base has +0x6C/+0x8 to the animation step 0x80055190, +0x58 per-tick slot, '
+                             '+0x4A think byte, +0xD4 speed (as m0 0x800A1870)'),
+    (2, 0x800A1794): ('OBJ', 'same base as 0x800A1628: +0x58 per-tick slot, called with a0 = the object'),
+    (2, 0x800A17A4): ('OBJ', 'same base as 0x800A1628: +0x4A think byte passed to the per-tick slot'),
+    (2, 0x800A2F88): ('ABS', 'base is the point-class array 0x801E46D8 + index x 52: +0x306 = event point +6 in the '
+                             'point array 0x801E49D8 (block +0x300). PP keeps the same gap (0x801D8F50 / 0x801D9250) '
+                             'and the same 52-byte points, so the offset stays'),
+    (2, 0x800A324C): ('ABS', 'base is the boot-program byte table 0x80036FEC + index: +0x100 is its second half. '
+                             'globals.tsv pairs both 0x80036FEC and 0x800370EC high with the same 0x100 gap on PP'),
+    (2, 0x800A3994): ('TYPEPLC', 'a3 = object-type block 0x801E65E8, + index x 44 + 0x174 = placement +0x14 '
+                                 '(placement records start at block +0x160 on MoA, +0x580 on PP: moa_code.py)'),
+    (2, 0x800A39A4): ('TYPEPLC', 'same store as 0x800A3994'),
+    (2, 0x800A3A70): ('MSG', 'message ring 0x800AE5D8 +0xB0 = message offset table; +0x13E is message 159 (as m0 0x800A3048)'),
+    (2, 0x800A3AF4): ('MSG', 'same as 0x800A3A70'),
+    # m12 (2026-12-17)
+    (12, 0x800A28C8): ('OBJ', 'routine 0x800A2718: a0 (s2) is compared with every pool object (skips itself) and its '
+                              '+8/+0xC position is read; the nearest object is stored at +0x50 (target slot)'),
+    (12, 0x800A417C): ('ABS', 'same point-class base + index x 52 + 0x306 read as m2 0x800A2F88'),
+    (12, 0x800A4440): ('ABS', 'same boot-program byte table 0x80036FEC +0x100 as m2 0x800A324C'),
 }
 
 def main():
@@ -228,13 +312,14 @@ def main():
     tot = collections.Counter()
     for n in map(int, a.mods.split(',')):
         m = R.Mod(open(os.path.join(a.work, 'ma-disc/unpacked/GG/COM/FDAT/%03d.bin' % (5 * n)), 'rb').read())
+        m.mission = n
         dead = set(); code = R.descend(m, dead); live = code - dead
         bases = analyse(m, code)
         c = collections.Counter(); unk = []
         for ad in sorted(live):
             w = m.word(ad); op = w >> 26; rs = (w >> 21) & 31; im = w & 0xFFFF
             if op in R.LOADSTORE and rs not in (0, 28, 29) and im < 0x400 and (im in moved or 0x3A <= im <= 0x42):
-                t = bases.get(ad) or HAND.get((n, ad), ('unknown',))[0]
+                t = HAND.get((n, ad), (None,))[0] or bases.get(ad) or 'unknown'
                 if isinstance(t, tuple): t = 'ABS'
                 c[t] += 1
                 if t in ('unknown', 'MIX'): unk.append(ad)
