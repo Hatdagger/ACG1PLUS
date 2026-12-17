@@ -337,7 +337,9 @@ half; the "takes" list is a plain word scan, so treat it as a hint).
 An engine may **skip** cutscenes, but it must still do what they change: objects they take (made / moved),
 sections they command (`1008` / `1009`), radio they show (`1004 n`). The spec lists those per cutscene where read:
 `"radio": [{"tick": t, "line": n}]` and `"sections": [{"tick": t, "section": s, "cmd": k}]` (chat 4g, m1). A
-player start may name `"rides_lift": s`: the player stands on that lift, which a cutscene raises before the fight.
+player start may name `"rides_lift": s`: the player stands on that lift, which a cutscene raises before the fight. m6 has the
+same with a platform that travels: `"rides_section": 151`, with the platform's move records under its gimmick
+(`records`: velocity, change of velocity a tick and ticks per key).
 A `ship` gimmick may carry `"steer"` (m1: the hook steers the cruiser alongside the submarine).
 
 **Command table (interpreter `0x80091D88`, MoA FDAT 207 + 0x40FB0, read 2026-12-17; counts are the u16 words
