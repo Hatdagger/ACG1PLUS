@@ -103,7 +103,7 @@ Fields read on PP itself (`code`):
 | +0x208 … +0x21E | u16 | Movement values scaled in at match start (`0x8007AFD0`, same formulas as MoA: rise, boost, turn, friction) | +0x200 … +0x216 |
 | +0x220 | u16 | Missile cursor rest pitch (copied to the AC on a non-locking shot) | +0x218 |
 | +0x254 | u16 | "HIT" blink, 40 when this player lands a hit | +0x24C |
-| +0x256 | u16 | **Hit warning timer**: 40 on a hit, −1 a frame in the HUD's gauge routine (`0x8004EFFC`…`0x8004F058`), which draws an extra HUD piece (`0x8005D924`, records `0x80087570` / `0x80087564` / `0x800875E4`) on frames where (timer ÷ 4) & 3 ≠ 0: a blink for about 2 s. What the piece looks like: test 352 (night run 2026-12-06) | +0x24E |
+| +0x256 | u16 | **Hit warning timer**: 40 on a hit, −1 a frame in the HUD's gauge routine (`0x8004EFFC`…`0x8004F058`), which draws an extra HUD piece (`0x8005D924`, records `0x80087570` / `0x80087564` / `0x800875E4`) on frames where (timer ÷ 4) & 3 ≠ 0: a blink for about 2 s. The piece is a red **DAMAGED** bar at the right of the sight (test 352, run live 2026-12-17) | +0x24E |
 | +0x258 … +0x39B | 324 | **Compiled stat block** — Lane 5's. Readers named in this file | +0x250 … +0x393 |
 | +0x25D | u8 | VS stage choice (compiled +5) | +0x255 |
 | +0x27A / +0x27B | u8 | Shell / energy **damage factor** (×/64) | +0x272 / +0x273 |

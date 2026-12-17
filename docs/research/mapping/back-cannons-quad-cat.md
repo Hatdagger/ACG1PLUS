@@ -109,7 +109,7 @@ Called each step while a cannon is the selected weapon (weapon handler `0x8007AC
    (fire interval). The cooldown only counts down while no layer plays (`0x80079FA4`).
 8. **Two-legged kneel / stand** (`0x80079E88`–`0x80079F70`): with no kneel yet, a **fresh** fire press that isn't in
    the air (0xC0) or moving (0xB0) sets player block +0x1A = aim table + 42 (= animation 45 / 46), stops the AC
-   (+0x18…+0x1C = 0) and sets state 0x22 ("fresh" = held in pad word +0x08, not in +0x0C `?`). Until it kneels, the
+   (+0x18…+0x1C = 0) and sets state 0x22 ("fresh" = held in pad word +0x08, not in +0x0C, which is the step before: live 2026-12-17, `pa-archives.md` §8c). Until it kneels, the
    lock target (player block +0x84) is cleared every step (the store sits in a branch delay slot, `0x80079F14`). Kneeling, any move / boost input
    (+0x2A0, +0x296, +0x298, +0x2A6, +0x2AA) stands it up (state 0x23). None of this runs for quads or cats.
 

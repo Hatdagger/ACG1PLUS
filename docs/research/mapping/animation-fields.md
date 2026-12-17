@@ -25,7 +25,7 @@ Spawn init (missions engine `0x800769D4`–`0x80076A28`): +0x64 = 0, +0x6E = 0, 
 ## Pose routine copies (same first 24 bytes)
 | FDAT | Engine | Pose routine | Callers |
 |---|---|---|---|
-| 202 | missions (AC TEST too `?`) | `0x80052C44` | `0x8005B81C`, **`0x8005F384`** (player), `0x8005F654`, `0x8005F8B8` |
+| 202 | missions (AC TEST too: live check A3 below) | `0x80052C44` | `0x8005B81C`, **`0x8005F384`** (player), `0x8005F654`, `0x8005F8B8` |
 | 203 | not named | `0x80052910` | |
 | 204 | VS | `0x80051B44` | `0x8005A83C`, `0x8005F998`, `0x8007B2C0` |
 | 205 | arena | `0x80053CC4` | |
