@@ -306,6 +306,9 @@ the controller's word swapped (D-pad in the high byte). Player block +0x00 / +0x
 +0x04 / +0x0C **the step before** (live: +0x04 / +0x0C follow one step late on press and on release), so "in +0x08
 and not in +0x0C" is a fresh press.
 
+Kit B's pad routine (`0x8007E8C0`, four-legged and caterpillar bodies) reads the same masks for the same states
+(1–10, 0x40–0x4B; `code`), so left and right are the same there. It has no boost states. Not run live.
+
 **361, walking.** Each direction held about 1.5 s: state, start animation, loop animation after about 0.45 s.
 
 | Held | State | Start → loop | Moved (AC facing −z; x, z) |
