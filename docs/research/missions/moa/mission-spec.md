@@ -558,6 +558,33 @@ Disc locations: mission m's module is `FDAT.T` entry 5m, file offset = address �
 | `all_destroyed_except`, `placement_below_y` | m6 | §2.3 (hook `0x800A65BC`, `0x800A686C`) | the spec | none |
 | `show_sections`, `extra_models`, `screen_flash` | m3 | the cannon sequence's look: the module's own routines draw model slots 72-74 from the map's extra chunk (§6; `0x800A44D8`, `0x800A4694`) | the spec's `effects` rules | measured 2026-12-17 from the map file's front block (FDAT 19): **72 and 74 are the same six-sided tube**, 1,342 wide, 1,600 high and 6,000 long (from z 0 back to -6,000; 12 points, 6 side faces), differing only in which part of the texture they show: the beam, in two looks. **73 is a ball of radius 1,000** (62 points, 72 faces): the blast at the muzzle or the hit. Their textures were not looked at |
 
+### 7.4 The seven missions' door, lift, switch and point routines are the played missions' code (2026-12-17)
+
+Each handler a module names (set-up routine, then the message / step routines it installs) was compared with the
+13 modules ACR already plays: same instructions in a row from the routine's start, with call targets and address
+halves masked (so it is "the same code built at another address", not a byte compare; the count is where the run
+of equal instructions ends, often the routine's end).
+
+| Mission | Handler | Routine | Same as | Equal for |
+|---|---|---|---|---|
+| m5, m7, m16, m19 | section 0 (door) | `0x800A36E8`, `0x800A38BC`, `0x800A2DA4`, `0x800A641C` | m1 `0x800A43C8` | 373 instructions |
+| m5, m7, m16, m19 | section 1 (lift): installs two routines | m5 `0x800A3890` / `0x800A3980`, m7 `0x800A3A64` / `0x800A3B54`, m16 `0x800A2F4C` / `0x800A303C`, m19 `0x800A65C4` / `0x800A66B4` | m1 `0x800A4570` / `0x800A4660` | 267 / 207 |
+| m7, m16 | section 2 (switch): installs | m7 `0x800A3ADC`, m16 `0x800A2FC4` | m1 `0x800A45E8` | 237 |
+| m16 | section 3 (breakable): installs | `0x800A3474` | m1 `0x800A51B8` (the hull pieces' hit handler) | 58 |
+| m6 | section 0: installs two | `0x800A3FDC` / `0x800A44A0` | m14 `0x800A1628` / `0x800A1AEC` | 462 / 157 |
+| m6 | section 1 (the transport, section 151) | `0x800A4CA8` | m1 `0x800A4F34` (m1's ship mover: the cruiser) | 219 |
+| m6, m7 | m6 section 2, m7 section 3 | `0x800A513C`, `0x800A419C` | m4 `0x800A2D3C` | 172 |
+| m3, m5, m6, m13 | sound-box point handler | m3 `0x800A3CB4`, m5 `0x800A3D9C`, m6 `0x800A5254`, m13 `0x800A4B50` | m1 `0x800A56A8` | 102 |
+| m7 | point 1 | `0x800A42B4` | m1 `0x800A56A8` | 239 |
+| m3, m5, m6, m7, m13 | area-box point handler: installs | m3 `0x800A3CEC`, m5 `0x800A3DD4`, m6 `0x800A528C`, m7 `0x800A42EC`, m13 `0x800A4B88` | m1 `0x800A56E0` | 88 (m7: 225) |
+| m3 | point 1: installs two | `0x800A3AA8` / `0x800A3B04` | m2 `0x800A32DC` / `0x800A3338` | 75 / 52 |
+| m3 | section 0 (the bomb spots): installs | `0x800A39B4` | nothing in the played missions | its own code |
+
+So for doors, lifts, switches, breakables and the sound and area boxes the seven need nothing new: they are the
+routines ACR's runner already stands in for on m1, m2, m4 and m14. Two things stand out. **m6's transport runs on
+m1's ship mover** (the cruiser's code) with its own two key records (spec m6, gimmick 151). **m3's bomb-spot
+section handler is the only routine with no twin** in the played missions.
+
 ### 7.3 What the recomp's converted runs add (2026-12-17)
 
 Missions 13, 12, 2, 1, 0 and 15 now run as converted MoA code on Phantasma's engine (ACG1PLUS PRs #97, #100,
