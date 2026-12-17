@@ -60,15 +60,28 @@ typedef struct { const char* name; uint32_t table, stride, count; } Kind;
 static const Kind s_kinds[] = {       /* content-data.md §1, PP FDAT 201 */
     { "head", 0x800B64FCu, 60, 18 }, { "core", 0x800B6934u, 56, 11 }, { "legs", 0x800B6B9Cu, 72, 40 },
     { "arms", 0x800B76DCu, 52, 24 }, { "blade", 0x800B8B54u, 52, 9 }, { "booster", 0x800B8D28u, 48, 14 },
-    { "fcs", 0x800B8FC8u, 96, 16 },
+    { "fcs", 0x800B8FC8u, 96, 16 }, { "gen", 0x800B95C8u, 48, 15 }, { "back", 0x800B7F58u, 52, 59 },
 };
+#define BACK_DETAIL     0x800B9F54u   /* back-weapon detail, 24 bytes per back id */
+
+/* where each kind sits in the build (0x800342B4); back weapons have two places (left, right) */
+static int build_offsets(const char* kind, uint32_t out[2])
+{
+    static const struct { const char* k; int a, b; } t[] = {
+        { "core", 0, -1 }, { "booster", 1, -1 }, { "head", 2, -1 }, { "arms", 3, -1 }, { "blade", 4, -1 },
+        { "back", 6, 7 }, { "gen", 8, -1 }, { "fcs", 9, -1 }, { "legs", 0xB, -1 },
+    };
+    for (size_t i = 0; i < sizeof t / sizeof t[0]; i++)
+        if (strcmp(kind, t[i].k) == 0) { out[0] = (uint32_t)t[i].a; out[1] = (uint32_t)t[i].b; return t[i].b >= 0 ? 2 : 1; }
+    return 0;
+}
 
 /* ---- the pack ----------------------------------------------------------------------------------------------- */
 
 #define MAX_PARTS 64
 #define MAX_FILES 1024
 
-typedef struct { int kind; unsigned id, index, stock; uint8_t rec[96]; int has_detail; uint8_t detail[24]; } Part;
+typedef struct { int kind; unsigned id, index, stock; int spec; uint8_t rec[96]; int has_detail; uint8_t detail[24]; } Part;
 typedef struct { uint16_t arc, entry; int16_t set; uint32_t size; char name[40]; } File;
 
 static Part s_parts[MAX_PARTS];
@@ -76,7 +89,8 @@ static int s_nparts;
 static File s_files[MAX_FILES];
 static int s_nfiles;
 static int s_loaded;                  /* 0 not read, 1 read */
-static int s_has_core4, s_has[2][64]; /* [0] arms ids, [1] legs ids in the pack */
+static int s_has_core4, s_has[2][64]; /* [0] arms ids, [1] legs ids in the pack (MoA-only parts) */
+static int s_nspec;                   /* "MoA" copies of changed Phantasma parts */
 
 static void note(const char* what) { fprintf(stderr, "[acg parts] %s\n", what); }
 
@@ -128,7 +142,7 @@ static void load(void)
             Part p;
             memset(&p, 0, sizeof p);
             p.kind = kind_of(a);
-            p.id = x; p.index = y; p.stock = z;
+            p.id = x; p.index = y; p.stock = z; p.spec = -1;
             if (p.kind < 0 || p.id >= s_kinds[p.kind].count || p.index == 0 || p.index > 255 || p.stock > 2) {
                 fprintf(stderr, "[acg parts] part line skipped: %s %u\n", a, x);
                 continue;
@@ -139,14 +153,19 @@ static void load(void)
                     ok = read_small(tok + 4, p.rec, s_kinds[p.kind].stride) == (long)s_kinds[p.kind].stride;
                 else if (strncmp(tok, "detail=", 7) == 0)
                     p.has_detail = read_small(tok + 7, p.detail, 24) == 24;
+                else if (strncmp(tok, "spec=", 5) == 0) {
+                    const long o = strtol(tok + 5, NULL, 10);
+                    if (o >= 0 && (unsigned long)o < s_kinds[p.kind].count && (unsigned long)o != p.id) p.spec = (int)o;
+                }
             }
             if (!ok) {
                 fprintf(stderr, "[acg parts] %s %u: record missing or the wrong size\n", a, x);
                 continue;
             }
-            if (p.kind == kind_of("core") && p.id == 4) s_has_core4 = 1;
-            if (p.kind == kind_of("arms")) s_has[0][p.id] = 1;
-            if (p.kind == kind_of("legs")) s_has[1][p.id] = 1;
+            if (p.spec < 0 && p.kind == kind_of("core") && p.id == 4) s_has_core4 = 1;
+            if (p.spec < 0 && p.kind == kind_of("arms")) s_has[0][p.id] = 1;
+            if (p.spec < 0 && p.kind == kind_of("legs")) s_has[1][p.id] = 1;
+            if (p.spec >= 0) s_nspec++;
             s_parts[s_nparts++] = p;
         } else if (strcmp(what, "file") == 0 && s_nfiles < MAX_FILES) {
             char name[64];
@@ -357,6 +376,8 @@ static void patch_menu(void)
         for (uint32_t b = 0; b < k->stride; b++) psx_mod_write_byte(rec + b, p->rec[b]);
         if (p->has_detail && strcmp(k->name, "arms") == 0 && p->id >= 12 && p->id < 28)
             for (uint32_t b = 0; b < 24; b++) psx_mod_write_byte(WARMS_DETAIL + 24u * (p->id - 12u) + b, p->detail[b]);
+        if (p->has_detail && strcmp(k->name, "back") == 0)
+            for (uint32_t b = 0; b < 24; b++) psx_mod_write_byte(BACK_DETAIL + 24u * p->id + b, p->detail[b]);
         psx_mod_write_byte(NEWGAME_STOCK + p->index, (uint8_t)p->stock);
         put++;
     }
@@ -371,19 +392,56 @@ static void patch_menu(void)
     fprintf(stderr, "[acg parts] menu: %d parts in, %d body lists updated%s\n", put, changed, full ? " (some lists full!)" : "");
 }
 
-/* ---- 2. core XXL-D0 in the body lookup ---------------------------------------------------------------------- */
+/* ---- 2. the stat compile: core XXL-D0 and the "MoA" copies ------------------------------------------------- */
 
+/* A "MoA" copy (spec=N) fights as the Phantasma part it copies: for the compile, the original's record (and back
+ * weapon detail) is swapped for the copy's and the build names the original, so the body lookup, the fight models
+ * and every id the fight sees are the original's, with MoA's numbers. All put back right after. */
+#define MAX_SWAPS 12
 static int compile(struct CPUState* cpu)
 {
-    if (!s_has_core4 || !active() || psx_mod_read_byte(BUILD_CORE) != 4u) return 0;
+    if (!active()) return 0;
+    const int core4 = s_has_core4 && psx_mod_read_byte(BUILD_CORE) == 4u;
+    struct { uint32_t at, n; uint8_t old[96]; } saved[MAX_SWAPS];
+    struct { uint32_t at; uint8_t v; } bytes[MAX_SWAPS];
+    int ns = 0, nb = 0;
+    for (int i = 0; i < s_nparts && s_nspec; i++) {
+        const Part* p = &s_parts[i];
+        if (p->spec < 0) continue;
+        const Kind* k = &s_kinds[p->kind];
+        uint32_t off[2];
+        const int n = build_offsets(k->name, off);
+        int used = 0;
+        for (int s = 0; s < n; s++)
+            if (psx_mod_read_byte(BUILD_CORE + off[s]) == p->id && nb < MAX_SWAPS) {
+                bytes[nb].at = BUILD_CORE + off[s]; bytes[nb].v = (uint8_t)p->id; nb++;
+                psx_mod_write_byte(BUILD_CORE + off[s], (uint8_t)p->spec);
+                used = 1;
+            }
+        if (!used || ns + 2 > MAX_SWAPS) continue;
+        const uint32_t rec = k->table + k->stride * (uint32_t)p->spec;
+        saved[ns].at = rec; saved[ns].n = k->stride;
+        for (uint32_t b = 0; b < k->stride; b++) { saved[ns].old[b] = psx_mod_read_byte(rec + b); psx_mod_write_byte(rec + b, p->rec[b]); }
+        ns++;
+        if (p->has_detail && strcmp(k->name, "back") == 0) {
+            const uint32_t det = BACK_DETAIL + 24u * (uint32_t)p->spec;
+            saved[ns].at = det; saved[ns].n = 24;
+            for (uint32_t b = 0; b < 24; b++) { saved[ns].old[b] = psx_mod_read_byte(det + b); psx_mod_write_byte(det + b, p->detail[b]); }
+            ns++;
+        }
+    }
+    if (!core4 && !nb) return 0;
     uint8_t moved[COMBO_ROWS];
     for (uint32_t r = 0; r < COMBO_ROWS; r++) {
-        moved[r] = psx_mod_read_byte(COMBO_TABLE + 12u * r) == 0;
+        moved[r] = core4 && psx_mod_read_byte(COMBO_TABLE + 12u * r) == 0;
         if (moved[r]) psx_mod_write_byte(COMBO_TABLE + 12u * r, 4);
     }
     func_override_call_original(cpu);
     for (uint32_t r = 0; r < COMBO_ROWS; r++)
         if (moved[r]) psx_mod_write_byte(COMBO_TABLE + 12u * r, 0);
+    for (int i = ns - 1; i >= 0; i--)
+        for (uint32_t b = 0; b < saved[i].n; b++) psx_mod_write_byte(saved[i].at + b, saved[i].old[b]);
+    for (int i = 0; i < nb; i++) psx_mod_write_byte(bytes[i].at, bytes[i].v);
     return 1;
 }
 

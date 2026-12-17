@@ -24,9 +24,12 @@ What it writes (game/acg_parts.c reads it):
   tex-*.bin    part textures (*_T archives 7-18; 16 paint patterns for head, core, arms, legs)
   pa/PAnn-eEEE.bin  the part's fight model for body set nn, at Phantasma's entry EEE (PA archives, archive 0)
 
-Stock on a new game (--stock): "shop" (default) = 1 of each in the shop, like Phantasma's own parts. "moa" = as on
-MoA's disc: only XXL-D0 is sold, the rest are prizes / hidden parts (stock 0). The mail pack's earned.txt
+Stock on a new game (--stock): "moa" (default, owner 2026-12-17) = as on MoA's disc: only XXL-D0 is sold, the
+rest come as arena prizes, mission pickups and mail gifts. "shop" = 1 of each in the shop. The mail pack's earned.txt
 (tools/mail/moa_mail_pack.py) still takes its parts out of the shop either way.
+
+Also "MoA copies" (SPEC below; --no-moa-spec leaves them out): Phantasma parts that MoA changed, sold again with MoA's
+numbers. docs/moa-parts.md lists them.
 """
 import argparse, os, struct, sys
 
@@ -41,8 +44,12 @@ KINDS = {
     'fcs':     (108, 0x800D11D0, 96, 16, 0,  199, 202, None),
     'booster': (143, 0x800D0F30, 48, 11, 0,  96,  96,  (81, 81)),
     'blade':   (237, 0x800D0DF8, 52, 14, 0,  169, 170, None),
+    'gen':     (93,  0x800D17D0, 48, 18, 0,  234, 237, None),
+    'back':    (157, 0x800D01C8, 52, 12, 0,  110, 110, None),   # textures in 12 (left) and 13 (right)
 }
-TEX_DIR = {7: 'CORE_T', 8: 'LEG_T', 9: 'ARMS_T', 10: 'HEAD_T', 11: 'BST_T', 14: 'WEL_T', 16: 'COMP_T'}
+TEX_DIR = {7: 'CORE_T', 8: 'LEG_T', 9: 'ARMS_T', 10: 'HEAD_T', 11: 'BST_T', 12: 'BWL_T', 13: 'BWR_T', 14: 'WEL_T',
+           16: 'COMP_T', 18: 'GENE_T'}
+MOA_BACK_DETAIL = 0x800D21D4    # back-weapon detail, 24 bytes per MoA back id
 MOA_WARMS_DETAIL = 0x800D1DE4   # weapon-arms detail, 24 bytes per arms id - 12
 MOA_NEWGAME_OWNED = 0x800CBA1C   # MoA new-game owned table (FDAT 206 +0x7AC44); new-game stock is the next 256
 MOA_NEWGAME_STOCK = MOA_NEWGAME_OWNED + 0x100
@@ -55,6 +62,47 @@ PARTS = [  # kind, id, MoA name (checked against the disc)
     ('blade', 4, 'LS-1000W'), ('booster', 7, 'B-PT000'), ('fcs', 10, 'P/CV'),
 ]
 
+# "MoA spec" copies (owner, 2026-12-17): Phantasma parts that MoA changed (content-data.md §1b) are sold a second
+# time with MoA's numbers, named "<name> MoA", in a free Phantasma slot of the same kind. Price: +20% when MoA's
+# change is a clear upgrade, -20% when it is a clear nerf, unchanged when mixed. In fights the copy uses the
+# original's models; only its numbers differ (game/acg_parts.c swaps them in for the stat compile).
+# kind, Phantasma id of the original, free Phantasma id for the copy, verdict (+1 upgrade, -1 nerf, 0 mixed), name
+SPEC = [
+    ('head', 10, 15, -1, 'HD-G780'),                                   # defences lower
+    ('core', 3, 5, -1, 'XXA-S0'),                                      # defences lower
+    ('arms', 4, 9, -1, 'AN-3001'), ('arms', 5, 10, -1, 'ANKS-1A46J'),  # shell defence lower
+    # legs: 18 changed, 11 free slots. The 9 carry-limit upgrades, then 2 of the defence nerfs.
+    ('legs', 0, 7, +1, 'LN-1001'), ('legs', 3, 15, +1, 'LN-1001-PX-0'), ('legs', 6, 25, +1, 'LN-1001B'),
+    ('legs', 11, 29, +1, 'LN-D-8000R'), ('legs', 14, 33, +1, 'LB-4400'), ('legs', 16, 34, +1, 'LB-4401'),
+    ('legs', 17, 35, +1, 'LB-4303'), ('legs', 18, 36, +1, 'LB-1000-P'), ('legs', 19, 37, +1, 'LBKS-2B45A'),
+    ('legs', 2, 38, -1, 'LN-3001'), ('legs', 5, 39, -1, 'LN-SSVR'),
+    # generators: more energy output
+    ('gen', 0, 9, +1, 'GPS-VVA'), ('gen', 1, 10, +1, 'GPS-V6'), ('gen', 2, 11, +1, 'GRD-RX5'),
+    ('gen', 3, 12, +1, 'GRD-RX6'), ('gen', 4, 13, +1, 'GRD-RX7'),
+    # FCS: 10 changed, 5 free slots
+    ('fcs', 0, 11, +1, 'COMDEX-C7'), ('fcs', 3, 12, +1, 'QX-21'), ('fcs', 7, 13, +1, 'QX-9009'),
+    ('fcs', 8, 14, 0, 'FBMB-18X'), ('fcs', 9, 15, +1, 'RATOR'),
+    # back weapons: heavier (WM-AT also less ammo and range)
+    ('back', 12, 57, -1, 'WM-AT'), ('back', 35, 58, -1, 'WC-IR24'),
+]
+# Left out for lack of room: legs LN-3001C, LN-2KZ-SP, LNKS-1B46J and the 4 caterpillars; FCS COMDEX-G0, COMDEX-G8,
+# QX-AF, TRYX-BOXER, TRYX-QUAD; every hand weapon (Phantasma's hand table is full).
+
+
+def spec_name(name):
+    """The copy's name: the shop list shows 12 characters, so "<name> MoA" where it fits, else "<name>/M" with
+    dashes dropped from the right until it fits (LN-1001-PX-0 -> LN-1001PX0/M)."""
+    if len(name) + 4 <= 12:
+        return name + ' MoA'
+    while len(name) + 2 > 12 and '-' in name:
+        k = name.rfind('-')
+        name = name[:k] + name[k + 1:]
+    return (name + '/M')[:12]
+
+
+def moa_id(kind, pid):
+    return pid + 1 if kind == 'back' and pid >= 17 else pid   # MoA put two back weapons in at 16 / 17
+
 
 def entry(disc, archive_dir, n):
     p = os.path.join(disc, 'unpacked', 'GG', archive_dir, '%03d.bin' % n)
@@ -65,7 +113,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[1])
     ap.add_argument('--disc', required=True, help='unpacked MoA work pack folder (ma-disc)')
     ap.add_argument('--out', required=True, help='content folder; the pack goes into OUT/parts')
-    ap.add_argument('--stock', choices=('shop', 'moa'), default='shop', help='new-game shop stock (see above)')
+    ap.add_argument('--stock', choices=('shop', 'moa'), default='moa', help='new-game shop stock (see above)')
+    ap.add_argument('--no-moa-spec', action='store_true', help='leave out the "MoA" copies of changed parts')
     a = ap.parse_args()
 
     menu = entry(a.disc, os.path.join('COM', 'FDAT'), 206)
@@ -83,48 +132,69 @@ def main():
     def put(name, data):
         open(os.path.join(out, name), 'wb').write(data)
 
-    for kind, pid, want in PARTS:
+    def stock_for(kind, pid, spec_of=None):
+        if a.stock != 'moa':
+            return 2 if kind == 'back' else 1
+        mi = KINDS[kind][0] + moa_id(kind, pid if spec_of is None else spec_of)
+        s = menu[MOA_NEWGAME_STOCK - MOA_BASE + mi]
+        if spec_of is not None and s == 0 and menu[MOA_NEWGAME_OWNED - MOA_BASE + mi]:
+            s = 1                                  # a starting part: its MoA copy is sold
+        return s
+
+    def emit(kind, pid, src, want, spec_of=None, verdict=0):
+        """One part at Phantasma id pid, made from MoA id src."""
+        nonlocal nfiles
         own0, table, stride, tex_arc, tex_count, tmd_pp, tmd_moa, pa = KINDS[kind]
-        o = table - MOA_BASE + stride * pid
-        rec = menu[o:o + stride]
+        o = table - MOA_BASE + stride * src
+        rec = bytearray(menu[o:o + stride])
         name = rec[:18].split(b'\0')[0].decode('ascii', 'replace').strip()
         if name != want:
-            sys.exit('%s %d is "%s" on this disc, expected %s: not MoA-US disc 1 v1.0?' % (kind, pid, name, want))
+            sys.exit('%s %d is "%s" on this disc, expected %s: not MoA-US disc 1 v1.0?' % (kind, src, name, want))
+        if spec_of is not None:
+            name = spec_name(name)
+            rec[:18] = name.encode('ascii').ljust(18, b'\0')
+            price = struct.unpack_from('<I', rec, 0x24)[0]
+            price = int(round(price * (1.2 if verdict > 0 else 0.8 if verdict < 0 else 1.0) / 100.0)) * 100
+            struct.pack_into('<I', rec, 0x24, price)
         tag = '%s%02d' % (kind, pid)
-        put('rec-%s.bin' % tag, rec)
-        index = own0 + pid
-        if a.stock == 'moa':
-            stock = menu[MOA_NEWGAME_STOCK - MOA_BASE + index]
-        else:
-            stock = 1
-        words = ['part', kind, str(pid), str(index), str(stock), 'rec=rec-%s.bin' % tag]
-        if kind == 'arms' and pid >= 12:
-            d = MOA_WARMS_DETAIL - MOA_BASE + 24 * (pid - 12)
+        put('rec-%s.bin' % tag, bytes(rec))
+        words = ['part', kind, str(pid), str(own0 + pid), str(stock_for(kind, pid, spec_of)), 'rec=rec-%s.bin' % tag]
+        if kind == 'arms' and src >= 12:
+            d = MOA_WARMS_DETAIL - MOA_BASE + 24 * (src - 12)
             put('det-%s.bin' % tag, menu[d:d + 24])
             words.append('detail=det-%s.bin' % tag)
+        if kind == 'back':
+            d = MOA_BACK_DETAIL - MOA_BASE + 24 * src
+            put('det-%s.bin' % tag, menu[d:d + 24])
+            words.append('detail=det-%s.bin' % tag)
+        if spec_of is not None:
+            words.append('spec=%d' % spec_of)
         lines.append(' '.join(words) + '  # ' + name)
 
         # garage / shop model
-        m = entry(a.disc, os.path.join('MS', 'MENU_TMD'), tmd_moa + pid)
+        m = entry(a.disc, os.path.join('MS', 'MENU_TMD'), tmd_moa + src)
         if m:
             put('tmd-%s.bin' % tag, m)
             lines.append('file 5 %d tmd-%s.bin' % (tmd_pp + pid, tag)); nfiles += 1
         else:
             print('note: %s has no garage model on this disc' % name)
 
-        # textures: one per paint pattern for body parts, else one
-        for pat in range(16 if tex_count else 1):
-            e = pat * tex_count + pid if tex_count else pid
-            t = entry(a.disc, os.path.join('MS', TEX_DIR[tex_arc]), e)
-            if not t:
-                continue
-            fn = 'tex-%s-%02d.bin' % (tag, pat)
-            put(fn, t)
-            lines.append('file %d %d %s' % (tex_arc, e, fn)); nfiles += 1
+        # textures: one per paint pattern for body parts, else one (back weapons: left and right)
+        for arc in ((12, 13) if kind == 'back' else (tex_arc,)):
+            for pat in range(16 if tex_count else 1):
+                e_src = pat * tex_count + src if tex_count else src
+                e_pp = pat * tex_count + pid if tex_count else pid
+                tx = entry(a.disc, os.path.join('MS', TEX_DIR[arc]), e_src)
+                if not tx:
+                    continue
+                fn = 'tex-%s-a%02d-%02d.bin' % (tag, arc, pat)
+                put(fn, tx)
+                lines.append('file %d %d %s' % (arc, e_pp, fn)); nfiles += 1
 
-        # fight models: MoA's entry in MoA's body file of the same number fits Phantasma's file (pa-archives.md §5)
-        if pa:
-            pp_e, moa_e = pa[0] + pid, pa[1] + pid
+        # fight models (MoA-only parts; a MoA copy fights with the original's model): MoA's entry in MoA's body
+        # file of the same number fits Phantasma's file (pa-archives.md §5)
+        if pa and spec_of is None:
+            pp_e, moa_e = pa[0] + pid, pa[1] + src
             for s in range(72):
                 d = entry(a.disc, os.path.join('P%d' % (s // 20), 'PA%02d' % s), moa_e)
                 if not d:
@@ -133,8 +203,16 @@ def main():
                 put(fn, d)
                 lines.append('file 0 %d %s set=%d' % (pp_e, fn, s)); nfiles += 1
 
+    for kind, pid, want in PARTS:
+        emit(kind, pid, pid, want)
+    nspec = 0
+    if not a.no_moa_spec:
+        for kind, orig, new, verdict, want in SPEC:
+            emit(kind, new, moa_id(kind, orig), want, spec_of=orig, verdict=verdict)
+            nspec += 1
+
     open(os.path.join(out, 'parts.txt'), 'w', newline='\n').write('\n'.join(lines) + '\n')
-    print('wrote %s: %d parts, %d files (stock: %s)' % (out, len(PARTS), nfiles, a.stock))
+    print('wrote %s: %d MoA parts, %d MoA copies, %d files (stock: %s)' % (out, len(PARTS), nspec, nfiles, a.stock))
 
 
 if __name__ == '__main__':
