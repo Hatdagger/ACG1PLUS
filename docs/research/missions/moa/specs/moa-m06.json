@@ -535,7 +535,7 @@
     {
      "tick": 40,
      "placement": 0,
-     "note": "rotation key toward placement 6 (2 8003 6 0): the player turns to face the large MT; operand 8003 read by its use only"
+     "note": "rotation key toward placement 6 (2 8003 6 0): the player turns to face the large MT"
     },
     {
      "tick": 50,

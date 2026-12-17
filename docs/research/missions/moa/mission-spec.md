@@ -365,7 +365,7 @@ the wait that follows it; the player acts on the flags every tick (`0x80093224`-
 | `F` | 1 + 2n | n, then n pairs (not read) |
 | `18` | 1 | object +0x84 = argument, +0x7E…+0x82 cleared. m0's last use is `18 FFFF` at the very end of its track with no end word after it (same quirk as `A`): stop there |
 | `1000 n` | 1 | the track's subject = record n of the 36-byte table at `0x801F8E8C` (camera tracks start with `1000 1`) |
-| `1001` / `1002` | 3 | put at a spot / set rotation at once. Position operands (`0x800920E8`): `8000 n 0` map point n; `8001 n 0` placement n's spot (its record, made or not); `8004 0 0` where the game's camera stood and `8005 0 0` what it aimed at (as `100E 1` saved them); anything else is x, y, z as written. When the subject is the player's object the put also stands the player still (action bytes +0x45 / +0x4A and routine +0x54 cleared, pad words cleared). Rotation operands `8002 n` / `8003 n` were not read (toward a point / a placement, guess from m6 and m17) |
+| `1001` / `1002` | 3 | put at a spot / set rotation at once. Position operands (`0x800920E8`): `8000 n 0` map point n; `8001 n 0` placement n's spot (its record, made or not); `8004 0 0` where the game's camera stood and `8005 0 0` what it aimed at (as `100E 1` saved them); anything else is x, y, z as written. When the subject is the player's object the put also stands the player still (action bytes +0x45 / +0x4A and routine +0x54 cleared, pad words cleared). Rotation operands (`0x80092344`): `8000 n` map point n's own angles; `8002 n` turned to face map point n; `8003 n` turned to face placement n's object; `8007 n` the same with only the turn kept (the other two angles 0); anything else is the three angles as written (`0x80014F28` works the facing out) |
 | `1003 n` | 1 | take placement n (make its object if needed) |
 | `1004 n` | 1 | radio line n (`0x80058B1C(0, 0, n)`) |
 | `1005` | 0 | sets bit 15 of +0x32 on every live object of the 16 slots (the cutscene mark §3.8 speaks of; taken as "everything not taken stays out of the film") |
@@ -381,8 +381,8 @@ the wait that follows it; the player acts on the flags every tick (`0x80093224`-
 | `FFF0 n` | 1 | wait n ticks |
 | `FFFF` | 0 | end of track |
 
-The tick of a command = the sum of the `FFF0` waits before it. `2 8003 n 0` (m6, one use) reads as a rotation key
-toward placement n (guess). `1001 8001 n 0` on an objects track puts the object on placement n's spot (m16 does this to the player); a spec
+The tick of a command = the sum of the `FFF0` waits before it. `2 8003 n 0` (m6, m0) is a rotation key
+toward placement n's object. `1001 8001 n 0` on an objects track puts the object on placement n's spot (m16 does this to the player); a spec
 writes it as the move `"put_at": [x, y, z]` (the word Armored-CoreR's runner already reads, from m4) with
 `"put_at_placement": n` beside it as the source.
 
