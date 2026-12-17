@@ -206,6 +206,14 @@ def _step(m, a, w, st, base, calls, cbs, ev):
             if k is not None: st[('k', rd)] = k
             return
         if fn in (8, 9, 24, 25, 26, 27, 17, 19): return
+        if fn in (32, 33) and rs and rt and (st.get(('k', rs)) is None) != (st.get(('k', rt)) is None):
+            k = st.get(('k', rs)) if st.get(('k', rs)) is not None else st.get(('k', rt))
+            drop(st, rd)
+            if k & 0xFFFF and not m.inside(k):
+                # fixed address + a computed index: an entry of a record array (the start of the mission object
+                # pool, map sections, event points, placements) or of some other engine table
+                st[rd] = {POOL[0]: 'OBJ', SEC[0]: 'SEC', PTS[0]: 'PT', PLC[0]: 'PLC'}.get(k, ('IDX', k))
+            return
         drop(st, rd); return
     if op == 3:
         t = ((w & 0x3FFFFFF) << 2) | 0x80000000
@@ -239,9 +247,14 @@ def analyse(m, code):
             if m.inside(t): entry.setdefault(t, {})
     for i, v in enumerate(m.w):
         if m.inside(v) and v in code and (m.word(v) >> 16) == 0x27BD: entry.setdefault(v, {})
+    spilled = {}                                # 'addiu sp' right after argument spills: the routine starts earlier
     for a in code:
         if (m.word(a) >> 16) == 0x27BD and (m.word(a) & 0x8000) and a not in entry:
             entry[a] = {}
+            b = a
+            while (b - 4) in code and (m.word(b - 4) >> 21) == (43 << 5 | 29) and 4 <= (m.word(b - 4) >> 16) & 31 <= 7:
+                b -= 4
+            if b != a: spilled[a] = b
     for (mn, f), (role, _why) in ROOTS.items():
         if mn == getattr(m, 'mission', None) or mn is None:
             if m.inside(f) and f in code: entry.setdefault(f, {})[4] = role
@@ -297,9 +310,12 @@ def analyse(m, code):
                 elif r not in args:
                     args[r] = next(iter(ts))
             new[f] = args
+        for a, b in spilled.items():            # once the real start is known, the mid-routine one goes
+            if b in new and a in new and not fixed.get(a): del new[a]
         nvt = value_types(m, evs, new, bases, sitev)
         if new == entry and nvt == valty: break
         entry = new; valty = nvt
+    m.entry = entry
     for a, v in sitev.items():                  # sites the forward pass left open, typed by their value
         if bases.get(a) is None and valty.get(v) not in (None, 'MIX'):
             bases[a] = valty[v]

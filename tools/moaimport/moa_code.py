@@ -227,6 +227,16 @@ SKIP_CALLS = {
 }
 
 
+# Stores into fields only MoA's engine has (object +0x3A..+0x42), through a fixed address, that become a nop: the
+# Phantasma engine has nothing there to read them, and writing the MoA offset would hit another field.
+DROP_STORES = {
+    (1, 0x800A6570): 'player object +0x42 = 0x10 while the player is below y 0 (under water; MoA\'s per-object '
+                     'update 0x8007E6A8 reads it, no Phantasma twin; last-seven-needs.md: m6 does the same for '
+                     'its large MT). m1 never reads it back',
+    (1, 0x800A657C): 'the same field cleared (above the water)',
+}
+
+
 def lui_dataflow(img, code, labels):
     """for lui values that reach their uses across labels: use addr -> set of lui addrs that reach it (all luis
     of one register on every path). Only loads, stores, addiu and ori count as uses; returns (uses, bad) where bad
@@ -377,6 +387,29 @@ class Mapper:
         a, b = self.glob[max(lo)], self.glob[min(hi)]
         return a[1] == b[1] == 'high' and a[0] - max(lo) == d and b[0] - min(hi) == d
 
+    def same_run(self, base, v):
+        """pointer use base+off where the base pairs at high or medium confidence: every globals row from the base
+        up to v (including v) has the base's shift, so the offset stays the same on Phantasma (one record)."""
+        if base not in self.glob or v not in self.glob or not 0 < v - base < 0x100:
+            return False
+        d = self.glob[base][0] - base
+        if self.glob[base][1] not in ACCEPT_CONF:
+            return False
+        rows = [a for a in range(base, v + 1) if a in self.glob]
+        return all(self.glob[a][0] - a == d for a in rows)
+
+    def same_shift_near(self, t, d):
+        """t (a table entry the code reaches with an index) moves by d too: it sits in a run of globals with shift
+        d, or the nearest globals row at or below it (within 0x100) is a high / medium pair with shift d and no row
+        between that one and t has another shift"""
+        if any(r[0] <= t <= r[1] and r[2] == d for r in self.runs):
+            return True
+        rows = [a for a in range(t - 0x100, t + 1) if a in self.glob]
+        good = [a for a in rows if self.glob[a][1] in ACCEPT_CONF]
+        if not good:
+            return False
+        return all(self.glob[a][0] - a == d for a in rows if a >= max(good))
+
     def uniform(self, v):
         if self.mod.inside(v):
             return True
@@ -524,10 +557,24 @@ def convert(data, mission, pp_exe, pp_eng):
             put(u, (out[(u - MOA_BASE) // 4] & 0xFFFF0000) | ((nt - (nh << 16)) & 0xFFFF))
             widen(u, v)
         rep['address pairs across labels'] += 1
+    def drop_store(u):
+        w = src.word(u)
+        if (mission, u) in DROP_STORES and (w >> 26) in (40, 41, 43):
+            put(u, 0)
+            rep['stores to MoA-only fields dropped (stand-in)'] += 1
+            return True
+        return False
+
     for u, v, off in derived:
+        if drop_store(u):
+            continue
         try:
             a0, _ = M.map(v)
-            a1, _ = M.map((v + off) & 0xFFFFFFFF)
+            if M.same_run(v, (v + off) & 0xFFFFFFFF):
+                a1 = a0 + off
+                rep['pointer uses in one record (same shift run)'] += 1
+            else:
+                a1, _ = M.map((v + off) & 0xFFFFFFFF)
         except Undecided as e:
             problems.append('pointer use at %08X: %s' % (u, e)); continue
         if (a1 - a0) & 0xFFFFFFFF != off & 0xFFFFFFFF:
@@ -539,6 +586,54 @@ def convert(data, mission, pp_exe, pp_eng):
             rep['pointer offsets rewritten'] += 1
         widen(u, (v + off) & 0xFFFFFFFF)
     rep['pointer uses checked'] = len(derived)
+    # loads / stores through a register that holds a fixed engine address the straight-run finder above lost
+    # (it forgets at every label; the type pass doesn't): same rule as a pointer use, base = what the register holds
+    seen = {u for l, uses in luis.items() for u, k, v in uses} | {u for u, v, off in derived}
+    for a in sorted(live):
+        w = src.word(a); op = w >> 26; rs = (w >> 21) & 31
+        b = bases.get(a)
+        if op not in R.LOADSTORE or rs in (0, 28, 29) or a in seen or not isinstance(b, tuple):
+            continue
+        if drop_store(a):
+            continue
+        off = C.s16(w & 0xFFFF)
+        if b[0] == 'IDX':
+            # engine table + computed index (m1 0x800A5DA8: model table 0x801B3D38, slot at +0x11C + 4 * k):
+            # kept when the table address and table + offset sit in one run of globals with one shift
+            k = b[1]; t0 = (k + off) & 0xFFFFFFFF
+            if (mission, a) in TY.HAND:
+                continue                            # settled by hand: the field pass below handles it
+            try:
+                a0, _ = M.map(k)
+            except Undecided as e:
+                problems.append('indexed table use at %08X: %s' % (a, e)); continue
+            if k in DATA_FIX and 0 <= off < 28:
+                rep['indexed engine-table uses (table read by hand)'] += 1
+            elif M.same_shift_near(t0, a0 - k):
+                rep['indexed engine-table uses (same shift)'] += 1
+            else:
+                problems.append('indexed table use at %08X: table %08X +0x%X, no pair near it with the table\'s shift'
+                                % (a, k, off))
+            continue
+        tgt = b[1]; base = (tgt - off) & 0xFFFFFFFF
+        if base & 0xFFFF == 0:
+            continue                            # a bare lui value: a lui / lo pair, handled with the luis above
+        try:
+            a0, _ = M.map(base)
+            if M.same_run(base, tgt):
+                a1 = a0 + off
+            else:
+                a1, _ = M.map(tgt)
+        except Undecided as e:
+            problems.append('pointer use across a label at %08X: %s' % (a, e)); continue
+        if (a1 - a0) & 0xFFFFFFFF != off & 0xFFFFFFFF:
+            no = ((a1 - a0 + 0x80000000) & 0xFFFFFFFF) - 0x80000000
+            if not -0x8000 <= no < 0x8000:
+                problems.append('pointer use across a label at %08X: too far from the base' % a); continue
+            put(a, (src.word(a) & 0xFFFF0000) | (no & 0xFFFF))
+            rep['pointer offsets rewritten (across a label)'] += 1
+        widen(a, tgt)
+        rep['pointer uses across a label checked'] += 1
     # object fields
     for a in sorted(code):
         w = src.word(a); op = w >> 26; rs = (w >> 21) & 31; im = w & 0xFFFF
@@ -582,7 +677,9 @@ def convert(data, mission, pp_exe, pp_eng):
             put(a, (out[(a - MOA_BASE) // 4] & 0xFFFF0000) | pf)
     # object pool strides: MoA steps from one object to the next by 376 bytes, Phantasma by 368
     pool = (0x801E7248, 0x801E7248 + 16 * 376)
-    pool_refs = sorted(u for l, uses in luis.items() for u, k, v in uses if v is not None and pool[0] <= v < pool[1])
+    pool_refs = sorted([u for l, uses in luis.items() for u, k, v in uses if v is not None and pool[0] <= v < pool[1]]
+                       # a pool address made from another one (m1: placement records 0x801E6748 + 0xB00)
+                       + [u for u, v, off in derived if pool[0] <= (v + off) & 0xFFFFFFFF < pool[1]])
     for a in sorted(live):
         w = src.word(a); op = w >> 26; rs = (w >> 21) & 31; rt = (w >> 16) & 31; im = C.s16(w & 0xFFFF)
         if op != 9 or im not in (376, -376):
