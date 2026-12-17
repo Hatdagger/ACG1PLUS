@@ -274,7 +274,75 @@ two linked points, **+0x2B = the mode to use while heading there**, +0x2C = goal
 - **Mission 19 (final boss)** replaces the state, think and hit routines with its own (`0x800A4310` 1,443
   instructions, `0x800A2684`, `0x800A599C`) and, **when all 19 other missions are complete (`0x8003EACB` ≠ 0),
   rewrites its record's movement numbers** before the fight: lift 80, max climb 10,240, air 2,048 / 57,344, boost
-  1,536 / 32,768. Its own routines are **not read**.
+  1,536 / 32,768. **Compared with the library 2026-12-17: they are a second, slightly changed copy of it** (§9a).
+
+### 9a. The final boss's routines against the library (mission 19, FDAT 95; read 2026-12-17) `code`
+
+Module 19 holds the enemy-AC library twice: the ordinary one (start `0x800A6F3C`, §1) and, in front of it
+(`0x800A1D60`-`0x800A5CDC`), a copy for the boss. Each routine of the copy was matched to its library routine by
+instruction shape (addresses masked), then the differences were read where marked.
+
+| Boss routine | Library twin (offset) | Instructions | Result |
+|---|---|---|---|
+| **hit `0x800A599C`** | +0x3CC0 | 208 / 208 | **the same routine** (two address words differ: they name library movers). So the boss is hit, pushed, knocked into the air and **starts dying at AP 0 (`0x8007B024`) like every enemy AC**: it is not kept alive. The hook then counts 72 passes to the win |
+| waypoint pick `0x800A2034`, gun `0x800A2FA8`, `0x800A1D60`, `0x800A1E6C`, `0x800A3470`, `0x800A3A8C`, `0x800A3FF8` | +0x1920, +0x2FC8, +0x164C, +0x1758, +0x380C, +0x41D4, +0x0000 | equal | the same |
+| command issuer `0x800A2440`, per tick `0x800A34C8`, walk mover `0x800A394C` | +0x1DCC, +0x3864, +0x409C | 145 / 143, 281 / 279, 80 / 78 | 2 extra instructions each (per tick also 8 changed at `0x800A3510`): **not read** |
+| weapon aim `0x800A2D50` | +0x2564 | 150 / 162 | the library's 12 instructions at +0x275C (`0x800A9698`) are missing: **not read** |
+| **think `0x800A2684`** | +0x2008 | 435 / 343 | read in part, below |
+| **state `0x800A4310`** | +0x42FC | 1,443 / 1,241 | read in part, below |
+| movers `0x800A3C04`, `0x800A4078` | +0x0CF4, +0x0FD8 | 253 / 185, 166 / 112 | one added block each (71 instructions at `0x800A3DB8`, 43 at `0x800A4194`): **not read** |
+| (none) | cannon +0x27EC, launcher +0x336C, the other movers | | the boss copy has none of its own; where it needs them it calls the ordinary library's (the hit routine names the kneel mover `0x800A83B4`, the state the air mover `0x800A7644`) |
+
+**The switch is object +0x14C.** The boss's handler (`0x800A5CDC`) sets it to 1 (`0x800A5D80`) and nothing in the
+module writes it again; every difference read so far is behind a test of it. The handler also sets team 2, the
+record `0x800AC5E8`, fly height range 4,000 (+0x104), waypoint group 0 (+0x106), +0x107 = 1 (heights from its own
+floor), and a per-tick wrapper `0x800A392C`.
+
+**State: one flying form** (the same commands, other animations):
+
+| When | Library animation | Boss (with +0x14C) | Where |
+|---|---|---|---|
+| every air move 0x41-0x48 | 0x1A, 0x20, 0x21, 0x1B, 0x22, 0x23, 0x1C, 0x1D by direction | **0x2F for all eight**, with the library's own air mover and turn | `0x800A4FA0` … `0x800A5230` (8 cases); also `0x800A44A0` … `0x800A4580` → `0x800A45B8` |
+| take-off (command 0x40) | 0x16 | **0x2D** | `0x800A4F0C` |
+| in the air after take-off | 0x19 | **0x2F** | `0x800A4F50` |
+| fall (0x4B) | 0x18 | **0x2F** | `0x800A45A0` |
+| landing | 0x17 | **0x2E** | `0x800A53D4`, `0x800A5404` |
+
+So it changes shape to fly: 0x2D on the way up, 0x2F while flying whatever the direction, 0x2E coming down
+(what the three animations look like on model 179 was not checked). The other changed spots of the state routine
+(`0x800A4354`, `0x800A45BC`, `0x800A4E80`-`0x800A4EB4`, `0x800A527C`, `0x800A5384`, `0x800A5474`-`0x800A551C`,
+`0x800A57B0`) follow the same pattern or were **not read**.
+
+**Think: air moves are chained, not diced from the move set.** Where the library dices an action from the
+current move set, the boss, **while airborne** (+0x46 = 0xC0), instead picks its next air move from a table keyed
+by the command it holds (+0x4A), weights in brackets (`0x800A2B90`-`0x800A2CCC`, jump table `0x800A0EF0`, tables
+`0x800ACB2C`-`0x800ACB7B`; the dice `0x800151B4` is the library's weighted pick):
+
+| Holding | Next (weight) |
+|---|---|
+| none (0x00) | forward 0x41 (15), forward +512 0x42 (10), side +1,024 0x47 (10), side −1,024 0x48 (10), forward −512 0x43 (10) |
+| forward 0x41 | 0x41 (10), 0x42 (5), 0x43 (5) |
+| forward +512 0x42 | 0x41 (15), 0x42 (10), side 0x47 (5) |
+| forward −512 0x43 | 0x41 (15), 0x43 (10), side 0x48 (5) |
+| back 0x44 | 0x44 (5), back +1,536 0x45 (10), back +2,560 0x46 (10) |
+| back +1,536 0x45 | 0x44 (5), side 0x47 (10), 0x45 (5) |
+| back +2,560 0x46 | 0x44 (5), side 0x48 (10), 0x46 (5) |
+| side +1,024 0x47 | 0x42 (10), 0x47 (5) |
+| side −1,024 0x48 | 0x43 (10), 0x48 (5) |
+| any other command | nothing new this think |
+
+The pick is set with the engine's command setter (`0x8007B598`) through a boss-only helper (`0x800A23D4`) that
+gives it a random goal offset: x and z each rand(8,000) − 4,000, and up to 2,000 **up** (y = −rand(2,000)). On
+the ground it dices from its move set as the library does. Also behind the switch: the block just before it that dices a new move set (it stores
+object +0x138) is skipped for the boss (`0x800A2B0C`); how its move set changes otherwise was not followed. Two more differences (18 boss instructions at
+`0x800A2764`; 18 library instructions around `0x800A8FE0`-`0x800A9030` that the boss lacks) were **not read**.
+
+**For an engine (Armored-CoreR):** play the final boss with the ordinary enemy-AC player and its record; that
+is right for the hit, the gun, the waypoints and everything on the ground as far as read. Add: one flying
+animation set (0x2D / 0x2F / 0x2E), the air-move chain above while airborne, and the all-19 movement numbers.
+Still unread and possibly felt in play: the two movers' added blocks and the small changes in aim, per tick,
+issuer and walk.
+
 - Mission 17's handler gives each gate attacker a waypoint group from the placement it came from.
 
 ## 10. For Armored-CoreR
