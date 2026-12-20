@@ -85,6 +85,9 @@ Audit step 4 (night run 2026-12-06): **lock-on, missiles and energy re-read on P
 ("Lock-on, missiles and energy (PP, code)"); **blade / weapon-effect / quad-cat addresses in the arena and missions
 engines** → `engine-copies.md` (tool `tools/mapping/engine_copies.py`). Static; tests 320–332 in `ROUND1.md`.
 
+Co-op prep (2026-12-20): **every place the missions engine assumes one player** (1,041 in 91 routines, 59 with a
+VS twin) and what co-op over link would need → `coop-one-player.md` (tool `tools/mapping/coop/one_player_spots.py`). Static.
+
 ## AC1 mapping (2026-11-26, one chat, topics in order; `PLAN-AC1.md`)
 
 | # | Topic | Doc | Status |
