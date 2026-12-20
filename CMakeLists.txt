@@ -158,7 +158,8 @@ if(NOT ACG_REGION STREQUAL "JP")
         "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_ac1_campaign.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_mail.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_moa_arena.c"
-        "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_parts.c")
+        "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_parts.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/game/acg_coop.c")   # co-op missions prototype (docs/coop.md), off unless ACG1PLUS_COOP=1
 endif()
 target_include_directories(psx-runtime PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/game"
